@@ -51,8 +51,8 @@ is the operator runbook for making all five pass live.
    the watcher's E2E helper (`clawback e2e` step 6 does exactly
    this) or by hand. The chain must refuse with
    `authorization not found` (code 2 — verified live on tx
-   `E3AD632DF712532F601411D812960535E1322F0D74A38B37AA39D5E2B340C20E`,
-   height 10945938). Paste that attempt's tx hash into the lab's
+   `CC6D939B8401958D676E63FC61B6A602CF870E4319AB09F389B7A7272D24045C`,
+   height 10952715, redeploy probe run). Paste that attempt's tx hash into the lab's
    step 3 field; the page reads the tx and shows "Refused on chain".
 
 ## If the lab reports "no revoke happened"

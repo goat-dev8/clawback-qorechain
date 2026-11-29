@@ -169,9 +169,9 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
   // passes (probes/day1-probe.html). The feegrant grant/revoke path is
   // UNKNOWN (no refusal list, no docs), so no feegrant is ever a revoke
   // candidate: it goes to human review and the agent never submits
-  // MsgExec{MsgRevokeAllowance}. P0.2 proved the agent-side revoke once
-  // (tx FCC04761…, height 10945923), but the feature is gated on the
-  // probe, not on that run.
+  // MsgExec{MsgRevokeAllowance}. P0.2 proved the agent-side revoke twice
+  // via the SDK (latest tx 8DF45874…, height 10952704, redeploy run
+  // 29 Nov 2026), but the feature is gated on the probe, not on those runs.
   if (grant.kind === "feegrant") {
     hits.push({
       id: "R-FEEGRANT-SUSPENDED",

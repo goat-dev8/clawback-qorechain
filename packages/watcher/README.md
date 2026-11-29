@@ -13,7 +13,7 @@ never grant anything.
 | Permission | Clawback can revoke it? |
 |---|---|
 | Cosmos authz grant (`MsgRevoke` via `MsgExec`) | **Yes** — this is the product |
-| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **SUSPENDED** — P0.2 proved the agent-side revoke once (tx `FCC04761…`, height 10945923), but the feegrant grant/revoke path is UNKNOWN until probe D passes (`probes/day1-probe.html`, NOT RUN). The watcher reads allowances read-only, never submits a revoke; the install grants `MsgRevoke` only. See `docs/AGENT.md`. |
+| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **SUSPENDED** — P0.2 proved the agent-side revoke twice via the SDK (latest tx `8DF45874…`, height 10952704, redeploy run 29 Nov 2026), but the feegrant grant/revoke path is UNKNOWN until probe D passes (`probes/day1-probe.html`, NOT RUN). The watcher reads allowances read-only, never submits a revoke; the install grants `MsgRevoke` only. See `docs/AGENT.md`. |
 | Open EVM window (`MsgCloseEVMWindow`) | **No** — the chain refuses it inside authz |
 | EIP-7702 delegation (`MsgClearEVMDelegation`) | **No** — the chain refuses it inside authz |
 | Abstract-account authenticator (`MsgRevokeAuthenticator`) | **No** — the chain refuses it inside authz |
@@ -32,7 +32,7 @@ Other honest limits:
 - A grant and its spend can land in the **same block** (~1.43 s block time).
   A revoke lands in the next block, so a same-block spend cannot be stopped.
 - The chain's AI module reports **aggregate counters only**
-  (`/qorechain/ai/v1/stats` — 29 Nov 2026: 87,384 routed, 846 flagged,
+  (`/qorechain/ai/v1/stats` — 29 Nov 2026, redeploy probe run: 89,451 routed, 850 flagged,
   **0 rejected**). Per-transaction flags need `GET /qorechain/ai/v1/flagged/{tx_hash}`;
   there is **no list endpoint** (list-style routes return 501). The watcher
   walks transactions itself and budgets those calls. The flag count is shown
@@ -139,11 +139,12 @@ an agent key is provisioned by the operator). See `packages/watcher/Dockerfile`.
 - `packages/watcher/src/e2e.ts` — live end-to-end run
 - `packages/watcher/src/cli.ts` — `clawback` CLI
 - `contracts/DecisionLog.sol` — optional EVM anchor for decision hashes
-  (Foundry tests: 15/15 pass, `forge test` from the repo root).
-  **Deployed on Diana 29 Nov 2026:**
-  `0xc092e988f05e5edafc7b8daac95034b61805179f`, deploy tx
-  `0xf5b851775fae3efae8b510ca145fa54be8c7b3004dfa801ca3c2324bc19df1e0`,
-  `eth_getCode` 1,437 bytes. Two live anchors (P0.1, P0.2) — see
-  `docs/EVIDENCE.md` and `contracts/anchor-p0{1,2}.json`. Deployed source
-  is commit `4bbadc5` (HEAD at deploy time); commit `2776570` later added
-  an `anchoredBy` field that is NOT deployed (see `docs/EVIDENCE.md`).
+  (Foundry tests: 17/17 pass, `forge test` from the repo root).
+  **Redeployed on Diana 29 Nov 2026 (audited source with `anchoredBy`):**
+  `0xdd957eBb73FDE0697b1fAad938b777A3dab56b90`, deploy tx
+  `0x13e5e15dc2c62e42bf971ac7e7b178b6235d87666c94793e3596284c2ccbec2b`,
+  block 10952634, `eth_getCode` 1,679 bytes (exact match with the compiled
+  artifact). Two live anchors (P0.1, P0.2) with `anchoredBy` verified on
+  chain — see `docs/EVIDENCE.md` and `contracts/anchor-p0{1,2}.json`.
+  Previous deployment `0xc092e988…` (pre-audit source) is superseded;
+  its record is in `contracts/deployment.json`.

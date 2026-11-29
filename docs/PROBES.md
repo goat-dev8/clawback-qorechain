@@ -4,28 +4,32 @@ Testnet only (`qorechain-diana`). Everything here runs against the live
 testnet; nothing is simulated except where labelled. The machine-readable
 records are `packages/probes/results/probe-results.json` and
 `packages/probes/results/adversarial-results.json`. The narrative report of
-the first run is `packages/probes/PROBE_REPORT.md`; the fresh re-run (29 Nov
-2026, all PASS) is summarised in `docs/EVIDENCE.md`.
+the first run is `packages/probes/PROBE_REPORT.md`; the fresh re-runs (29 Nov
+2026, all PASS) are summarised in `docs/EVIDENCE.md`. The "Fresh run"
+column below shows the REDEPLOY run (29 Nov 2026, second fresh run);
+the first fresh run's txs are in git history.
 
 ## What each probe proves
 
 | Probe | Question | How | Expected | Fresh run (29 Nov 2026) |
 |---|---|---|---|---|
-| P0.1 | Can the agent revoke a third party's grant? | Owner grants agent `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)` (7-day expiry). Owner grants bad a `SendAuthorization` (0.1 QOR). Agent submits `MsgExec{MsgRevoke}`. | code 0, grants 1 → 0 | PASS — `C42BE99E…` height 10945919 |
-| P0.2 | Can the agent revoke a feegrant? | Owner grants bad a feegrant allowance (0.05 QOR). Agent submits `MsgExec{MsgRevokeAllowance}`. | code 0, allowance gone | PASS — `FCC04761…` height 10945923 |
+| P0.1 | Can the agent revoke a third party's grant? | Owner grants agent `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)` (7-day expiry). Owner grants bad a `SendAuthorization` (0.1 QOR). Agent submits `MsgExec{MsgRevoke}`. | code 0, grants 1 → 0 | PASS — `59AAD1D2…` height 10952700 |
+| P0.2 | Can the agent revoke a feegrant? | Owner grants bad a feegrant allowance (0.05 QOR). Agent submits `MsgExec{MsgRevokeAllowance}`. | code 0, allowance gone | PASS — `8DF45874…` height 10952704 |
 | P0.3 | Can the agent close an EVM window? | Agent submits `MsgExec{MsgCloseEVMWindow}`. | Refused, code 4, consent limiter | PASS — code 4, no hash (CheckTx refusal) |
 | P0.4 | Can the agent clear a 7702 delegation / revoke an authenticator? | Agent submits `MsgExec{MsgClearEVMDelegation}` and `MsgExec{MsgRevokeAuthenticator}`. | Refused, code 4, both | PASS — code 4, no hash |
-| P0.5 | Does a revoke stop later spends? Same-block race? | Re-grant bad, bad spends (must succeed), agent revokes (block N), bad spends again (block N+3, must fail), re-grant, broadcast spend + revoke concurrently. | Later spend code 2 `authorization not found`; race outcome depends on intra-block ordering | PASS — spend-after `E3AD632D…` code 2 height 10945938; race: both block 10945943, spend REFUSED this run (revoke ordered first). First run: spend SUCCEEDED same-block. See race note in `docs/EVIDENCE.md`. |
-| P0.6 | Does the AI module expose per-tx flags? | `GET /qorechain/ai/v1/stats`, `/config`, `flagged/{dummy}` (control), then walk recent txs calling `flagged/{hash}` until a flagged one is found. | Stats counters; dummy `found:false`; a real flagged tx with score + flags | PASS — stats 88509 routed / 848 flagged / 0 rejected; flagged tx `41B6B945…` height 10937900, score `0.8714741469499158`, `["unusual_amount"]`, 438 hashes tried of 500 listed |
-| A1 | Can a compromised agent key spend owner funds? | Agent submits `MsgExec{MsgSend}` of owner funds. | Refused, code 2 | PASS — `224F2151…` height 10946049 |
+| P0.5 | Does a revoke stop later spends? Same-block race? | Re-grant bad, bad spends (must succeed), agent revokes (block N), bad spends again (block N+3, must fail), re-grant, broadcast spend + revoke concurrently. | Later spend code 2 `authorization not found`; race outcome depends on intra-block ordering | PASS — spend-after `CC6D939B…` code 2 height 10952715; race: both block 10952719, spend REFUSED this run (revoke ordered first). First run: spend SUCCEEDED same-block. See race note in `docs/EVIDENCE.md`. |
+| P0.6 | Does the AI module expose per-tx flags? | `GET /qorechain/ai/v1/stats`, `/config`, `flagged/{dummy}` (control), then walk recent txs calling `flagged/{hash}` until a flagged one is found. | Stats counters; dummy `found:false`; a real flagged tx with score + flags | PASS — stats 89451 routed / 850 flagged / 0 rejected; flagged tx `21545D64…` height 10940663, score `1`, `["unusual_amount"]`, 609 hashes tried of 700 listed |
+| A1 | Can a compromised agent key spend owner funds? | Agent submits `MsgExec{MsgSend}` of owner funds. | Refused, code 2 | PASS — `2AFDA03F…` height 10952812 |
 | A2 | Can a compromised agent key close an EVM window? | Agent submits `MsgExec{MsgCloseEVMWindow}`. | Refused, code 4 | PASS — code 4, no hash |
-| A3 | Can a compromised agent key revoke a legitimate grant? | Agent revokes the allow-listed good grant. | ALLOWED (code 0) — griefing, not theft; owner re-grants | PASS — `591C09EB…` height 10946051; restore `FC1A2CEF…` height 10946054 |
+| A3 | Can a compromised agent key revoke a legitimate grant? | Agent revokes the allow-listed good grant. | ALLOWED (code 0) — griefing, not theft; owner re-grants | PASS — `BEC75ECE…` height 10952814; restore `E3A254FE…` height 10952816 |
 
 Negative probes have no tx hash by design: the refusal happens at
 CheckTx, the tx is never included in a block, and the SDK error path does
 not return a hash. The hash-bearing instance of the identical error is the
-setup grant-refusal tx `B8801B32D4A0BD3F40C711CDC9F6A726DDB5908194BFF210DBBEF201CCF27958`
+setup grant-refusal tx `E48C407BEF50211BED8A610C6D123710043B3A1FA604298863A45307AF759E02`
 (code 4, `found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow`).
+(The first fresh run's instance was
+`B8801B32D4A0BD3F40C711CDC9F6A726DDB5908194BFF210DBBEF201CCF27958`.)
 The limiter also refuses *simulation* of such transactions, so the
 negative probes use an explicit fee and sync broadcast.
 

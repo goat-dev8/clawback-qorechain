@@ -194,3 +194,45 @@ The same phases passed once before on a different set of throwaway accounts
 5. Explorer links: `https://explore.qore.network/tx/<hash>` (switch to
    Testnet). CheckTx-refused txs (code 4, no height) have no explorer page:
    they were never included in a block.
+
+## Redeploy re-run (29 Nov 2026, after the DecisionLog redeploy)
+
+After `DecisionLog` was redeployed with the audited `anchoredBy` source
+(`0xdd957eBb73FDE0697b1fAad938b777A3dab56b90`, deploy tx
+`0x13e5e15dc2c62e42bf971ac7e7b178b6235d87666c94793e3596284c2ccbec2b`,
+block 10952634), the full probe suite was re-run fresh
+(`node src/probe-p0.mjs all --fresh` + `node tests/adversarial.mjs`).
+All PASS; the P0.1/P0.2 decisions were anchored on the NEW contract
+with `anchoredBy` verified on chain (see `docs/EVIDENCE.md` §1–§3 and
+`contracts/anchor-p0{1,2}.json`).
+
+- P0.1 `MsgExec{MsgRevoke}`: `59AAD1D21A3EBE977E1B2A04577C18C648F56A3A29BA68A43F2BC2FC26038941`
+  code 0 height 10952700, grants 1 → 0. Anchor tx
+  `0x1ec35d6ab1ff079957faa47742dc5b9c478b735c2edd4a6905ed2b1ed0b922b8`
+  block 10952800.
+- P0.2 `MsgExec{MsgRevokeAllowance}` (SDK path): `8DF458747DE27779D66BF71FC69FF51DB2E3DB0F3A91238BF2FB05954E3BFC6D`
+  code 0 height 10952704, allowance gone. Anchor tx
+  `0x7e6cf5878f300bb614e4dae42139c2e9bb6f4bc95aac9cb36d7c1eca99149407`
+  block 10952802. This re-proves the raw SDK feegrant revoke; probe D
+  (the QoreX install flow, `probes/day1-probe.html`) is still NOT RUN,
+  so the feegrant feature stays SUSPENDED.
+- P0.3/P0.4: refused code 4 by the consent limiter (CheckTx, no hash).
+- P0.5: revoke `3E9C404355512205EE72F8D755BCA88195E1C701BF7936333A9ABCA43B117B3E`
+  (10952713); spend-after `CC6D939B8401958D676E63FC61B6A602CF870E4319AB09F389B7A7272D24045C`
+  code 2 height 10952715 (`authorization not found`); same-block race
+  both 10952719, spend REFUSED (revoke ordered first).
+- P0.6: stats 89451 routed / 850 flagged / 0 rejected; flagged tx
+  `21545D64585BAB9623F24E664D095BEBE1377491AC921B2858CA28F5E64FDB0E`
+  height 10940663 (`anomaly_score "1"`, `["unusual_amount"]`, 609 hashes
+  tried of 700 listed).
+- A1 `2AFDA03F7CB5317A63446457E272368254D1EB8C0A2BAF7A548CC447536CAEB6`
+  code 2 height 10952812; A2 refused code 4; A3
+  `BEC75ECE0A8775C1C55CAF47C2CFCC9298D4D7F4302192EDCFB0D7A71E8151A2`
+  code 0 height 10952814, restore
+  `E3A254FE7857246E41C8CB425EDE0DCB3A1E11292A555AB3C53607762016AF8E`
+  height 10952816.
+- Fresh throwaways for this run: agent
+  `qor1ppgdtuv97cea8jv6w3ykt3khyxz5mfjs65gncd`, bad
+  `qor1achg4ylsz8zgel2psza0rz7drxx3dw5k7fd9f3`, good
+  `qor1r5grehpkfjvhm8p4n67vlt7hrw7yxm29lwc4hw`. Owner balance at run
+  start: 308,074,041 uqor.

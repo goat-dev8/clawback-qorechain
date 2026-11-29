@@ -9,10 +9,11 @@ missing, what to do, and what evidence to collect.
 
 - [x] Core probes P0.1–P0.6 + adversarial A1–A3, fresh run all PASS
   (`docs/EVIDENCE.md`, `docs/PROBES.md`).
-- [x] `DecisionLog` deployed on Diana
-  (`0xc092e988f05e5edafc7b8daac95034b61805179f`, tx `0xf5b85177…`)
-  with two live decision anchors.
-- [x] Tests: Foundry 17/17 (`DecisionLog`), watcher vitest 34/34.
+- [x] `DecisionLog` redeployed on Diana with the audited `anchoredBy`
+  source (`0xdd957eBb73FDE0697b1fAad938b777A3dab56b90`, tx `0x13e5e15d…`,
+  block 10952634, 1,679 bytes — exact bytecode match) with two live
+  decision anchors (`anchoredBy` verified on chain).
+- [x] Tests: Foundry 17/17 (`DecisionLog`), watcher vitest 35/35, frontend vitest 92/92, Playwright 67 passed / 3 throttled-mobile perf-gate failures (see `docs/EVIDENCE.md` §5).
 - [x] Watcher/agent documented and runnable by the owner
   (`packages/watcher/README.md`).
 - [ ] Outside users — see below.
@@ -99,8 +100,9 @@ of block time, so film the real run, do not fake the timing.
 - Repo: `https://github.com/goat-dev8/clawback-qorechain` (public, MIT).
 - Testnet addresses to list on the page (then press **Check again**):
   owner `qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz`, agent
-  `qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug` (fresh-run agent; earlier
-  runs used different throwaway agents — list the current one), plus the
+  `qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug` (installed agent; the
+  redeploy probe run used fresh throwaway agent
+  `qor1ppgdtuv97cea8jv6w3ykt3khyxz5mfjs65gncd` — list the current one), plus the
   `DecisionLog` deployer EVM address
   `0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48`. A tx from an address that
   is not listed does not count.

@@ -100,7 +100,7 @@
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
     "explorer": null,
-    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
+    "explorer_note": "CheckTx refusal (code 4) — the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "error",
@@ -162,7 +162,7 @@
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
     "explorer": null,
-    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
+    "explorer_note": "CheckTx refusal (code 4) — the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "error",
@@ -237,7 +237,7 @@
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
     "explorer": null,
-    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
+    "explorer_note": "CheckTx refusal (code 4) — the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "grant-bad-send",
@@ -783,7 +783,7 @@
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
     "explorer": null,
-    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
+    "explorer_note": "CheckTx refusal (code 4) — the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "grant-bad-send",
@@ -1161,7 +1161,7 @@
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
     "explorer": null,
-    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
+    "explorer_note": "CheckTx refusal (code 4) — the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "grant-bad-send",
@@ -1438,6 +1438,373 @@
   {
     "step": "summary",
     "at": "2026-11-29T03:06:07.641Z",
+    "phase": "all",
+    "p01": true,
+    "p02": true,
+    "p03": true,
+    "p04": true,
+    "p05": true,
+    "p06": true
+  },
+  {
+    "step": "fund-agent",
+    "at": "2026-11-29T05:48:17.925Z",
+    "hash": "35F9DB2DCB7B5C2713F8F15FC34C0178010942CD3ED0EB9151A3F268F7E8D649",
+    "code": 0,
+    "height": 10952673,
+    "gasUsed": "202438",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/35F9DB2DCB7B5C2713F8F15FC34C0178010942CD3ED0EB9151A3F268F7E8D649"
+  },
+  {
+    "step": "fund-bad",
+    "at": "2026-11-29T05:48:21.842Z",
+    "hash": "555FB115098F7C893CDC5448BC5D2E470C3C9A67290871A314B2A78400BE8FD2",
+    "code": 0,
+    "height": 10952675,
+    "gasUsed": "202379",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/555FB115098F7C893CDC5448BC5D2E470C3C9A67290871A314B2A78400BE8FD2"
+  },
+  {
+    "step": "fund-good",
+    "at": "2026-11-29T05:48:24.118Z",
+    "hash": "196248846F622CFAFFEB04CCF0FC90553F88FF91D0CBA55C7E1E1B77DC361900",
+    "code": 0,
+    "height": 10952677,
+    "gasUsed": "202389",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/196248846F622CFAFFEB04CCF0FC90553F88FF91D0CBA55C7E1E1B77DC361900"
+  },
+  {
+    "step": "agent-pqc-register",
+    "at": "2026-11-29T05:48:29.210Z",
+    "result": "{\"alreadyRegistered\":false,\"txHash\":\"938FAA7763EB0F6CF6B38E20052B8AFC31BE9A62F81CB5EA3FF4B2F5044C3571\",\"result\":{\"transactionHash\":\"938FAA7763EB0F6CF6B38E20052B8AFC31BE9A62F81CB5EA3FF4B2F5044C3571\",\"code\":0,\"height\":10952680,\"gasUsed\":\"276179\",\"gasWanted\":\"388891\",\"rawLog\":\"\",\"events\":[{\"type\":\"pqc_"
+  },
+  {
+    "step": "bad-pqc-register",
+    "at": "2026-11-29T05:48:33.445Z",
+    "result": "{\"alreadyRegistered\":false,\"txHash\":\"4E125410FC60F3678C1B2E98E0249089429A2A8B63949FFC5F86D6B5F92F5869\",\"result\":{\"transactionHash\":\"4E125410FC60F3678C1B2E98E0249089429A2A8B63949FFC5F86D6B5F92F5869\",\"code\":0,\"height\":10952683,\"gasUsed\":\"276179\",\"gasWanted\":\"388702\",\"rawLog\":\"\",\"events\":[{\"type\":\"pqc_"
+  },
+  {
+    "step": "good-pqc-register",
+    "at": "2026-11-29T05:48:38.638Z",
+    "result": "{\"alreadyRegistered\":false,\"txHash\":\"0F1C99C0D77AC7840E26CF658417950228C50CAA5FE35C53699EC108F1A36446\",\"result\":{\"transactionHash\":\"0F1C99C0D77AC7840E26CF658417950228C50CAA5FE35C53699EC108F1A36446\",\"code\":0,\"height\":10952686,\"gasUsed\":\"276251\",\"gasWanted\":\"388925\",\"rawLog\":\"\",\"events\":[{\"type\":\"pqc_"
+  },
+  {
+    "step": "grant-agent",
+    "at": "2026-11-29T05:48:41.736Z",
+    "hash": "0069ADEC631FE67DED9BAE93C4764E8A70524A6DDB6942717614193D87B31A41",
+    "code": 0,
+    "height": 10952689,
+    "gasUsed": "209662",
+    "rawLog": "",
+    "grants": [
+      "/cosmos.authz.v1beta1.MsgRevoke",
+      "/cosmos.feegrant.v1beta1.MsgRevokeAllowance"
+    ],
+    "explorer": "https://explore.qore.network/tx/0069ADEC631FE67DED9BAE93C4764E8A70524A6DDB6942717614193D87B31A41"
+  },
+  {
+    "step": "grant-refused-types",
+    "at": "2026-11-29T05:48:42.635Z",
+    "hash": "E48C407BEF50211BED8A610C6D123710043B3A1FA604298863A45307AF759E02",
+    "code": 4,
+    "height": null,
+    "rawLog": "found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": false,
+    "verdict": "PASS (grant refused by consent limiter as expected)",
+    "grants": [
+      "/qorechain.pqc.v1.MsgCloseEVMWindow",
+      "/qorechain.pqc.v1.MsgClearEVMDelegation",
+      "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
+    ],
+    "explorer": "https://explore.qore.network/tx/E48C407BEF50211BED8A610C6D123710043B3A1FA604298863A45307AF759E02"
+  },
+  {
+    "step": "grant-bad-send",
+    "at": "2026-11-29T05:48:46.787Z",
+    "hash": "3AEE8FD57F5A1636356855181BCAEFA1BA59CF4F758960B2CDACB17A1E8DFEA5",
+    "code": 0,
+    "height": 10952692,
+    "gasUsed": "186033",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/3AEE8FD57F5A1636356855181BCAEFA1BA59CF4F758960B2CDACB17A1E8DFEA5"
+  },
+  {
+    "step": "grant-good-send",
+    "at": "2026-11-29T05:48:50.964Z",
+    "hash": "385CE041A33F819A7EEBC1F0E0A6743AECE5853B0D7F2B48B0BCF760874B3B32",
+    "code": 0,
+    "height": 10952695,
+    "gasUsed": "186003",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/385CE041A33F819A7EEBC1F0E0A6743AECE5853B0D7F2B48B0BCF760874B3B32"
+  },
+  {
+    "step": "grant-bad-feegrant",
+    "at": "2026-11-29T05:48:53.392Z",
+    "hash": "7641ABDA714BE4CE4C4F2CC64BC454C60C222A181CE8F9F213F742E7FBD696D9",
+    "code": 0,
+    "height": 10952697,
+    "gasUsed": "182422",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/7641ABDA714BE4CE4C4F2CC64BC454C60C222A181CE8F9F213F742E7FBD696D9"
+  },
+  {
+    "step": "setup-grants-after",
+    "at": "2026-11-29T05:48:53.775Z",
+    "grants": [
+      {
+        "grantee": "qor1ppgdtuv97cea8jv6w3ykt3khyxz5mfjs65gncd"
+      },
+      {
+        "grantee": "qor1ppgdtuv97cea8jv6w3ykt3khyxz5mfjs65gncd"
+      },
+      {
+        "grantee": "qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug"
+      },
+      {
+        "grantee": "qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug"
+      },
+      {
+        "grantee": "qor1r5grehpkfjvhm8p4n67vlt7hrw7yxm29lwc4hw"
+      },
+      {
+        "grantee": "qor1fn6heu5629vca6fwlgz4rgu6k97ph92jjaq83a"
+      },
+      {
+        "grantee": "qor1fn6heu5629vca6fwlgz4rgu6k97ph92jjaq83a"
+      },
+      {
+        "grantee": "qor157ug9xa8u50cdps33h560ven0exsjpatz8ggjy"
+      },
+      {
+        "grantee": "qor1klg9latecwmw30c9fdkaqp8fhnh93f7788y03l"
+      },
+      {
+        "grantee": "qor1h3y6anqt9ptsft95xeuvluqvdy7909f4lk9prn"
+      },
+      {
+        "grantee": "qor163wlnh00et53dxhsghvs8cdrulj6yhz805tetl"
+      },
+      {
+        "grantee": "qor163wlnh00et53dxhsghvs8cdrulj6yhz805tetl"
+      },
+      {
+        "grantee": "qor1achg4ylsz8zgel2psza0rz7drxx3dw5k7fd9f3"
+      }
+    ],
+    "badFeegrant": {
+      "granter": "qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz",
+      "grantee": "qor1achg4ylsz8zgel2psza0rz7drxx3dw5k7fd9f3",
+      "allowance": {
+        "@type": "/cosmos.feegrant.v1beta1.BasicAllowance",
+        "spend_limit": [
+          {
+            "denom": "uqor",
+            "amount": "50000"
+          }
+        ],
+        "expiration": null
+      }
+    }
+  },
+  {
+    "step": "P0.1",
+    "at": "2026-11-29T05:48:59.327Z",
+    "hash": "59AAD1D21A3EBE977E1B2A04577C18C648F56A3A29BA68A43F2BC2FC26038941",
+    "code": 0,
+    "height": 10952700,
+    "gasUsed": "160930",
+    "rawLog": "",
+    "verdict": "PASS",
+    "grantsBefore": 1,
+    "grantsAfter": 0,
+    "explorer": "https://explore.qore.network/tx/59AAD1D21A3EBE977E1B2A04577C18C648F56A3A29BA68A43F2BC2FC26038941"
+  },
+  {
+    "step": "P0.2",
+    "at": "2026-11-29T05:49:04.216Z",
+    "hash": "8DF458747DE27779D66BF71FC69FF51DB2E3DB0F3A91238BF2FB05954E3BFC6D",
+    "code": 0,
+    "height": 10952704,
+    "gasUsed": "155562",
+    "rawLog": "",
+    "verdict": "PASS",
+    "allowanceBefore": true,
+    "allowanceAfter": false,
+    "explorer": "https://explore.qore.network/tx/8DF458747DE27779D66BF71FC69FF51DB2E3DB0F3A91238BF2FB05954E3BFC6D"
+  },
+  {
+    "step": "P0.3",
+    "at": "2026-11-29T05:49:05.212Z",
+    "hash": null,
+    "code": 4,
+    "codespace": "sdk",
+    "height": null,
+    "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": true,
+    "limiterHit": true,
+    "verdict": "PASS (refused by consent limiter)",
+    "explorer": null
+  },
+  {
+    "step": "P0.4",
+    "at": "2026-11-29T05:49:06.222Z",
+    "clear-delegation": {
+      "hash": null,
+      "code": 4,
+      "codespace": "sdk",
+      "height": null,
+      "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgClearEVMDelegation: unauthorized",
+      "thrown": true,
+      "limiterHit": true,
+      "verdict": "PASS (refused by consent limiter)",
+      "explorer": null
+    },
+    "revoke-authenticator": {
+      "hash": null,
+      "code": 4,
+      "codespace": "sdk",
+      "height": null,
+      "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.abstractaccount.v1.MsgRevokeAuthenticator: unauthorized",
+      "thrown": true,
+      "limiterHit": true,
+      "verdict": "PASS (refused by consent limiter)",
+      "explorer": null
+    }
+  },
+  {
+    "step": "P0.5-regrant",
+    "at": "2026-11-29T05:49:09.322Z",
+    "hash": "0BC61E898F6BD81F58DF53BCB14832F42C4ECC3AD8D185A96FCB6CD70DBBAC42",
+    "code": 0,
+    "height": 10952708,
+    "gasUsed": "186053",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/0BC61E898F6BD81F58DF53BCB14832F42C4ECC3AD8D185A96FCB6CD70DBBAC42"
+  },
+  {
+    "step": "P0.5-spend-before",
+    "at": "2026-11-29T05:49:13.317Z",
+    "hash": "400F5F1BD3DAD1306768CF43F3FB2FCA2D0A03A8A07C438503E6F6A725054EFE",
+    "code": 0,
+    "height": 10952710,
+    "gasUsed": "178615",
+    "rawLog": "",
+    "verdict": "PASS",
+    "explorer": "https://explore.qore.network/tx/400F5F1BD3DAD1306768CF43F3FB2FCA2D0A03A8A07C438503E6F6A725054EFE"
+  },
+  {
+    "step": "P0.5-revoke",
+    "at": "2026-11-29T05:49:17.337Z",
+    "hash": "3E9C404355512205EE72F8D755BCA88195E1C701BF7936333A9ABCA43B117B3E",
+    "code": 0,
+    "height": 10952713,
+    "gasUsed": "160657",
+    "rawLog": "",
+    "verdict": "PASS",
+    "explorer": "https://explore.qore.network/tx/3E9C404355512205EE72F8D755BCA88195E1C701BF7936333A9ABCA43B117B3E"
+  },
+  {
+    "step": "P0.5-spend-after",
+    "at": "2026-11-29T05:49:19.723Z",
+    "hash": "CC6D939B8401958D676E63FC61B6A602CF870E4319AB09F389B7A7272D24045C",
+    "code": 2,
+    "height": 10952715,
+    "gasUsed": "151401",
+    "rawLog": "failed to execute message; message index: 0: failed to get grant with given granter: qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz, grantee: qor1achg4ylsz8zgel2psza0rz7drxx3dw5k7fd9f3 & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found",
+    "verdict": "PASS (refused as expected)",
+    "revokeHeight": 10952713,
+    "explorer": "https://explore.qore.network/tx/CC6D939B8401958D676E63FC61B6A602CF870E4319AB09F389B7A7272D24045C"
+  },
+  {
+    "step": "P0.5-regrant2",
+    "at": "2026-11-29T05:49:23.224Z",
+    "hash": "D50A47A056C9CE88EEBB2178E8000339CA1EEBF7AF0A15128161F5EF4AAE662C",
+    "code": 0,
+    "height": 10952717,
+    "gasUsed": "186073",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/D50A47A056C9CE88EEBB2178E8000339CA1EEBF7AF0A15128161F5EF4AAE662C"
+  },
+  {
+    "step": "P0.5-race",
+    "at": "2026-11-29T05:49:25.740Z",
+    "spend": {
+      "hash": "DA8D6099092A3D26C2ADDF5D8FF9947074A432B42BDED85ECDCA752F77F72AE3",
+      "code": 2,
+      "height": 10952719,
+      "gasUsed": "151320",
+      "rawLog": "failed to execute message; message index: 0: failed to get grant with given granter: qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz, grantee: qor1achg4ylsz8zgel2psza0rz7drxx3dw5k7fd9f3 & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found"
+    },
+    "revoke": {
+      "hash": "07576E7454772B3D062CB7287E0DFAF19410D37F9F6C5DDBB1739DE24D37AEE6",
+      "code": 0,
+      "height": 10952719,
+      "gasUsed": "160650",
+      "rawLog": ""
+    },
+    "sameBlock": true,
+    "note": "If spend.height <= revoke.height the spend landed first/same-block and succeeded; if spend.height > revoke.height it was refused."
+  },
+  {
+    "step": "P0.6-stats",
+    "at": "2026-11-29T05:49:25.891Z",
+    "stats": {
+      "stats": {
+        "txs_routed": "89451",
+        "anomalies_detected": "850",
+        "contracts_scored": "0",
+        "txs_flagged": "850",
+        "txs_rejected": "0"
+      }
+    },
+    "config": {
+      "config": {
+        "anomaly_threshold": "0.7",
+        "routing_strategy": "reputation_weighted",
+        "risk_threshold": "0.8",
+        "max_tx_per_minute": 600,
+        "max_evm_tx_per_minute": 0,
+        "anomaly_action": ""
+      }
+    }
+  },
+  {
+    "step": "P0.6-dummy",
+    "at": "2026-11-29T05:49:25.963Z",
+    "dummy": {
+      "found": false,
+      "flagged": null
+    }
+  },
+  {
+    "step": "P0.6-flagged-search",
+    "at": "2026-11-29T05:50:48.303Z",
+    "latestHeight": 10952720,
+    "txsListed": 700,
+    "hashesTried": 609,
+    "found": {
+      "hash": "21545D64585BAB9623F24E664D095BEBE1377491AC921B2858CA28F5E64FDB0E",
+      "height": 10940663,
+      "response": {
+        "found": true,
+        "flagged": {
+          "tx_hash": "21545D64585BAB9623F24E664D095BEBE1377491AC921B2858CA28F5E64FDB0E",
+          "anomaly_score": "1",
+          "flags": [
+            "unusual_amount"
+          ],
+          "height": "10940663"
+        }
+      }
+    }
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T05:50:48.308Z",
     "phase": "all",
     "p01": true,
     "p02": true,

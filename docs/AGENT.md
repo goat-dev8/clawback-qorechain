@@ -14,7 +14,7 @@ gated.
 | Account | exists, account_number 20747, sequence 7 (read live 29 Nov 2026, ~05:20 UTC) |
 | Balance | 2,752,950 uqor (~2.75 QOR) |
 | PQC key | registered and verified (probe run 29 Nov 00:44 UTC: `agent-pqc-register` alreadyRegistered=true, keyVerified=true) |
-| Core proof | P0.1 `MsgExec{MsgRevoke}`, tx `C42BE99E12A4D9B5B7D6CCA00693E326AF529D91C2331CD34CC5F40D4981BA88`, block 10945919, code 0 |
+| Core proof | P0.1 `MsgExec{MsgRevoke}`, tx `59AAD1D21A3EBE977E1B2A04577C18C648F56A3A29BA68A43F2BC2FC26038941`, block 10952700, code 0 (redeploy probe run 29 Nov 2026; fresh throwaway agent — same mechanism this agent uses) |
 | Live grant (probe owner) | `qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz` → agent, `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)`, expiry `2026-12-06T03:03:36Z` (read live from `/cosmos/authz/v1beta1/grants/granter/<owner>`) |
 
 The agent has no browser and no QoreX. It signs its own
@@ -77,9 +77,12 @@ it while suspended:
   `agentRevokeFeegrant` fails closed (throws).
 - The dashboard shows feegrants read-only, verdict "On hold".
 
-P0.2 proved the agent-side `MsgExec{MsgRevokeAllowance}` once (tx
-`FCC04761D05B8DFA7179EC603FD343511F9956C90A70743CCE771D70630E79C2`,
-height 10945923) — that is a historical proof, not a live feature.
+P0.2 proved the agent-side `MsgExec{MsgRevokeAllowance}` twice via the
+SDK — first run (tx `FCC04761D05B8DFA7179EC603FD343511F9956C90A70743CCE771D70630E79C2`,
+height 10945923) and redeploy run (tx
+`8DF458747DE27779D66BF71FC69FF51DB2E3DB0F3A91238BF2FB05954E3BFC6D`,
+height 10952704) — but the QoreX install flow for feegrants (probe D)
+is still NOT RUN, so that is a historical proof, not a live feature.
 Re-enable by restoring `agentRevokeFeegrant` and the rules/watch
 gates once probe D passes.
 
