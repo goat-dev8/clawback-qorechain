@@ -112,7 +112,7 @@ Watcher verdicts on the live pass (height 10977967): both agent-owned grants `ke
 | Owner grants agent `GenericAuthorization(MsgRevoke)` via the CLI install flow | [`6CBA211FE4EED7DD7ED02F7EE6D1FDDA5804228E56D88C20D4ECAF23B205294B`](https://explore.qore.network/tx/0x6CBA211FE4EED7DD7ED02F7EE6D1FDDA5804228E56D88C20D4ECAF23B205294B) | 0 | 10982299 |
 | **Watcher revokes the stranger grant — memo `clawback:80442613807af547`** | [**`A153118C9F291B86348E8C2283EE3A99D0DCD076781A2EA9A69FD1F3D66630F5`**](https://explore.qore.network/tx/0xA153118C9F291B86348E8C2283EE3A99D0DCD076781A2EA9A69FD1F3D66630F5) | **0** | **10982398** |
 
-Verification after the revoke (`LIVE`): the owner grants list holds exactly 1 grant (the agent's own); a spend under the revoked grant is refused on chain (`authorization not found`). Decision-log entry `dec-1f7eaea30026`, hash `1f7eaea300261efbaf83167277aa152ea34eec5c7a1b7356a96ac7fc632cadc0`. This round's decision was **not** anchored on DecisionLog (the fresh owner has no EVM twin in use; the memo + JSONL log carry the proof) — stated here so nobody has to discover it.
+Verification after the revoke (`LIVE` at the time): the owner grants list held exactly 1 grant (the agent's own `MsgRevoke`, expiry 2026-12-06T17:52:04Z); a spend under the revoked grant is refused on chain (`authorization not found`). **Since then (W-1, same evening) the owner also granted the agent `MsgRevokeAllowance`** (expiry 2026-12-06T19:36:10Z) so the watcher can revoke feegrant allowances live (`C184A33E…`, height 10986637, code 0 — see `docs/EVIDENCE.md`); the list now holds exactly those 2 agent grants, and the stranger grant is still gone. Decision-log entry `dec-1f7eaea30026`, hash `1f7eaea300261efbaf83167277aa152ea34eec5c7a1b7356a96ac7fc632cadc0`. This round's decision was **not** anchored on DecisionLog (the fresh owner has no EVM twin in use; the memo + JSONL log carry the proof) — stated here so nobody has to discover it.
 
 **How the revoke tx was itself verified:** the tx decodes on chain to `MsgExec{grantee: qor12gcm3…, msgs: [MsgRevoke{granter: qor1xcex7…, grantee: qor1j8qgkj…, msg_type_url: /cosmos.bank.v1beta1.MsgSend}]}` for round 1 (round 2 identical in shape). The memo anchors the pre-tx decision hash; the stored entry is re-hashed with `txHash` included, so its final hash differs from the memo by design — an auditor recomputing the hash from the entry minus `txHash` gets the memo prefix back exactly.
 
@@ -284,7 +284,7 @@ npx playwright test  # desktop + mobile
 
 ## Verification
 
-**Last verified: 29 Nov 2026** (contract, receipts, tx payloads, grants lists, PQC account, AI stats, test suites — see the tables above for the per-item date and method).
+**Last verified: 29 Nov 2026** — `node scripts/verify-readme.mjs`: **55/55 checks passed** (contract, receipts, tx payloads, grants lists, PQC account, AI stats, test suites — see the tables above for the per-item date and method).
 
 ```bash
 node scripts/verify-readme.mjs

@@ -129,8 +129,8 @@ try {
   list2.some((g) => g.grantee === STRANGER2)
     ? bad('owner2 stranger grant gone', 'stranger grant still present')
     : ok('owner2 stranger grant gone (revoke held)');
-  list2.filter((g) => g.grantee === AGENT).length === 1
-    ? ok('owner2 agent holds exactly its 1 install grant')
+  list2.filter((g) => g.grantee === AGENT).length === 2
+    ? ok('owner2 agent holds exactly its 2 install grants')
     : bad('owner2 agent grants', JSON.stringify(list2.map((g) => g.grantee)));
 } catch (e) { bad('grants lists', String(e)); }
 
