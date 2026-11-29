@@ -6,6 +6,7 @@
 ![Clawback hero](docs/hero-diagram.svg)
 
 **Live site:** <https://clawback-qorechain.vercel.app> · **Track:** Post-Quantum AI Agents · **Chain:** QoreChain Diana testnet (EVM chain id 9800) — testnet only, no mainnet claim anywhere.
+ **Featured image (project page):** [`docs/cover.webp`](docs/cover.webp) — 2048×1152, the cover uploaded to build.qorechain.io.
 
 **Last verified: 29 Nov 2026** — every number below was re-checked against the live chain, the live site, or a test run on that date (see [Verification](#verification)). If a deploy or a fix lands, this README is updated in the same commit — that is the rule, not a wish.
 
