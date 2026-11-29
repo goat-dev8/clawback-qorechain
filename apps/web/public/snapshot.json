@@ -1,1 +1,70 @@
-{"captured":"2026-11-29T05:40:00+02:00","captured_note":"Recorded snapshot of GET https://api-testnet.qore.host/qorechain/ai/v1/stats, re-captured 29 Nov 2026 05:40 EET (live read: txs_routed 88636, txs_flagged 848). Counts are chain-reported only: the chain flags transactions but takes no action on them (txs_rejected is 0 by design).","config":{"anomaly_action":"","anomaly_threshold":0.7,"risk_threshold":0.8},"decision_log_sample":{"captured":"2026-11-29","decision":"revoke","grantee":"qore1unknown","granter":"qore1owner","msg_type_url":"/cosmos.authz.v1beta1.MsgRevoke","note":"SHA-256 of this sample decision-log entry, computed locally. The production log hashes every real decision the same way.","rule":"unknown-grantee","sha256":"79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935"},"recent_txs":[{"code":0,"hash":"6DC42DD248395BFCF8F3F3675E9BB9BCBC2549FCE3A44C98E33F626C5545A978","height":10947014},{"code":0,"hash":"474FB3DA6BF9507EACF43097B261C3FBA2D13D495AF627D2B150C563C74CCF76","height":10947013},{"code":0,"hash":"4BDC4D7BE4A0FDDA8C1D69B6FD39FFAAE136B8E787755098842CA678D47A1540","height":10947012},{"code":0,"hash":"8B24DD42B614C71B9DFB1194E765571390E8C5A921DDA46930F6270B95BAA8E6","height":10947005},{"code":0,"hash":"8F687DE7567053BCE2FBB7551D0D970E0A9F8F8F54A5290A4E57CF71E140332C","height":10947004},{"code":0,"hash":"78B5CBBCB0BFCED6E608DE579C085868E18C2E285000113F3487EE22E119FCE3","height":10947004},{"code":0,"hash":"55854A3013CD044D3AB474A1C6F68CB32E90EDC3DB07AA8F16D5C20920620287","height":10947001},{"code":0,"hash":"D811ED8FA131CB53706653DC84F943A3C250DE122D4B4C5FE2BC65AF6F148B39","height":10946991}],"recent_txs_note":"Real transactions read from GET /cosmos/tx/v1beta1/txs on qorechain-diana testnet, 29 Nov 2026 05:40 EET. Shown as proof that the chain is live; these are ordinary chain transactions, not Clawback revocations. Real Clawback revoke txs now exist — see packages/probes/PROBE_REPORT.md and docs/EVIDENCE.md (P0.1 C42BE99E…, P0.2 FCC04761…, fresh run 29 Nov 2026).","source":"https://api-testnet.qore.host/qorechain/ai/v1/stats","stats":{"anomalies_detected":848,"contracts_scored":0,"txs_flagged":848,"txs_rejected":0,"txs_routed":88636}}
+{
+"captured": "2026-11-29T05:41:39+02:00",
+"captured_note": "Recorded snapshot of GET https://api-testnet.qore.host/qorechain/ai/v1/stats, re-captured 29 Nov 2026 05:41 EET from a live read (txs_routed 88711, txs_flagged 848). Counts are chain-reported only: the chain flags transactions but takes no action on them (txs_rejected is 0 by design). The 8 recent transactions below were recorded minutes earlier (29 Nov 2026 05:40 EET) and are unchanged.",
+"config": {
+"anomaly_action": "",
+"anomaly_threshold": 0.7,
+"risk_threshold": 0.8
+},
+"decision_log_sample": {
+"captured": "2026-11-29",
+"decision": "revoke",
+"grantee": "qore1unknown",
+"granter": "qore1owner",
+"msg_type_url": "/cosmos.authz.v1beta1.MsgRevoke",
+"note": "SHA-256 of this sample decision-log entry, computed locally. The production log hashes every real decision the same way.",
+"rule": "unknown-grantee",
+"sha256": "79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935"
+},
+"recent_txs": [
+{
+"code": 0,
+"hash": "6DC42DD248395BFCF8F3F3675E9BB9BCBC2549FCE3A44C98E33F626C5545A978",
+"height": 10947014
+},
+{
+"code": 0,
+"hash": "474FB3DA6BF9507EACF43097B261C3FBA2D13D495AF627D2B150C563C74CCF76",
+"height": 10947013
+},
+{
+"code": 0,
+"hash": "4BDC4D7BE4A0FDDA8C1D69B6FD39FFAAE136B8E787755098842CA678D47A1540",
+"height": 10947012
+},
+{
+"code": 0,
+"hash": "8B24DD42B614C71B9DFB1194E765571390E8C5A921DDA46930F6270B95BAA8E6",
+"height": 10947005
+},
+{
+"code": 0,
+"hash": "8F687DE7567053BCE2FBB7551D0D970E0A9F8F8F54A5290A4E57CF71E140332C",
+"height": 10947004
+},
+{
+"code": 0,
+"hash": "78B5CBBCB0BFCED6E608DE579C085868E18C2E285000113F3487EE22E119FCE3",
+"height": 10947004
+},
+{
+"code": 0,
+"hash": "55854A3013CD044D3AB474A1C6F68CB32E90EDC3DB07AA8F16D5C20920620287",
+"height": 10947001
+},
+{
+"code": 0,
+"hash": "D811ED8FA131CB53706653DC84F943A3C250DE122D4B4C5FE2BC65AF6F148B39",
+"height": 10946991
+}
+],
+"recent_txs_note": "Real transactions read from GET /cosmos/tx/v1beta1/txs on qorechain-diana testnet, 29 Nov 2026 05:40 EET. Shown as proof that the chain is live; these are ordinary chain transactions, not Clawback revocations. Real Clawback revoke txs now exist \u2014 see packages/probes/PROBE_REPORT.md and docs/EVIDENCE.md (P0.1 C42BE99E\u2026, P0.2 FCC04761\u2026, fresh run 29 Nov 2026).",
+"source": "https://api-testnet.qore.host/qorechain/ai/v1/stats",
+"stats": {
+"anomalies_detected": 848,
+"contracts_scored": 0,
+"txs_flagged": 848,
+"txs_rejected": 0,
+"txs_routed": 88711
+}
+}

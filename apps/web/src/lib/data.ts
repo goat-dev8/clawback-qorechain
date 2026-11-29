@@ -39,8 +39,44 @@ function withDefaultTimeout(signal?: AbortSignal): { signal: AbortSignal; clear:
   return { signal: c.signal, clear: () => clearTimeout(t) };
 }
 
+/** Human clock time in the VISITOR's own timezone, e.g. "05:41".
+    Never hardcode a timezone: the visitor's browser knows theirs. */
+export function formatClock(when: string | number): string {
+  const d = typeof when === 'number' ? new Date(when) : new Date(when);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+/** Human date + time for a recorded capture, e.g. "29 Nov 2026, 05:41".
+    FUTURE GUARD: a capture timestamp must never read as a future time.
+    If the recorded time is ahead of the visitor's clock (clock skew
+    between the machine that captured it and the visitor), show "just now"
+    instead of a time that has not happened yet. */
+export function formatCaptured(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  if (d.getTime() > Date.now()) return 'just now';
+  return `${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${formatClock(d.getTime())}`;
+}
+
+/** ONE live fetch, shared by every page in this session. The landing and
+    the dashboard used to fetch separately at different moments, so the
+    same counter read 88,636 on one page and 88,677 on the other — both
+    true at their own instant, but it read as a contradiction. Now the
+    first fetch is cached for 60 s with its timestamp; every page renders
+    the same numbers from the same object, labelled with the same
+    "live as of" time. The chain grows ~tens of transactions a minute,
+    so numbers from different minutes legitimately differ — the timestamp
+    says which minute a number belongs to. */
+let liveCache: { data: AiStats; fetchedAt: number } | null = null;
+
+export function getLiveFetchedAt(): number | null {
+  return liveCache ? liveCache.fetchedAt : null;
+}
+
 /** Fetch live AI stats through the same-origin proxy (/api/qore). Returns null on any failure. */
 export async function fetchLiveStats(signal?: AbortSignal): Promise<AiStats | null> {
+  if (liveCache && Date.now() - liveCache.fetchedAt < 60_000) return liveCache.data;
   const { signal: sig, clear } = withDefaultTimeout(signal);
   try {
     const res = await fetch('/api/qore/qorechain/ai/v1/stats', { signal: sig });
@@ -49,13 +85,15 @@ export async function fetchLiveStats(signal?: AbortSignal): Promise<AiStats | nu
     const s = json.stats ?? json;
     const n = (v: unknown) => (typeof v === 'string' ? parseInt(v, 10) : Number(v));
     if (!Number.isFinite(n(s.txs_routed))) return null;
-    return {
+    const data = {
       txs_routed: n(s.txs_routed),
       txs_flagged: n(s.txs_flagged),
       txs_rejected: n(s.txs_rejected),
       anomalies_detected: n(s.anomalies_detected),
       contracts_scored: n(s.contracts_scored),
     };
+    liveCache = { data, fetchedAt: Date.now() };
+    return data;
   } catch {
     return null;
   } finally {

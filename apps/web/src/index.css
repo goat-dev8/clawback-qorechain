@@ -181,21 +181,34 @@ body {
   .cb-nav__links, .cb-nav__net { display: none; }
 }
 
+/* ---- Hero backdrop: responsive sizes (4K rule, 29 Nov 2026) ----
+   The generator's real maximum is 2736px wide (true 3840 is not
+   producible by it, and upscaling is banned), so the large asset is the
+   2736×912 native file: 1.42x coverage at a 1920px viewport, no visible
+   pixelation. Small screens keep the 1600×1067 file (51 KB) — at 390px
+   it covers at 4x, so nothing is lost there.
+   The large file is panoramic (3:1), so on wide screens it is anchored
+   RIGHT: with `center` the cover crop would cut the claw strokes off
+   the right edge. ---- */
+.cb-hero-bg {
+  background-color: #f5f0e6;
+  background-image: url(/hero-bg.webp);
+  background-size: cover;
+  background-position: center top;
+}
+@media (min-width: 1024px) {
+  .cb-hero-bg {
+    background-image: url(/hero-bg-large.webp);
+    background-position: right top;
+  }
+}
+
 /* ---- Lattice canvas ---- */
 .cb-lattice { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-/* ---- Flow: horizontal scroll section ---- */
-/* The outer section is tall so vertical scroll has room to drive the
-   sideways travel; the pin holds the flow in view while it traverses.
-   The pin is the section's own content, not a header — it can never
-   cover another section's heading. On narrow screens (and under reduced
-   motion, handled in JS) the section is a plain vertical stack. */
-.cb-flow { height: 340vh; }
-.cb-flow__pin { position: sticky; top: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; overflow: hidden; padding: 72px 0; }
-@media (max-width: 720px) {
-  .cb-flow { height: auto; content-visibility: auto; contain-intrinsic-size: auto 2200px; }
-  .cb-flow__pin { position: static; min-height: 0; padding: 72px 0; overflow: visible; }
-}
+/* ---- Flow: a plain 2×2 grid (was a 340vh horizontal carousel).
+   The carousel is gone (29 Nov 2026) — it clipped panels at the
+   viewport edges and cut words mid-word. No Flow CSS remains. ---- */
 
 /* Focus: no sticky nav exists any more, so the scroll margin is a small
    24px breathing room. Programmatic focus on <main> shows no outline. */
@@ -213,7 +226,7 @@ a, button, summary { cursor: pointer; touch-action: manipulation; }
    section); only stitched full-page screenshots show them blank, which is
    a capture artefact, not a page bug. Without this, the 4x-CPU mobile
    scroll test drops under its FPS gate. Never apply to scroll-linked
-   sections (Flow, Shatter, ExpandingCta) — their transforms need real
+   sections (Shatter, ExpandingCta) — their transforms need real
    layout at all times — and never to #log: its line-by-line reveal is
    scroll-anchored and content-visibility makes scrollIntoView land at the
    wrong offset. ---- */

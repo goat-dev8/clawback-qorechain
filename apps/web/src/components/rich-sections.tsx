@@ -68,15 +68,13 @@ const SCOPE_ROWS: {
     evidence: <>P0.3 · code 4 · refused at broadcast — no tx hash</>,
   },
   {
-    permission: 'EIP-7702 delegation (MsgClearEVMDelegation)',
+    /* P0.4 is ONE probe in the probe report: it tried to clear a 7702
+       delegation AND revoke an authenticator, and the chain refused
+       both (code 4, no tx). One row, one ID — never two rows sharing
+       an ID. */
+    permission: 'EIP-7702 delegation (MsgClearEVMDelegation) / abstract-account authenticator (MsgRevokeAuthenticator)',
     can: false,
-    note: 'The chain refuses it inside authz.',
-    evidence: <>P0.4 · code 4 · refused at broadcast — no tx hash</>,
-  },
-  {
-    permission: 'Abstract-account authenticator (MsgRevokeAuthenticator)',
-    can: false,
-    note: 'The chain refuses it inside authz.',
+    note: 'One probe, two refusals: the chain refuses both inside authz.',
     evidence: <>P0.4 · code 4 · refused at broadcast — no tx hash</>,
   },
   {
@@ -117,7 +115,7 @@ export function ScopeTable() {
             {SCOPE_ROWS.map((row) => (
               <tr key={row.permission} className="border-b border-hairline align-top" data-testid="scope-row">
                 <th scope="row" className="py-4 pr-4 font-bold">
-                  <span className="cb-mono text-[14px]">{row.permission}</span>
+                  <span className="cb-mono text-[14px]" style={{ wordBreak: 'normal', overflowWrap: 'break-word' }}>{row.permission}</span>
                   <span className="mt-1 block text-[14px] font-normal text-inksoft">{row.note}</span>
                 </th>
                 <td className="py-4 pr-4">

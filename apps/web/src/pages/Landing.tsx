@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchLiveStats, type AiStats } from '../lib/data';
+import { EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchLiveStats, formatCaptured, formatClock, getLiveFetchedAt, type AiStats } from '../lib/data';
 import { Count, SvgCheck, Tag } from '../components/primitives';
 import { ByteField } from '../components/canvas';
 import { CutHero } from '../components/cut-hero';
@@ -12,26 +12,22 @@ const FLOW_STEPS: FlowStep[] = [
   {
     title: 'A grant appears',
     body: 'You granted a dApp permission to spend from your account — or someone else did, with your signature. The watcher reads new blocks and lists every grant where you are the granter.',
-    panel: 'grants(granter: you)\n→ SendAuthorization · 0.1 QOR\n  grantee: qore1legit…\n→ SendAuthorization · no limit\n  grantee: qore1unknown…',
-    note: 'The watcher reads new blocks and lists every grant where you are the granter.',
+    panel: 'grants(granter: you)\n→ SendAuthorization · 0.05 QOR\n  grantee: qor1h3y6a…k9prn\n→ SendAuthorization · no limit\n  grantee: qor1xstz3…kzh2s',
   },
   {
     title: 'The watcher flags it',
-    body: 'Rules run first: unknown grantee, large limit. The chain AI flag count is shown for context — the chain reports flags but takes no action on them.',
-    panel: 'rule hit: unknown-grantee\nrule hit: large-limit\nsummary: “This grant lets an\naddress you never listed\nspend without a limit.”',
-    note: 'Rules run first: unknown grantee, large limit. The plain-English summary is written for the owner.',
+    body: 'Rules run first: unknown grantee, send to an address you never listed. The chain AI flag count is shown for context — the chain reports flags but takes no action on them.',
+    panel: 'rule hit: unknown-grantee\nrule hit: send-to-unknown\nsummary: “This grant lets an\naddress you never listed\nspend without a limit.”',
   },
   {
     title: 'The agent revokes it',
     body: 'The agent submits MsgExec{MsgRevoke} with its own hybrid-signed transaction. It holds exactly one authorisation, so it can do nothing else.',
-    panel: 'MsgExec {\n  grantee: agent\n  msgs: [MsgRevoke {\n    granter: you\n    grantee: qore1unknown…\n    msg_type_url: MsgSend\n  }]\n}',
-    note: 'The agent submits MsgExec{MsgRevoke}. The decision, the rule hit and the tx hash go into the signed log.',
+    panel: 'MsgExec {\n  grantee: agent\n  msgs: [MsgRevoke {\n    granter: you\n    grantee: qor1xstz3…kzh2s\n    msg_type_url: MsgSend\n  }]\n}',
   },
   {
     title: 'The next spend is refused',
     body: 'Refresh the grants list: the unknown grant is gone. The next spend from that grantee is refused with the authz error.',
-    panel: 'grants(granter: you)\n→ SendAuthorization · 0.1 QOR\n  grantee: qore1legit…\n\nspend(qore1unknown…) →\nERROR: unauthorized (authz)',
-    note: 'The spend is refused with the authz error. The grant is gone; the grantee cannot use it again.',
+    panel: 'grants(granter: you)\n→ SendAuthorization · 0.05 QOR\n  grantee: qor1h3y6a…k9prn\n\nspend(qor1xstz3…) →\nERROR: unauthorized (authz)',
   },
 ];
 
@@ -70,8 +66,10 @@ const LOG_LINES = [
  * steps, no sticky header at all):
  *   1. Normal top bar (scrolls away — nothing sticky on this page)
  *   2. The cut: a grant slip torn in front of the visitor (centred hero)
- *   3. Horizontal flow: watch → detect → revoke → refused (vertical
- *      scroll drives sideways travel)
+ *   3. Four steps in a 2×2 grid: watch → detect → revoke → refused
+ *      (was a horizontal carousel; replaced 29 Nov 2026 — the carousel
+ *      clipped panels at the viewport edges and cut words mid-word.
+ *      The grid shows every step whole, with a quiet scroll rise.)
  *   4. Scope table: what Clawback can and cannot revoke (a real table)
  *   5. Threat model: attack → defence pairs joined by an arrow
  *   6. Dark stage: the decision log revealed line by line + the 31-byte
@@ -87,10 +85,11 @@ const LOG_LINES = [
  * every number comes from one shared live/snapshot state.
  */
 export default function Landing() {
-  const darkBg = useLazyBackground('/stage-bg.webp');
-  const [stats, setStats] = useState<{ data: AiStats; source: 'live' | 'snapshot' }>({
+  const darkBg = useLazyBackground('/stage-bg.webp', '/stage-bg-large.webp');
+  const [stats, setStats] = useState<{ data: AiStats; source: 'live' | 'snapshot'; fetchedAt: number | null }>({
     data: SNAPSHOT.stats,
     source: 'snapshot',
+    fetchedAt: null,
   });
 
   // Deep links from elsewhere (e.g. the dashboard's "How to grant the
@@ -110,7 +109,7 @@ export default function Landing() {
     let alive = true;
     const poll = async () => {
       const next = await fetchLiveStats();
-      if (alive && next) setStats({ data: next, source: 'live' });
+      if (alive && next) setStats({ data: next, source: 'live', fetchedAt: getLiveFetchedAt() });
     };
     poll();
     const id = setInterval(poll, 60_000);
@@ -138,7 +137,7 @@ export default function Landing() {
       {/* 2 — The cut: a grant torn in front of the visitor */}
       <CutHero stats={stats} />
 
-      {/* 3 — Horizontal flow: watch → detect → revoke → refused */}
+      {/* 3 — Four steps in a 2×2 grid: watch → detect → revoke → refused */}
       <Flow steps={FLOW_STEPS} />
 
       {/* 4 — Scope table: what it can and cannot revoke */}
@@ -226,11 +225,11 @@ export default function Landing() {
       <section className="border-y border-hairline bg-surface" aria-label="Chain AI statistics">
         <p className="cb-num mx-auto max-w-[1200px] px-[var(--cb-gut)] py-6 text-[15px] leading-relaxed text-inksoft">
           <span className="mr-2 inline-block w-[144px] shrink-0 align-middle">
-            {stats.source === 'live' ? <Tag kind="LIVE" title="Fetched from the chain API on this visit" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}
+            {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClock(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
           </span>{' '}
           {stats.source === 'live'
-            ? 'Live from the QoreChain AI module.'
-            : `Recorded snapshot captured ${SNAPSHOT.captured}. The page retries the live API every minute.`}{' '}
+            ? `Live from the QoreChain AI module${stats.fetchedAt ? `, as of ${formatClock(stats.fetchedAt)}` : ''}.`
+            : `Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}. The page retries the live API every minute.`}{' '}
           Chain AI: <strong className="text-ink"><Count to={s.txs_routed} /></strong> transactions routed ·{' '}
           <strong className="text-ink"><Count to={s.txs_flagged} /></strong> flagged ·{' '}
           <strong className="text-ink"><Count to={s.txs_rejected} /></strong> rejected ·{' '}

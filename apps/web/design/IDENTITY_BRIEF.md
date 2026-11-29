@@ -24,8 +24,11 @@
 - **One signature interaction:** The cut hero tears a grant slip in two on
   load (jagged clip-path edges, a claw tear line drawn with `pathLength=1`,
   a REVOKED stamp landing on the seam) over a generated paper backdrop
-  (`public/hero-bg.webp`, text-free, 62 KB). Scrolling the horizontal Flow
-  drives the watch → detect → revoke → refused panels sideways. Hovering the
+  (`public/hero-bg.webp`, text-free, 51 KB; large screens get
+  `public/hero-bg-large.webp`, 2736×912 native, 93 KB — see the 4K rule
+  below). The four steps sit in a 2×2
+  grid — the horizontal carousel is gone (29 Nov 2026: it clipped panels
+  and cut words mid-word). Hovering the
   ByteField in the dark stage inspects one byte of the `MsgRevoke` type URL
   (`byte # · 0xHEX`); the grid is always legible — the scatter effect was
   removed 29 Nov 2026 because it made the artefact unreadable.
@@ -60,8 +63,21 @@
   inspected by eye (zero text, zero garbled artefacts): `public/stage-bg.webp`
   (1600×1067, 148 KB, palette locked to #16130f/#221d16/#b3271e), used as the
   dark-stage and closing CTA backdrop; `public/hero-bg.webp` (1600×1067,
-  62 KB, light warm paper with dark-red claw strokes, torn bottom edge),
-  used behind the CutHero content only, with the Lattice canvas on top.
+  51 KB, light warm paper with dark-red claw strokes confined to the far
+  right edge and an empty left 80%, torn bottom edge), used behind the
+  CutHero content only, with the Lattice canvas on top.
+- **4K image rule (29 Nov 2026): every raster asset has two sizes.**
+  Large screens (≥1024px) get the large asset, small screens the small one
+  (hero: `.cb-hero-bg` media query; stage: `useLazyBackground(url,
+  largeUrl)`). Large files: `hero-bg-large.webp` 2736×912, 93 KB;
+  `stage-bg-large.webp` 2736×912, 80 KB. HONEST LIMIT: the generator's
+  real maximum is 2736px wide (two attempts at explicit 4K/3840 returned
+  1920×1280 and 2736×912 — it caps at ~2.5M pixels total), so true 3840px
+  sources are not producible here, and upscaling is banned — 2736px is
+  the highest REAL resolution available, covering a 1920px viewport at
+  1.42x with no visible pixelation (verified by 1920px screenshots). The
+  large hero file is panoramic (3:1), so it is anchored `right top` — with
+  `center` the cover crop would cut the claw strokes off the right edge.
   Never an AI UI screenshot, never garbled text.
 - **React Bits (MIT + Commons Clause — ideas only, re-implemented):** Split
   Text → the word-by-word `Rise` headline; Count Up → `Count` (now renders
@@ -128,32 +144,50 @@ What is Clawback's own, built from its real data:
 - **The decision-log hash chain:** the dark stage draws the path
   owner grants → watcher flags → agent revokes → log hash, and shows a real
   SHA-256 of a decision-log entry that anyone can recompute.
-- **The horizontal Flow:** vertical scroll drives four panels sideways
-  (watch → detect → revoke → refused), with a panel counter and a scaleX
-  progress bar. On narrow screens and under reduced motion it is a plain
-  vertical stack. It replaced the pinned vertical Story.
+- **The horizontal Flow — REPLACED 29 Nov 2026 (harsh-check fix):** the
+  carousel is gone. It clipped panels at the viewport edges, cut words
+  mid-word, and let code spill outside its card. Now a 2×2 grid on
+  desktop, a plain vertical stack on mobile: every step whole, every code
+  line inside its own card, with a quiet whileInView rise per panel.
+  Panel 4 keeps the green border. Each step is written once (the old
+  `note` field duplicated the body text above and below the code).
 - **The rich arc (29 Nov 2026):** the landing is 13 sections, each a
-  different composition — scope table (the only table on the page), threat
-  model (attack → defence pairs), adversarial proof (a dense mono test
-  report, 9 of 9 passed, every row linked to its real tx), run-it-yourself
-  (numbered timeline with the real CLI commands from the watcher README).
-  No two sections share a layout.
+  different composition — scope table (the only table on the page, 5 rows:
+  P0.4 is one probe covering both the 7702 delegation and the
+  authenticator), threat model (attack → defence pairs), adversarial proof
+  (a dense mono test report, 9 of 9 passed, every row linked to its real
+  tx), run-it-yourself (numbered timeline with the real CLI commands from
+  the watcher README). No two sections share a layout.
 - **The dashboard (/app):** agent status visible at first glance
   (Watching/Paused), live grant state from the chain (lookup summary:
   "N live grants found — each is active until revoked or expired"), the
   decision log with real tx hashes, scope limits stated honestly, and the
   one action that matters (pause the agent — owner-signed, explained in a
   focus-managed sheet). No decorative numbers: the four chain counters are
-  one strip with one tag, and the walkthrough is labelled ILLUSTRATION.
+  one strip with one tag, the two zero cards carry their explanation
+  ("0 by design — the chain reports flags but takes no action"; "0 — the
+  chain reports none scored"), and the walkthrough is RECORDED — the two
+  real probe-run grants (good allow-listed grantee Kept, unknown grantee
+  Revoked), each status computed by the rules engine under one policy, so
+  the walkthrough and Decisions can never disagree again.
 ## The landing arc (13 sections, never the same composition twice)
 
 1. **Normal top bar** — plain in-flow bar, no sticky header anywhere.
-2. **The cut (hero)** — centred headline over a generated paper backdrop;
-   a grant slip torn in two on load, REVOKED stamp on the seam.
-3. **Horizontal flow** — vertical scroll drives four panels sideways
-   (watch → detect → revoke → refused); vertical stack on mobile.
+2. **The cut (hero)** — centred headline over a generated paper backdrop
+   (regenerated 29 Nov 2026: claw strokes confined to the far right edge
+   only, left 80% empty paper, so no stroke can ever cross the copy); a
+   grant slip torn on load with ONE story — was live, now revoked
+   (bottom half reads "status: REVOKED", halves part only 8px so they
+   still read as one slip), REVOKED stamp on the seam. Below the slip, a
+   dark live-preview panel ("The agent, at work — live on the page"):
+   the two real revoke transactions (P0.1, P0.2) linked to the explorer,
+   agent status, link to the app — the real product inside the hero, not
+   a mock (reference lesson, 29 Nov 2026: Tillmark's dark mechanism panel
+   + the dashboard previews framed over the art).
+3. **Four steps in a 2×2 grid** — watch → detect → revoke → refused;
+   every step whole, code inside its card; vertical stack on mobile.
 4. **Scope table** — a real table: what Clawback can and cannot revoke,
-   each row proved by its probe transaction.
+   each row proved by its probe transaction (5 rows; P0.4 is one probe).
 5. **Threat model** — attack → defence pairs joined by an arrow (a grant
    you forgot; the agent's key stolen; the same-block race).
 6. **Dark stage** — decision log revealed line by line + the 31-byte
@@ -189,14 +223,26 @@ verify checklist.
   actions solid ink (`cb-btn--dark`); every interactive element has a
   visible `:focus-visible` outline. No ghost-everywhere buttons.
 
-- **The cut (`src/components/cut-hero.tsx`):** the grant slip torn in two
+- **The cut (`src/components/cut-hero.tsx`):** the grant slip torn
   (jagged clip-path edges, claw tear line drawn with `pathLength=1`,
-  REVOKED stamp that draws then floods) over the generated paper backdrop.
-  Plays on mount — not on scroll-into-view, so the stamp is visible at
-  first paint; reduced motion shows the finished state.
+  REVOKED stamp that draws then floods) over the generated paper backdrop
+  (strokes on the far right edge only — regenerated 29 Nov 2026 after the
+  old backdrop's strokes crossed the subheading). Plays on mount — not on
+  scroll-into-view, so the stamp is visible at first paint; reduced motion
+  shows the finished state. The slip tells one story: was live, now
+  revoked — never LIVE under a REVOKED stamp. Below it, the dark
+  live-preview panel with the two real revoke txs (P0.1/P0.2, explorer
+  links) and the agent status — the dashboard, previewed inside the hero.
 - **Numbers:** `Count` renders the exact value instantly — no count-up.
   The old 1.6s count-up (restarted from 0 on every live poll) showed a
   different number in the strip from the hero line; one number, one source,
+  one shared live fetch per session (module cache in `src/lib/data.ts`,
+  60 s TTL, every page renders the same numbers with the same "live as of"
+  time). The snapshot is re-captured from a live read with the true time
+  (29 Nov 2026 05:41 EET, 88,711/848/0) and the UI formats its timestamp
+  human-readably, never showing a future time ("just now" if the recorded
+  time is ahead of the visitor's clock). One state label per block: LIVE
+  or Recorded snapshot, never both.
   agreeing at every instant.
 
 ## Scope honesty (shown on the landing page, first screen of the app)

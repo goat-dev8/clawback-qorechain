@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT } from './data';
+import { MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT, formatCaptured, formatClock } from './data';
 
 describe('snapshot.json — recorded data honesty', () => {
   it('carries the recorded AI stats from 29 Nov 2026', () => {
-    expect(SNAPSHOT.stats.txs_routed).toBe(87379);
-    expect(SNAPSHOT.stats.txs_flagged).toBe(846);
+    // Re-captured live 29 Nov 2026 05:41 EET; update these if the
+    // snapshot is re-captured again — the numbers must match the file.
+    expect(SNAPSHOT.stats.txs_routed).toBe(88711);
+    expect(SNAPSHOT.stats.txs_flagged).toBe(848);
     expect(SNAPSHOT.stats.txs_rejected).toBe(0);
     expect(SNAPSHOT.captured).toContain('2026-11-29');
   });
@@ -39,6 +41,24 @@ describe('snapshot.json — recorded data honesty', () => {
     };
     const hash = createHash('sha256').update(JSON.stringify(entry)).digest('hex');
     expect(hash).toBe(SNAPSHOT.decision_log_sample.sha256 as string);
+  });
+});
+
+describe('formatCaptured — a timestamp must never read as a future time', () => {
+  it('shows a past capture as a human date + time, not raw ISO', () => {
+    const out = formatCaptured('2026-11-29T05:41:39+02:00');
+    expect(out).toMatch(/Nov 2026/);
+    expect(out).not.toContain('T');
+    expect(out).not.toContain('+02:00');
+  });
+
+  it('shows "just now" for a capture timestamp ahead of the visitor clock', () => {
+    const future = new Date(Date.now() + 60_000).toISOString();
+    expect(formatCaptured(future)).toBe('just now');
+  });
+
+  it('shows a clock time in HH:MM form', () => {
+    expect(formatClock('2026-11-29T05:41:39+02:00')).toMatch(/^\d{2}:\d{2}$/);
   });
 });
 

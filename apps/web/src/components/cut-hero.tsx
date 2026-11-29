@@ -2,32 +2,29 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { Count, Rise, Tag } from './primitives';
 import { Lattice } from './canvas';
-import { SNAPSHOT, type AiStats } from '../lib/data';
+import { EXPLORER_TX, SNAPSHOT, formatCaptured, formatClock, type AiStats } from '../lib/data';
 
 /**
  * CutHero — the spine of the page. Not a left/right split: one centred
  * column, and below it a grant slip being CUT in front of the visitor.
- * The claw sweeps a tear line across the slip, the two halves drift apart
- * on jagged torn edges, and a REVOKED stamp lands on the seam. The whole
- * page is that one act — taking a permission back — not a generic hero
- * with a product card beside it.
+ * The claw sweeps a tear line across the slip, the two halves part
+ * slightly on jagged torn edges, and a REVOKED stamp lands on the seam.
  *
- * The slip is two halves in normal flow with complementary zigzag
- * clip-paths: together they read as one perforated card; separated, the
- * torn edges show. Nothing is positioned over the caption; the caption
- * sits below the slip in flow.
+ * ONE story, not two states: the slip shows a grant that WAS live and is
+ * now revoked — the bottom half reads "status: REVOKED", never LIVE under
+ * a REVOKED stamp. The halves part only a little (8px each way) so they
+ * still read as ONE slip with a tear seam, not two separate cards.
+ *
+ * The backdrop (hero-bg.webp, regenerated 29 Nov 2026) keeps its claw
+ * strokes on the far right edge only — the left 80% is empty paper, so
+ * no stroke can ever cross the headline, the subheading, or the status
+ * line. The status sentence is still capped at 560px as a second guard.
  */
-export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 'snapshot' } }) {
+export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 'snapshot'; fetchedAt: number | null } }) {
   const s = stats.data;
   return (
     <header
-      className="relative overflow-hidden"
-      style={{
-        backgroundImage: 'url(/hero-bg.webp)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center top',
-        backgroundColor: '#f5f0e6',
-      }}
+      className="cb-hero-bg relative overflow-hidden"
     >
       <Lattice variant="paper" />
       <div className="relative mx-auto max-w-[1160px] px-[var(--cb-gut)] pb-12 pt-10 text-center">
@@ -55,7 +52,10 @@ export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 's
               when the live fetch lands; without the slot the sentence
               after it would shift and count toward CLS. */}
           <span className="inline-flex w-[144px] shrink-0">
-            {stats.source === 'live' ? <Tag kind="LIVE" title="Fetched from the chain API on this visit" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}
+            {/* ONE label only, matching the data's real state: LIVE when
+                this visit fetched live numbers, Recorded snapshot when
+                it is showing the snapshot. Never both in one block. */}
+            {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClock(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
           </span>
           {/* The sentence is capped at 560px so it wraps inside the quiet
               centre of the backdrop — the claw strokes arc down the right
@@ -64,6 +64,7 @@ export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 's
             {' '}Chain AI: <strong>{s.txs_routed.toLocaleString('en-US')}</strong> transactions routed,{' '}
             <strong>{s.txs_flagged.toLocaleString('en-US')}</strong> flagged,{' '}
             <strong>{s.txs_rejected}</strong> rejected — the chain reports flags; it does not act on them.
+            {stats.source === 'live' && stats.fetchedAt ? ` Live as of ${formatClock(stats.fetchedAt)}.` : ''}
           </span>
         </p>
 
@@ -78,7 +79,7 @@ export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 's
             data-testid="cut-top"
             style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 87.5% 92%, 75% 100%, 62.5% 92%, 50% 100%, 37.5% 92%, 25% 100%, 12.5% 92%, 0 100%)' }}
             initial={{ y: 0, rotate: 0 }}
-            animate={{ y: -16, rotate: -1.2 }}
+            animate={{ y: -8, rotate: -1.2 }}
             transition={{ delay: 0.5, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           >
             <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-inksoft">Grant · SendAuthorization</p>
@@ -89,17 +90,17 @@ grantee:  qore1unknown…`}</p>
             </p>
           </motion.div>
           <motion.div
-            className="rounded-b-[20px] border border-t-0 border-hairline bg-surface px-6 py-5"
+            className="rounded-b-[20px] border border-t-0 border-hairline bg-surface px-6 pb-5 pt-10"
             data-testid="cut-bottom"
             style={{ clipPath: 'polygon(0 8%, 12.5% 0, 25% 8%, 37.5% 0, 50% 8%, 62.5% 0, 75% 8%, 87.5% 0, 100% 8%, 100% 100%, 0 100%)' }}
             initial={{ y: 0, rotate: 0 }}
-            animate={{ y: 16, rotate: 1 }}
+            animate={{ y: 8, rotate: 1 }}
             transition={{ delay: 0.5, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           >
             <p className="cb-mono whitespace-pre-wrap text-[15px] leading-relaxed">{`msg:     /cosmos.bank.v1beta1.MsgSend
 expires: never`}</p>
             <p className="cb-mono mt-1 text-[15px] leading-relaxed">
-              status: <strong className="text-claw">LIVE</strong>
+              status: <strong className="text-claw">REVOKED</strong>
             </p>
           </motion.div>
           {/* The claw's tear line, drawn across the seam. */}
@@ -131,9 +132,42 @@ expires: never`}</p>
           </motion.div>
         </div>
         <p className="mx-auto mt-5 max-w-[560px] text-[14px] leading-relaxed text-inksoft">
-          The cut, frame by frame: the claw sweeps, the grant tears, the stamp lands. The agent
+          Was live. The claw sweeps, the grant tears, the stamp lands — now revoked. The agent
           can only revoke — it can never spend.
         </p>
+
+        {/* Live preview: the real product inside the hero — the reference
+            lesson (Tillmark's dark "live on the page" panel; the dashboard
+            previews framed over the art). Not a mock: the agent's two
+            real revocations on testnet, each linked to the explorer, and
+            the agent's status with a link to the live app. Dark panel, the
+            same centred column as the slip, in the quiet centre of the
+            backdrop — the claw strokes never reach it. No new numbers:
+            the live counters live only in the status line above, from the
+            same shared state. */}
+        <div className="relative mx-auto mt-8 max-w-[760px] rounded-[20px] bg-dark p-5 text-left text-white sm:p-6" data-testid="hero-preview" data-dark>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">The agent, at work — live on the page</p>
+            <Tag kind="RECORDED" title="Real revoke transactions on qorechain-diana testnet, 29 Nov 2026" />
+          </div>
+          <ul className="mt-4 space-y-3">
+            <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-white/10 pb-3">
+              <p className="text-[15px]"><strong className="cb-mono">P0.1</strong> · Revoked a SendAuthorization — grant gone, 1 → 0</p>
+              <a className="cb-mono inline-flex min-h-[44px] items-center text-[13px] text-white underline" href={EXPLORER_TX('ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE')} target="_blank" rel="noreferrer">ED4B77B7… · height 10941003 ↗</a>
+            </li>
+            <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <p className="text-[15px]"><strong className="cb-mono">P0.2</strong> · Revoked a feegrant allowance — allowance gone</p>
+              <a className="cb-mono inline-flex min-h-[44px] items-center text-[13px] text-white underline" href={EXPLORER_TX('DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4')} target="_blank" rel="noreferrer">DACEE91B… · height 10941007 ↗</a>
+            </li>
+          </ul>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-4">
+            <p className="flex items-center gap-2 text-[14px]">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-kept" aria-hidden />
+              Agent status: Watching · qorechain-diana testnet
+            </p>
+            <Link to="/app" className="inline-flex min-h-[44px] items-center text-[14px] font-bold text-white underline">Open the app →</Link>
+          </div>
+        </div>
       </div>
     </header>
   );

@@ -12,9 +12,22 @@ test.describe('routing', () => {
     await expect(page.getByRole('link', { name: 'Open the app' }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: 'Watch my grants' })).toBeVisible();
     await expect(page.getByTestId('hero-status')).toContainText('transactions routed');
-    // Snapshot is 87,379; the live API has since moved past it — accept either source.
-    await expect(page.getByTestId('hero-status')).toContainText(/8[78],\d{3}/);
+    // Snapshot is 88,711 and the live API keeps growing — accept any
+    // five-digit grouped counter, never 0.
+    await expect(page.getByTestId('hero-status')).toContainText(/\d{2},\d{3}/);
     expect(errors).toEqual([]);
+  });
+
+  test('hero shows a real preview of the agent at work', async ({ page }) => {
+    await page.goto('/?nolenis');
+    const preview = page.getByTestId('hero-preview');
+    await preview.scrollIntoViewIfNeeded();
+    await expect(preview).toBeVisible();
+    await expect(preview.getByText('The agent, at work — live on the page')).toBeVisible();
+    // Real revoke transactions, linked to the explorer — not a mock.
+    await expect(preview.locator('a[href*="ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE"]')).toHaveCount(1);
+    await expect(preview.locator('a[href*="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4"]')).toHaveCount(1);
+    await expect(preview.getByText('Agent status: Watching')).toBeVisible();
   });
 
   test('/app renders the dashboard with grants, decisions, log and pause', async ({ page }) => {
@@ -55,12 +68,15 @@ test.describe('routing', () => {
 });
 
 test.describe('rich landing sections', () => {
-  test('scope table: 6 rows, Yes/No split, each row proved by its tx', async ({ page }) => {
+  test('scope table: 5 rows, Yes/No split, each row proved by its tx', async ({ page }) => {
     await page.goto('/?nolenis');
     const table = page.getByTestId('scope-table');
     await table.scrollIntoViewIfNeeded();
     await expect(table.getByRole('heading', { name: 'What Clawback can — and cannot — revoke.' })).toBeVisible();
-    await expect(page.getByTestId('scope-row')).toHaveCount(6);
+    await expect(page.getByTestId('scope-row')).toHaveCount(5);
+    // P0.4 is one probe covering both the 7702 delegation and the
+    // authenticator — exactly one row may carry that ID.
+    await expect(table.getByText('P0.4')).toHaveCount(1);
     await expect(table.locator('a[href*="ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE"]')).toHaveCount(1);
     await expect(table.locator('a[href*="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4"]')).toHaveCount(1);
   });
@@ -147,24 +163,47 @@ test.describe('mobile 390px', () => {
     expect(topTransform).not.toBe('none');
   });
 
-  test('horizontal flow advances panel 1 → 4 on scroll', async ({ page }) => {
+  test('flow grid shows all 4 steps whole, code inside its card, no duplicated text', async ({ page }) => {
     await page.goto('/?nolenis');
     await page.evaluate(() => document.querySelector('#story')?.scrollIntoView());
-    await expect(page.getByTestId('flow-panel-0')).toBeVisible();
-    const narrow = (page.viewportSize()?.width ?? 1280) < 721;
-    if (narrow) {
-      // Narrow: the flow is a plain vertical stack, no horizontal travel.
-      await expect(page.getByTestId('flow-counter')).toContainText('4 steps');
-      await page.evaluate(() => document.querySelector('[data-testid="flow-panel-3"]')?.scrollIntoView({ block: 'center' }));
-      await expect(page.getByTestId('flow-panel-3')).toBeVisible();
-      return;
+    const vw = page.viewportSize()?.width ?? 1280;
+    for (let i = 0; i < 4; i++) {
+      const panel = page.getByTestId(`flow-panel-${i}`);
+      await panel.scrollIntoViewIfNeeded();
+      await expect(panel).toBeVisible();
+      // The panel must sit fully inside the viewport (nothing clipped
+      // at either edge, the old carousel's defect).
+      const p = await panel.boundingBox();
+      expect(p).not.toBeNull();
+      expect(p!.x).toBeGreaterThanOrEqual(-1);
+      expect(p!.x + p!.width).toBeLessThanOrEqual(vw + 1);
+      // The code box must sit fully inside its own card (no spill).
+      const code = panel.getByTestId('flow-code');
+      const c = await code.boundingBox();
+      expect(c).not.toBeNull();
+      expect(c!.x).toBeGreaterThanOrEqual(p!.x - 1);
+      expect(c!.x + c!.width).toBeLessThanOrEqual(p!.x + p!.width + 1);
     }
-    await expect(page.getByTestId('flow-counter')).toContainText('panel 1 of 4');
-    await page.evaluate(() => {
-      const el = document.querySelector('#story') as HTMLElement;
-      window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + el.clientHeight - window.innerHeight);
-    });
-    await expect(page.getByTestId('flow-counter')).toContainText('panel 4 of 4', { timeout: 5000 });
+    // Each step's paragraph is written once — the old `note` field
+    // duplicated it above and below the code.
+    await expect(page.getByText('The watcher reads new blocks and lists every grant where you are the granter.')).toHaveCount(1);
+    await expect(page.getByText('The agent submits MsgExec{MsgRevoke} with its own hybrid-signed transaction.')).toHaveCount(1);
+  });
+
+  test('dashboard: walkthrough and decisions agree — good grant kept, unknown revoked', async ({ page }) => {
+    await page.goto('/app?nolenis');
+    // Both sections read the same two real probe-run grants — each
+    // address appears twice (walkthrough + decisions), so assert the
+    // first match is visible.
+    await expect(page.getByText('qor1h3y6a…k9prn').first()).toBeVisible();
+    await expect(page.getByText('qor1xstz3…kzh2s').first()).toBeVisible();
+    // Walkthrough pills (computed by the rules engine, not hardcoded).
+    await expect(page.getByText('Kept', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Revoked', { exact: true })).toHaveCount(1);
+    // Decisions section reaches the same verdicts for the same grantees.
+    await expect(page.getByText('Keep — qor1h3y6a…k9prn')).toBeVisible();
+    await expect(page.getByText('Revoke — qor1xstz3…kzh2s')).toBeVisible();
+    await expect(page.getByText('rules hit: unknown-grantee, send-to-unknown')).toBeVisible();
   });
 
   test('decision log reveals line by line with the recorded hash', async ({ page }) => {

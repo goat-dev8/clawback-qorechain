@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLazyBackground } from './lazy-bg';
@@ -90,88 +90,46 @@ export function Nav({ links, appHref }: { links: readonly [string, string][]; ap
   );
 }
 
-export type FlowStep = { title: string; body: string; panel: string; note: string };
+export type FlowStep = { title: string; body: string; panel: string };
 
 /**
- * Flow: the spine's second act. Vertical scroll drives HORIZONTAL travel —
- * watch → detect → revoke → refused slides sideways as the visitor scrolls
- * down. A different scroll motion from the pinned vertical steps every
- * other page uses. On narrow screens and under reduced motion it is a
- * plain vertical stack (no horizontal travel, nothing hidden).
- * The sticky element here is the section's own content, not a header:
- * it pins the flow while it traverses, and it can never cover another
- * section's heading.
+ * Flow: the spine's second act — watch → detect → revoke → refused.
+ *
+ * REPLACED 29 Nov 2026: the horizontal scroll carousel is gone. It cut
+ * panels at the viewport edges (panel 01 clipped left, panel 03 right),
+ * cut words mid-word ("The next spe…"), and let code spill outside its
+ * card ("SendAuthorization", "qore1leg…") — and no padding tweak fixes a
+ * layout whose whole idea is sliding content past a viewport edge. Now
+ * it is a 2×2 grid on desktop and a plain vertical stack on mobile:
+ * every panel fully visible, every word and code line inside its own
+ * card (grid items carry min-w-0 so a long code line can never blow the
+ * card out, the same trap fixed on RunItYourself). The scroll motion is
+ * a quiet whileInView rise per panel (staggered), not travel. Panel 4
+ * keeps the green border: the refused spend is the outcome.
+ *
+ * Each step is written ONCE: body above the code, nothing repeated
+ * below it (the old `note` field duplicated the body text).
  */
 export function Flow({ steps }: { steps: FlowStep[] }) {
-  const ref = useRef<HTMLElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
-  const [wide, setWide] = useState(false);
-  const [travel, setTravel] = useState(0);
-
-  useEffect(() => {
-    const mq = matchMedia('(min-width: 721px)');
-    const onMq = () => setWide(mq.matches && !reduceMotion);
-    onMq();
-    mq.addEventListener('change', onMq);
-    return () => mq.removeEventListener('change', onMq);
-  }, [reduceMotion]);
-
-  useEffect(() => {
-    if (!wide) return;
-    const measure = () => {
-      const track = trackRef.current;
-      if (track) setTravel(Math.max(0, track.scrollWidth - window.innerWidth));
-    };
-    measure();
-    addEventListener('resize', measure);
-    return () => removeEventListener('resize', measure);
-  }, [wide]);
-
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
-  const [step, setStep] = useState(0);
-  useMotionValueEvent(scrollYProgress, 'change', (p) =>
-    setStep(Math.min(steps.length - 1, Math.floor(p * (steps.length + 0.0001)))),
-  );
-  const x = useTransform(scrollYProgress, [0, 1], [0, -travel]);
-  const bar = useTransform(scrollYProgress, [0, 1], [0, 1]);
-
   return (
-    <section ref={ref} className="cb-flow scroll-mt-6" id="story" aria-label="How Clawback works">
-      <div className="cb-flow__pin">
-        <div className="mx-auto w-full max-w-[1200px] px-[var(--cb-gut)]">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 className="text-balance font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
-              Watch. Detect. Revoke. Refused.
-            </h2>
-            <p className="cb-mono shrink-0 text-[13px] font-bold text-claw" data-testid="flow-counter">
-              {wide ? `panel ${step + 1} of ${steps.length} · scroll to move` : `${steps.length} steps`}
-            </p>
-          </div>
-          {wide && (
-            <div className="mt-4 h-[2px] w-full bg-hairline" aria-hidden>
-              <motion.div className="h-full origin-left bg-claw" style={{ scaleX: bar }} />
-            </div>
-          )}
-        </div>
-        <motion.div
-          ref={trackRef}
-          className={`mt-10 flex ${wide ? 'flex-row' : 'flex-col'} gap-6`}
-          style={{
-            x: wide ? x : 0,
-            willChange: wide ? 'transform' : 'auto',
-            paddingLeft: 'max(var(--cb-gut), calc((100vw - 1200px) / 2 + var(--cb-gut)))',
-            paddingRight: 'var(--cb-gut)',
-          }}
-        >
+    <section className="scroll-mt-6 py-24" id="story" aria-label="How Clawback works">
+      <div className="mx-auto max-w-[1200px] px-[var(--cb-gut)]">
+        <h2 className="text-balance font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
+          Watch. Detect. Revoke. Refused.
+        </h2>
+        <p className="mt-4 max-w-[560px] text-[17px] text-inksoft">
+          Four steps, in order. Nothing slides off-screen; every step is fully visible.
+        </p>
+        <div className="mt-10 grid min-w-0 gap-6 md:grid-cols-2">
           {steps.map((s, i) => (
-            <article
+            <motion.article
               key={s.title}
               data-testid={`flow-panel-${i}`}
-              data-active={i === step}
-              className={`rounded-[20px] border p-8 shadow-[0_2px_24px_rgba(23,19,12,0.06)] ${
-                wide ? 'w-[560px] max-w-[78vw] shrink-0' : 'w-full'
-              } ${i === steps.length - 1 ? 'border-2 border-kept bg-surface' : 'border-hairline bg-surface'}`}
+              className={`min-w-0 rounded-[20px] border p-8 shadow-[0_2px_24px_rgba(23,19,12,0.06)] ${i === steps.length - 1 ? 'border-2 border-kept bg-surface' : 'border-hairline bg-surface'}`}
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-80px' }}
+              transition={{ duration: 0.6, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] }}
             >
               <p className="cb-mono text-[13px] font-bold text-claw">{String(i + 1).padStart(2, '0')}</p>
               <h3 className="mt-2 font-display text-[26px] font-black leading-tight">{s.title}</h3>
@@ -180,11 +138,10 @@ export function Flow({ steps }: { steps: FlowStep[] }) {
                   Tailwind break-words utility on equal specificity (custom
                   CSS comes after utilities). Words must break at spaces
                   only — "no limit" was splitting as "no limi / t". */}
-              <p className="cb-mono mt-6 whitespace-pre-wrap rounded-[12px] bg-paper px-4 py-3 text-[14px] leading-relaxed" style={{ wordBreak: 'normal', overflowWrap: 'break-word' }}>{s.panel}</p>
-              <p className="mt-4 text-[14px] text-inksoft">{s.note}</p>
-            </article>
+              <p className="cb-mono mt-6 min-w-0 overflow-x-auto whitespace-pre-wrap rounded-[12px] bg-paper px-4 py-3 text-[14px] leading-relaxed" data-testid="flow-code" style={{ wordBreak: 'normal', overflowWrap: 'break-word' }}>{s.panel}</p>
+            </motion.article>
           ))}
-        </motion.div>
+        </div>
       </div>
     </section>
   );
@@ -246,7 +203,7 @@ export function ExpandingCta({ appHref }: { appHref: string }) {
   // Transform-only expansion (scaleX). Border-radius is NOT animated:
   // only transform/opacity animate per frame.
   const scaleX = useTransform(scrollYProgress, [0, 0.85], [0.9, 1]);
-  const ctaBg = useLazyBackground('/stage-bg.webp');
+  const ctaBg = useLazyBackground('/stage-bg.webp', '/stage-bg-large.webp');
   return (
     <section ref={ref} className="pb-0 pt-10">
       <motion.div
