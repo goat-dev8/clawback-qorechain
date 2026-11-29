@@ -15,7 +15,7 @@ gated.
 | Balance | 2,752,950 uqor (~2.75 QOR) |
 | PQC key | registered and verified (probe run 29 Nov 00:44 UTC: `agent-pqc-register` alreadyRegistered=true, keyVerified=true) |
 | Core proof | P0.1 `MsgExec{MsgRevoke}`, tx `59AAD1D21A3EBE977E1B2A04577C18C648F56A3A29BA68A43F2BC2FC26038941`, block 10952700, code 0 (redeploy probe run 29 Nov 2026; fresh throwaway agent — same mechanism this agent uses) |
-| Live grant (probe owner) | `qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz` → agent, `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)`, expiry `2026-12-06T03:03:36Z` (read live from `/cosmos/authz/v1beta1/grants/granter/<owner>`) |
+| Live grant (probe owner) | `qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz` → agent, `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)`, expiry `2026-12-06T09:21:16.476Z` (read live from `/cosmos/authz/v1beta1/grants/granter/<owner>`, re-verified 29 Nov 2026; the agent's `MsgRevokeAllowance` grant from the same owner expires `2026-12-06T03:03:36Z`) |
 
 The agent has no browser and no QoreX. It signs its own
 `MsgExec{MsgRevoke}` with its own hybrid ML-DSA-87 key; the chain
@@ -58,10 +58,12 @@ found — running in READ-ONLY mode`. The demo watcher on Render
   the grant is on chain.
 - **Uninstall (Pause):** the owner signs `MsgRevoke` of the agent's
   own grant in QoreX. Same flow, same sheet, agent address prefilled.
-- **PROBE-GATED:** `MsgGrant` from a page via QoreX is UNVERIFIED live
-  (probe C, `probes/day1-probe.html`, NOT RUN). The install flow is
-  defensive (a refusal is a human message, the dashboard keeps
-  working) and labelled PROBE-GATED until probe C passes. The
+- **VERIFIED LIVE 29 Nov 2026 (probe C passed):** `MsgGrant` from a page via
+  QoreX was signed in the browser and the agent's grant read back on chain
+  (`GenericAuthorization(MsgRevoke)`, expiry `2026-12-06T09:21:16.476Z`;
+  `MsgRevokeAllowance`, expiry `2026-12-06T03:03:36Z`). The install flow is
+  defensive (a refusal is a human message, the dashboard keeps working)
+  and labelled LIVE with the live grant expiry. The
   `MsgExec{MsgRevoke}` itself is proven on chain (P0.1 above).
 
 ## The agent's own grant is pre-allow-listed (C-1)

@@ -159,7 +159,8 @@ export default function Dashboard() {
   const [pauseVerified, setPauseVerified] = useState<boolean | null>(null);
   const [pauseError, setPauseError] = useState<string | null>(null);
   const [pauseBusy, setPauseBusy] = useState(false);
-  // Install ("Protect me") — Pattern B, PROBE-GATED until probe C passes.
+  // Install ("Protect me") — Pattern B, verified live 29 Nov 2026 (probe C passed:
+  // QoreX MsgGrant from the page, grant on chain, expiring 2026-12-06T09:21:16.476Z).
   const [installAgent, setInstallAgent] = useState(AGENT_ADDRESS);
   const [installed, setInstalled] = useState(false);
   const [installTx, setInstallTx] = useState<string | null>(null);
@@ -386,9 +387,10 @@ export default function Dashboard() {
 
   /** Install ("Protect me"), owner-signed in QoreX: grant the agent
    * GenericAuthorization(MsgRevoke) only, 7-day expiry — then verify
-   * live that the grant is on chain. PROBE-GATED: MsgGrant from a page
-   * via QoreX is unverified live until probe C passes, so a refusal is
-   * a human message and the dashboard keeps working. */
+   * live that the grant is on chain. VERIFIED LIVE 29 Nov 2026 (probe C
+   * passed): MsgGrant from a page via QoreX was signed in the browser
+   * and the grant read back on chain (expiring 2026-12-06T09:21:16.476Z),
+   * so a refusal is a human message and the dashboard keeps working. */
   const runInstall = async () => {
     const owner = wallet.connection?.nativeAddress;
     const agent = installAgent.trim();
@@ -773,11 +775,15 @@ export default function Dashboard() {
           {/* Install ("Protect me"): grant the agent revoke-only authority, via QoreX (Pattern B). */}
           <div id="install-agent" className="mt-6 scroll-mt-6 rounded-[12px] border border-hairline bg-paper p-4" data-testid="install-agent">
             <h3 className="text-[17px] font-bold">Protect me — install the agent</h3>
-            <p className="mt-2 rounded-[12px] border border-hairline bg-surface p-3 text-[14px] font-semibold" role="status" data-testid="install-probe-gated">
-              PROBE-GATED — MsgGrant from a page via QoreX is not verified live yet (probe C,
-              not run). If QoreX refuses, nothing changes and the rest of this dashboard keeps
-              working. Nothing here claims the install works until a live grant transaction
-              proves it.
+            <p className="mt-2 rounded-[12px] border border-hairline bg-surface p-3 text-[14px] font-semibold" role="status" data-testid="install-live-verified">
+              LIVE — Verified 29 Nov 2026: the install works from this page. QoreX signed a
+              MsgGrant in the browser and the agent&rsquo;s grant is on chain —{' '}
+              <span className="cb-mono">GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)</span>,
+              expiring 2026-12-06T09:21:16.476Z (read live from the authz grants endpoint; the
+              agent&rsquo;s MsgRevokeAllowance grant expires 2026-12-06T03:03:36Z). The
+              dashboard&rsquo;s verdicts are checked against live grant data, and a fresh
+              install is verified the same way right after you sign it. If QoreX refuses, nothing
+              changes and the rest of this dashboard keeps working.
             </p>
             <p className="mt-3 text-[15px] leading-relaxed text-inksoft">
               One grant, and nothing else: a{' '}
@@ -1056,9 +1062,10 @@ export default function Dashboard() {
         {/* Live lab: make a risky grant, watch the agent revoke it, prove the refusal. */}
         <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Live lab" data-testid="live-lab">
           <h2 className="text-[24px] font-black">Live lab: make a risky grant, watch it get revoked</h2>
-          <p className="mt-2 rounded-[12px] border border-hairline bg-paper p-3 text-[14px] font-semibold" role="status" data-testid="lab-probe-gated">
-            PROBE-GATED — the test grant is a MsgGrant from this page via QoreX, so the same
-            probe-C gate as the install applies. If QoreX refuses, nothing changes.
+          <p className="mt-2 rounded-[12px] border border-hairline bg-paper p-3 text-[14px] font-semibold" role="status" data-testid="lab-live-verified">
+            LIVE — the MsgGrant-from-this-page mechanism is proven: the install was verified
+            live 29 Nov 2026 (QoreX MsgGrant from the page, grant on chain, expiring
+            2026-12-06T09:21:16.476Z). If QoreX refuses, nothing changes.
           </p>
           <p className="mt-3 text-[15px] leading-relaxed text-inksoft">
             You grant a <strong>TEAM stranger</strong> —{' '}

@@ -177,9 +177,12 @@ redeploy), so the feature stays **SUSPENDED**:
 - the dashboard shows feegrants read-only, verdict "On hold".
 
 The install itself ("Protect me", `MsgGrant` from a page via QoreX)
-is **PROBE-GATED until probe C passes** — the flow is built
-defensively and labelled as such in the UI. `MsgExec{MsgRevoke}` is
-proven on chain (P0.1). Agent identity, key custody and the live-lab
+is **VERIFIED LIVE 29 Nov 2026 (probe C passed)** — QoreX signed the
+grant in the browser and it reads back on chain
+(`GenericAuthorization(MsgRevoke)`, expiry `2026-12-06T09:21:16.476Z`;
+`MsgRevokeAllowance`, expiry `2026-12-06T03:03:36Z`). The dashboard
+labels it LIVE with the live expiry and verifies every fresh install
+the same way. `MsgExec{MsgRevoke}` is proven on chain (P0.1). Agent identity, key custody and the live-lab
 runbook: `docs/AGENT.md`, `docs/LAB.md`.
 
 Other honest limits: a grant and its spend can land in the same block

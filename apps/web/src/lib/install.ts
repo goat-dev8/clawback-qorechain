@@ -7,12 +7,14 @@
  * signed in QoreX (signAndBroadcast) — this page only builds the
  * message bytes and hands them to the wallet, exactly like the pause.
  *
- * PROBE-GATED: MsgGrant from a page via QoreX is still UNVERIFIED live
- * (probe C, probes/day1-probe.html, NOT RUN). This flow is therefore
- * defensive by design: a refusal is a human message, the rest of the
- * dashboard keeps working, and the install section is labelled
- * PROBE-GATED until probe C passes. Nothing here claims the install
- * works until a live grant tx proves it.
+ * VERIFIED LIVE 29 Nov 2026 (probe C passed): MsgGrant from a page
+ * via QoreX was signed in the browser and the agent's grant read back
+ * on chain (GenericAuthorization(MsgRevoke), expiring
+ * 2026-12-06T09:21:16.476Z; the agent's MsgRevokeAllowance grant
+ * expires 2026-12-06T03:03:36Z). This flow is therefore defensive by
+ * design: a refusal is a human message, the rest of the dashboard
+ * keeps working, and the install section is labelled LIVE with the
+ * live grant expiry — the install works, proven by a live grant tx.
  *
  * NO feegrant: the install grants MsgRevoke ONLY. It never grants
  * MsgRevokeAllowance — feegrant grant/revoke is UNKNOWN until probe D
@@ -209,8 +211,8 @@ async function broadcastInQorex(
 /**
  * Ask QoreX to sign and broadcast the install grant. The owner approves
  * the decoded MsgGrant in the wallet; this page never sees a key.
- * PROBE-GATED: MsgGrant from a page via QoreX is unverified live until
- * probe C passes — a refusal here is a real result, not a bug to hide.
+ * VERIFIED LIVE 29 Nov 2026 (probe C passed) — a refusal here is a
+ * real result, not a bug to hide.
  */
 export async function requestInstallInQorex(
   native: QorexNative | undefined,
@@ -239,7 +241,7 @@ export async function requestLabGrantInQorex(
     native,
     message,
     'Clawback lab: risky test grant (TEAM stranger)',
-    'This QoreX build cannot send from a page (signAndBroadcast is missing). The lab needs QoreX signAndBroadcast — probe C has not verified it live yet.',
+    'This QoreX build cannot send from a page (signAndBroadcast is missing). The lab needs QoreX signAndBroadcast — verified live 29 Nov 2026 (probe C passed: the install grant was signed and broadcast from this page).',
   );
 }
 

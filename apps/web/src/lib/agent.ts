@@ -15,8 +15,10 @@
  *   block 10952700, code 0 (redeploy probe run 29 Nov 2026; fresh
  *   throwaway agent — same mechanism this agent uses).
  * - The probe owner (qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz) still
- *   grants it GenericAuthorization(MsgRevoke), expiry 2026-12-06T03:03:36Z
- *   (read live from /cosmos/authz/v1beta1/grants/granter/<owner>).
+ *   grants it GenericAuthorization(MsgRevoke), expiry 2026-12-06T09:21:16.476Z
+ *   (read live from /cosmos/authz/v1beta1/grants/granter/<owner> —
+ *   re-verified live 29 Nov 2026; the agent's MsgRevokeAllowance grant
+ *   from the same owner expires 2026-12-06T03:03:36Z).
  *
  * Key custody: the agent's key file is held by the operator and is
  * NEVER in this repo (no data/keys/agent.json exists). The watcher

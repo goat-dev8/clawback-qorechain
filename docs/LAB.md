@@ -9,7 +9,9 @@ is the operator runbook for making all five pass live.
 
 1. **An owner with testnet QOR** and QoreX on Diana testnet.
 2. **The agent installed for that owner** — dashboard "Protect me"
-   (Pattern B, PROBE-GATED until probe C passes), or
+   (Pattern B, verified live 29 Nov 2026 — probe C passed: QoreX
+   MsgGrant from the page, grant on chain, expiring
+   2026-12-06T09:21:16.476Z), or
    `clawback grant-agent --owner-key <owner key file> --owner <owner>`.
 3. **A watcher actually watching that owner with the agent key**
    (see `docs/AGENT.md` — key custody). Without this, the lab
@@ -30,8 +32,8 @@ is the operator runbook for making all five pass live.
 1. **Create a risky test grant** — owner clicks "Create a risky test
    grant" in the lab. QoreX signs `MsgGrant` of `SendAuthorization`
    (limit 0.05 QOR, 7-day expiry) to the TEAM stranger. The page
-   shows the grant tx hash + height. (PROBE-GATED: same probe-C gate
-   as the install.)
+   shows the grant tx hash + height. (LIVE: the MsgGrant-from-a-page
+   mechanism was proven by the install, verified 29 Nov 2026.)
 2. **Watcher detects it** — within one poll (15 s local, 30 s demo)
    the watcher reads the new grant and the rules flag it
    (`unknown-grantee`, `send-to-unknown`). The page polls the live

@@ -172,7 +172,8 @@ test.describe('rich landing sections', () => {
     await page.getByRole('link', { name: 'Protect me — install the agent' }).click();
     await expect(page).toHaveURL(/#install-agent/);
     await expect(page.getByTestId('install-agent')).toBeVisible();
-    await expect(page.getByTestId('install-agent')).toContainText('PROBE-GATED');
+    await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
+    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T09:21:16.476Z');
   });
 });
 
@@ -322,7 +323,8 @@ test.describe('wallet connect', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
     await expect(page.getByTestId('connect-wallet')).toBeVisible();
-    await expect(page.getByTestId('install-agent')).toContainText('PROBE-GATED');
+    await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
+    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T09:21:16.476Z');
     await expect(page.getByTestId('install-agent')).toContainText('Protect me');
     await page.getByTestId('connect-wallet').click();
     await expect(page.getByTestId('wallet-error')).toContainText('No wallet detected', { timeout: 10_000 });
@@ -414,12 +416,13 @@ test.describe('install (Protect me) + live lab', () => {
   const OWNER = 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m';
   const STRANGER = 'qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l';
 
-  test('install section is PROBE-GATED; without QoreX it asks to connect', async ({ page }) => {
+  test('install section is verified live; without QoreX it asks to connect', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
     const install = page.getByTestId('install-agent');
-    await expect(install).toContainText('PROBE-GATED');
+    await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
+    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T09:21:16.476Z');
     await expect(install).toContainText('GenericAuthorization');
     await expect(install).toContainText('can never spend');
     await expect(install).toContainText('No feegrant is granted here');
@@ -436,7 +439,8 @@ test.describe('install (Protect me) + live lab', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
     const lab = page.getByTestId('live-lab');
-    await expect(lab).toContainText('PROBE-GATED');
+    await expect(page.getByTestId('lab-live-verified')).toContainText('LIVE');
+    await expect(page.getByTestId('lab-live-verified')).toContainText('2026-12-06T09:21:16.476Z');
     await expect(lab).toContainText('TEAM stranger');
     await expect(lab).toContainText(STRANGER);
     await expect(lab).toContainText('0.05 QOR');
