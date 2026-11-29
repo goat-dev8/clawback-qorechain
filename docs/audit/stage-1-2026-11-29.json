@@ -1,0 +1,76 @@
+{
+  "auditId": "QCAIA-1795976969192-422C4A55",
+  "status": "completed",
+  "blockchain": "ethereum",
+  "language": "solidity",
+  "framework": "EVM/Solidity",
+  "overallScore": 85,
+  "riskLevel": "MEDIUM",
+  "quantumReadiness": null,
+  "findings": [
+    {
+      "category": "Logic Flaws",
+      "description": "The contract allows any user to anchor decision hashes in a first-write-wins manner without binding the hash to metadata. This creates a front-running vulnerability where an attacker can submit a hash with different metadata before the legitimate user, making the legitimate anchor revert.",
+      "id": "ETH-001",
+      "impact": "Allows malicious actors to perform front-running attacks, potentially causing legitimate anchors to fail and creating confusion about which anchor is valid.",
+      "location": "anchor() function",
+      "recommendation": "Implement a mechanism to bind the decision hash to its metadata at anchoring time, or restrict anchoring to a specific authorized address.",
+      "severity": "MEDIUM",
+      "title": "Front-Running Vulnerability in Hash Anchoring"
+    },
+    {
+      "category": "Access Control",
+      "description": "The anchor() function does not have any access control modifiers, allowing any external account to anchor decision hashes. While this is intended for permissionless anchoring, it lacks protection against potential abuse.",
+      "id": "ETH-002",
+      "impact": "Any user can anchor hashes, which may lead to spamming or malicious anchoring if not properly monitored.",
+      "location": "anchor() function",
+      "recommendation": "Consider adding access control to limit who can anchor hashes, especially if the system requires trusted actors.",
+      "severity": "LOW",
+      "title": "Missing Access Control for Anchor Function"
+    },
+    {
+      "category": "ERC Standards Compliance",
+      "description": "This contract does not implement any ERC standards as it's a simple anchoring contract with no token functionality or standard interfaces.",
+      "id": "ETH-003",
+      "impact": "Not applicable since the contract doesn't interact with tokens or follow standard interfaces.",
+      "location": "Contract Declaration",
+      "recommendation": "No action required as compliance with ERC standards is not necessary for this use case.",
+      "severity": "INFO",
+      "title": "No ERC Standard Compliance Required"
+    }
+  ],
+  "summary": "The DecisionLog contract implements a permissionless hash anchoring mechanism but has a significant front-running vulnerability due to lack of metadata binding. While the contract is simple and doesn't hold funds, the design allows for potential manipulation through race conditions. The lack of access controls means anyone can anchor hashes, which could be abused. However, the contract correctly uses Solidity 0.8.x features like overflow protection and emits events properly.",
+  "recommendations": [
+    "Implement a mechanism to bind decision hashes to their metadata during anchoring to prevent front-running.",
+    "Add access control to restrict anchoring to authorized addresses if the system requires trusted actors.",
+    "Consider adding a timelock or other delay mechanisms to prevent immediate anchoring after submission.",
+    "Document the front-running risk clearly in the contract comments and provide guidance for auditors."
+  ],
+  "gasOptimizations": [
+    "Consider using a single mapping with multiple values instead of separate mappings for anchored and anchoredBy to reduce storage reads/writes.",
+    "Use packed storage for boolean and address types where possible to optimize gas usage."
+  ],
+  "bestPractices": [
+    "Uses Solidity 0.8.x which provides automatic overflow protection.",
+    "Emits events for all state changes which improves transparency.",
+    "Includes proper input validation with require statements.",
+    "Uses indexed parameters in events for efficient filtering.",
+    "Follows the principle of least privilege by not holding funds or granting permissions."
+  ],
+  "positiveAspects": [
+    "Simple and focused contract with clear purpose.",
+    "Proper use of Solidity 0.8.x features including overflow protection.",
+    "Well-documented front-running vulnerability in comments.",
+    "Event emission for all important state changes.",
+    "No funds or permissions involved, reducing attack surface."
+  ],
+  "findingsCount": 3,
+  "criticalCount": 0,
+  "highCount": 0,
+  "mediumCount": 1,
+  "lowCount": 1,
+  "infoCount": 1,
+  "createdAt": "2026-11-29T18:29:29.192Z",
+  "isPublic": true,
+  "userEmail": "go***@gmail.com"
+}
