@@ -91,8 +91,8 @@ and on the dashboard (`agent-own-grant`, `apps/web/src/lib/rules.ts`).
 The exemption is narrow: grantee must be the agent AND the message
 must be one of the agent's own authority types — `MsgRevoke` or
 `MsgRevokeAllowance`. The agent holds TWO such grants live from the
-owner (MsgRevoke, exp 2026-12-06T09:21:16Z; MsgRevokeAllowance, exp
-2026-12-06T03:03:36Z) and both are exempt: the authz grants endpoint
+live-unblock owner qor1xcex7… (MsgRevoke, exp 2026-12-06T16:05:28Z;
+MsgRevokeAllowance, exp 2026-12-06T16:05:32Z) and both are exempt: the authz grants endpoint
 returns the second one as an authz row, so without it the watcher
 would submit `MsgExec{MsgRevoke}` against its own feegrant authority.
 A grant to the agent for anything else (e.g. `MsgSend`) is judged
@@ -113,11 +113,17 @@ watcher's live pass; the superseded agent's grants, exp
 2026-12-06T09:21:16Z / 2026-12-06T03:03:36Z, were the ones in the
 original C-1 finding.)
 
-## Feegrant — SUSPENDED
+## Feegrant — GATED (probe D passed, re-enablement pending)
 
-The feegrant grant/revoke path is UNKNOWN until probe D passes
-(`probes/day1-probe.html`, NOT RUN). Nothing in Clawback builds on
-it while suspended:
+Probe D PASSED 29 Nov 2026 morning: feegrant grant tx
+`084B728BD31A86C6E4185F75C4BD3E1A986BBA5252D8AF22FC5D4E5D332B66C8`
+(height 10957482, code 0, `set_feegrant`, 1-QOR BasicAllowance) and
+revoke tx
+`A65CFF0AD6F2483370663C98DE1D3F0A54C7E4EE0B1DBFEEDEB3A3202FEADEA6`
+(height 10957486, code 0, `revoke_feegrant`) — both from QoreX in
+the browser, both read live from the chain. So the feegrant
+grant/revoke path itself works; what is still missing is the code
+re-enablement. Nothing in Clawback builds on it while gated:
 
 - The install grants `MsgRevoke` ONLY — never `MsgRevokeAllowance`.
 - The watcher reads allowances read-only; its rules return `review`
@@ -130,15 +136,18 @@ P0.2 proved the agent-side `MsgExec{MsgRevokeAllowance}` twice via the
 SDK — first run (tx `FCC04761D05B8DFA7179EC603FD343511F9956C90A70743CCE771D70630E79C2`,
 height 10945923) and redeploy run (tx
 `8DF458747DE27779D66BF71FC69FF51DB2E3DB0F3A91238BF2FB05954E3BFC6D`,
-height 10952704) — but the QoreX install flow for feegrants (probe D)
-is still NOT RUN, so that is a historical proof, not a live feature.
-Re-enable by restoring `agentRevokeFeegrant` and the rules/watch
-gates once probe D passes.
+height 10952704) — and probe D then proved the QoreX install flow
+for feegrants (grant `084B728B…`, revoke `A65CFF0A…`, 29 Nov 2026).
+The feature is still NOT a live feature: re-enable by restoring
+`agentRevokeFeegrant` and the rules/watch gates (the code
+re-enablement, not another probe).
 
 ## Live lab stranger (TEAM)
 
-The lab grants the probe run's unknown grantee,
-`qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l`, a capped
+The lab grants a TEAM-held throwaway address,
+`qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l` — not the probe run's
+unknown grantee (`qor1xstz3…`, whose grant was already revoked in the
+probe run) — a capped
 SendAuthorization (0.05 QOR) so the watcher can revoke it in front
 of the owner. That address is funded and held by the TEAM (throwaway
 key, operator-held) and is labelled TEAM everywhere it appears — it

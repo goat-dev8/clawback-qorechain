@@ -221,6 +221,16 @@ body {
     mask-image: linear-gradient(to left, #000 30%, transparent 95%);
   }
 }
+@media (max-width: 480px) {
+  .cb-claws {
+    /* D8 (harsh QA 29 Nov 2026): at 390px the centred hero text spans
+       the full width, and even the 84px sliver crossed the intro
+       paragraph and the LIVE line. Below 480px there is no safe edge
+       strip — hide the strokes entirely; the tear line on the grant
+       slip below carries the claw motif. */
+    display: none;
+  }
+}
 
 /* ---- Lattice canvas ---- */
 .cb-lattice { position: absolute; inset: 0; width: 100%; height: 100%; }

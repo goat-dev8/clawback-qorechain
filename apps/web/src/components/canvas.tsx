@@ -168,7 +168,8 @@ export function Lattice({
  * dispersal motif already lives in the Shatter section; this grid stays
  * legible. (The old scroll-scatter was a hero effect; the hero no longer
  * contains this field, so the scatter was removed, not moved.)
- * Hover inspects one byte's hex.
+ * Tap or hover inspects one byte's hex — hover-only was unusable on
+ * touch devices (D14), so each cell is a button with a click toggle.
  */
 export function ByteField({ bytes }: { bytes: number[] }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -195,6 +196,8 @@ export function ByteField({ bytes }: { bytes: number[] }) {
             onMouseLeave={() => setHover(null)}
             onFocus={() => setHover(i)}
             onBlur={() => setHover(null)}
+            onClick={() => setHover(hover === i ? null : i)}
+            aria-pressed={hover === i}
             className="cb-mono flex aspect-square min-h-[44px] w-full items-center justify-center rounded-[6px] border text-[12px] font-bold transition-colors duration-200"
             style={{
               background: hover === i ? 'var(--cb-claw)' : 'var(--cb-surface)',
@@ -219,7 +222,7 @@ export function ByteField({ bytes }: { bytes: number[] }) {
           <>byte {hover} · 0x{bytes[hover].toString(16).padStart(2, '0').toUpperCase()} · “{String.fromCharCode(bytes[hover])}”</>
         ) : (
           <>
-            <span className="block">31 bytes · hover a cell to inspect one byte</span>
+            <span className="block">31 bytes · tap or hover a cell to inspect one byte</span>
             <span className="block">/cosmos.authz.v1beta1.MsgRevoke</span>
           </>
         )}

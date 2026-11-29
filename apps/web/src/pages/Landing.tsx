@@ -208,11 +208,13 @@ export default function Landing() {
                 <h3 className="font-display text-[26px] font-black leading-tight">
                   The artefact: 31 real bytes.
                 </h3>
+                <div className="mt-3">
+                  <Tag kind="RECORDED" title="Bytes of /cosmos.authz.v1beta1.MsgRevoke" />
+                </div>
                 <p className="mt-3 max-w-[440px] text-[16px] leading-relaxed text-inksoft">
                   The artefact is built from the real thing: the 31 bytes of the message type the agent
-                  is allowed to revoke. Hover a cell to inspect one byte — the strip above is the
-                  claw, the grid below is the type URL, one byte per cell.{' '}
-                  <Tag kind="RECORDED" title="Bytes of /cosmos.authz.v1beta1.MsgRevoke" />
+                  is allowed to revoke. Tap or hover a cell to inspect one byte — the strip above is the
+                  claw, the grid below is the type URL, one byte per cell.
                 </p>
                 <p className="cb-mono mt-6 text-[13px] leading-relaxed text-inksoft">
                   /cosmos.authz.v1beta1.MsgRevoke

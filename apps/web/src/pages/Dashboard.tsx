@@ -1165,6 +1165,7 @@ export default function Dashboard() {
             <div className="text-[14px]">
               <FactRow label="Status" value="Proven — the MsgGrant-from-this-page mechanism works" status={<StatusChip tone="live">LIVE</StatusChip>} />
               <FactRow label="Verified" value="29 Nov 2026 — QoreX MsgGrant from the page, grant on chain" />
+              <FactRow label="Recorded proof" value={<>The loop ran live twice end to end — the watcher revoked a real 10-QOR grant: <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX.slice(0, 8)}…</a> · height {AGENT_PROOF_HEIGHT} and <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX_2)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX_2.slice(0, 8)}…</a> · height {AGENT_PROOF_HEIGHT_2} (29 Nov 2026; docs/EVIDENCE.md §8/§8b)</>} />
               <FactRow label="Agent grant expires" value={`${liveRevokeExpiry} — the current agent’s live MsgRevoke grant (owner ${AGENT_GRANT_GRANTER})`} mono detail={proofLiveNote} />
               <FactRow label="If QoreX refuses" value="Nothing changes" />
             </div>
@@ -1173,7 +1174,7 @@ export default function Dashboard() {
             <FactRow label="Grantee" value={<>TEAM stranger — <span className="cb-mono break-all">{LAB_STRANGER_ADDRESS}</span></>} />
             <FactRow label="Grant" value={`SendAuthorization, capped at ${formatUqor(LAB_GRANT_LIMIT_UQOR)}`} />
             <FactRow label="Then" value={<>The watcher explains why it is dangerous; the agent revokes it with <span className="cb-mono">MsgExec{'{MsgRevoke}'}</span>. Every step shows its live transaction hash.</>} />
-            <FactRow label="Watcher" value={<>Run <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the agent key (see the lab runbook in the repo, docs/LAB.md). The demo watcher watches no owner by default.</>} />
+            <FactRow label="Watcher" value={<>Run <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the agent key (see the lab runbook in the repo, docs/LAB.md). The demo watcher watches no owner by default, so a lab grant from this page waits for a watcher — the two recorded runs in the card above are the proof the loop works end to end.</>} />
             <FactRow label="Wait" value="Up to 2 minutes. If nothing revokes the grant, it says so and the grant stays live — remove it yourself from QoreX (MsgRevoke)." />
           </div>
           <ol className="mt-4 space-y-3">
@@ -1223,9 +1224,9 @@ export default function Dashboard() {
               )}
             </li>
             <li className="rounded-[12px] border border-hairline bg-paper p-4">
-              <p className="font-bold">3. The stranger tries to use it — and the chain refuses <span className="rounded-full bg-[#e7f2ea] px-2 py-0.5 text-[12px] font-bold text-kept">TEAM</span></p>
+              <p className="font-bold">3. The stranger tries to use it — and the chain refuses the spend</p>
               <p className="mt-1 text-[14px] text-inksoft">
-                TEAM step: the team spends 0.01 QOR under the (now revoked) grant from the
+                The team — playing the stranger — spends 0.01 QOR under the (now revoked) grant from the
                 stranger key. Paste that attempt&rsquo;s transaction hash — this page only reads
                 the chain&rsquo;s verdict, which must be &ldquo;authorization not found&rdquo;.
               </p>
@@ -1315,8 +1316,7 @@ export default function Dashboard() {
         </section>
         <div className="mt-3 flex items-start justify-between gap-3 text-[14px] text-inksoft">
           <p>
-            Chain-reported counters only. The chain flags transactions but takes no action on them.
-            The flag count is not protection.
+            Chain-reported counters only. The flag count is not protection.
             {stats.source === 'live' && stats.fetchedAt ? ` Live as of ${formatClockSeconds(stats.fetchedAt)}.` : ''}
           </p>
           <span className="w-[144px] shrink-0 text-right">

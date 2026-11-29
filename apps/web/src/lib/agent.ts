@@ -111,11 +111,13 @@ export const AGENT_GRANT_EXPIRY = '2026-12-06T16:05:28Z';
 export const AGENT_ALLOWANCE_GRANT_EXPIRY = '2026-12-06T16:05:32Z';
 
 /**
- * The live lab's stranger: the probe run's unknown grantee, funded and
- * held by the TEAM (throwaway key, operator-held). The lab grants THIS
- * address a risky SendAuthorization so the watcher can revoke it in
- * front of the owner. It is labelled TEAM everywhere it appears — the
- * stranger is played by the team, never presented as a real attacker.
+ * The live lab's stranger: a TEAM-held throwaway address (NOT the
+ * probe run's unknown grantee qor1xstz3… — that grant was already
+ * revoked in the probe run). Funded and held by the TEAM (throwaway
+ * key, operator-held). The lab grants THIS address a risky
+ * SendAuthorization so the watcher can revoke it in front of the
+ * owner. It is labelled TEAM everywhere it appears — the stranger is
+ * played by the team, never presented as a real attacker.
  */
 export const LAB_STRANGER_ADDRESS = 'qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l';
 
