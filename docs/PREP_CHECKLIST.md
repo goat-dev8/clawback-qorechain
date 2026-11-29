@@ -99,10 +99,11 @@ of block time, so film the real run, do not fake the timing.
   and fix this line when filling the page.
 - Repo: `https://github.com/goat-dev8/clawback-qorechain` (public, MIT).
 - Testnet addresses to list on the page (then press **Check again**):
-  owner `qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz`, agent
-  `qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug` (installed agent; the
-  redeploy probe run used fresh throwaway agent
-  `qor1ppgdtuv97cea8jv6w3ykt3khyxz5mfjs65gncd` — list the current one), plus the
+  owner `qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp` (live-unblock owner,
+  29 Nov 2026), agent
+  `qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9` (current agent; the
+  previous agent `qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug` is
+  superseded — its key was lost, see `docs/AGENT.md`), plus the
   `DecisionLog` deployer EVM address
   `0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48`. A tx from an address that
   is not listed does not count.

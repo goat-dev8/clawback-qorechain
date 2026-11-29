@@ -1,4 +1,4 @@
-# Clawback agent identity — verified live (Part B, 29 Nov 2026)
+# Clawback agent identity — verified live (live-unblock run, 29 Nov 2026)
 
 The install flow ("Protect me") grants revoke-only authority to ONE
 agent account. This file is the verification record for that account:
@@ -9,26 +9,41 @@ gated.
 
 | Field | Value |
 |---|---|
-| Agent address | `qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug` |
+| Agent address | `qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9` |
 | Chain | qorechain-diana (testnet) |
-| Account | exists, account_number 20747, sequence 7 (read live 29 Nov 2026, ~05:20 UTC) |
-| Balance | 2,752,950 uqor (~2.75 QOR) |
-| PQC key | registered and verified (probe run 29 Nov 00:44 UTC: `agent-pqc-register` alreadyRegistered=true, keyVerified=true) |
-| Core proof | P0.1 `MsgExec{MsgRevoke}`, tx `59AAD1D21A3EBE977E1B2A04577C18C648F56A3A29BA68A43F2BC2FC26038941`, block 10952700, code 0 (redeploy probe run 29 Nov 2026; fresh throwaway agent — same mechanism this agent uses) |
-| Live grant (probe owner) | `qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz` → agent, `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)`, expiry `2026-12-06T09:21:16.476Z` (read live from `/cosmos/authz/v1beta1/grants/granter/<owner>`, re-verified 29 Nov 2026; the agent's `MsgRevokeAllowance` grant from the same owner expires `2026-12-06T03:03:36Z`) |
+| Account | native-only (no EVM twin in use); funded 2 QOR, balance 1,926,792 uqor after the live run (read live 29 Nov 2026) |
+| PQC key | registered and verified: `pqcKeyStatus` registered=true, algorithmId=1 (ML-DSA-87), possessionProven=true, public key 2592 bytes; registration tx `711B6BABF18F52D9C2E06E61715FEB481BF619CDEE11B7944D83CF16E896C317`, height 10977934 |
+| Core proof | **The watcher itself** detected a dangerous grant and revoked it: `MsgExec{MsgRevoke}`, tx `8EB60B6545EDD62BB38A5CC99F4EB878F5679247420205F9401DDD1AF83CCE2B`, block 10978102, code 0. Grants 3 → 2; spend-after refused ("authorization not found"). Decision anchored in the revoke memo (`clawback:03fc6f728e1f59fa`) and in DecisionLog (anchor tx `0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0`, block 10978331). Full run: `docs/EVIDENCE.md` §8, `contracts/anchor-live-unblock.json` |
+| Live grant (live-unblock owner) | `qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp` → agent, `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)`, expiry `2026-12-06T16:05:28Z` (read live from `/cosmos/authz/v1beta1/grants/granter/<owner>`; the agent's `MsgRevokeAllowance` grant from the same owner expires `2026-12-06T16:05:32Z`) |
 
 The agent has no browser and no QoreX. It signs its own
 `MsgExec{MsgRevoke}` with its own hybrid ML-DSA-87 key; the chain
 verifies the signature on every action. It can only revoke — never
 spend, never grant, never move tokens.
 
+**Superseded agent:** `qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug`
+(balance 2,752,950 uqor, account_number 20747) was the installed agent
+until 29 Nov 2026, but its key file (`data/keys/agent.json`) was never
+on disk or on Render — the live revoke was BLOCKED on the missing key.
+Instead of waiting for it, a fresh identity (this page) was created and
+the watcher ran live with it. The old agent's grants from the probe
+owner (`qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz`, exp 2026-12-06)
+lapse on their own; the install flow, the watcher config
+(`AGENT_ADDRESS`) and the dashboard now point at the new agent. The
+old P0.1/P0.2 proofs (redeploy probe run, txs `59AAD1D2…` /
+`8DF45874…`) remain valid history for the mechanism — see
+`docs/PROBES.md` and `docs/EVIDENCE.md` §3.
+
 ## Key custody — read this before running the watcher
 
-The agent's key file is held by the operator and is **never in this
-repo**: no `packages/watcher/data/keys/agent.json` exists, and the
-only key files in the repo are the gitignored E2E throwaways. That
-means the watcher, as checked out, runs **read-only**: it prints
-decisions and submits nothing.
+The agent's key file lives on the operator machine at
+`packages/watcher/data/keys/agent.json` (chmod 600, gitignored) and is
+**never in this repo**. The watcher connects it on `scan`/`watch`
+(hybrid-signed, PQC registered) and says so on stdout (`Agent
+connected (hybrid-signed): <address>`). Without it, it says `No agent
+key found — running in READ-ONLY mode`. The demo watcher on Render
+(`render.yaml`) has no agent key by design and watches no owner
+(`CLAWBACK_OWNER` is empty).
 
 To make the agent actually watch an owner:
 
@@ -41,12 +56,10 @@ npx tsx src/cli.ts init            # creates data/keys/agent.json
 npx tsx src/cli.ts watch --owner <qor1...>
 ```
 
-`clawback watch` connects the key file when it exists (hybrid-signed,
-PQC registered) and says so on stdout (`Agent connected
-(hybrid-signed): <address>`). Without it, it says `No agent key
-found — running in READ-ONLY mode`. The demo watcher on Render
-(`render.yaml`) has no agent key by design and watches no owner
-(`CLAWBACK_OWNER` is empty).
+Live run (29 Nov 2026): the owner in step 3 was the test owner
+`qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp` (Lockstep member2,
+faucet-origin test funds) and the watcher revoked a planted dangerous
+grant on its first live pass — see `docs/EVIDENCE.md` §8.
 
 ## Install / uninstall (owner side, via QoreX — Pattern B)
 
@@ -61,10 +74,14 @@ found — running in READ-ONLY mode`. The demo watcher on Render
 - **VERIFIED LIVE 29 Nov 2026 (probe C passed):** `MsgGrant` from a page via
   QoreX was signed in the browser and the agent's grant read back on chain
   (`GenericAuthorization(MsgRevoke)`, expiry `2026-12-06T09:21:16.476Z`;
-  `MsgRevokeAllowance`, expiry `2026-12-06T03:03:36Z`). The install flow is
+  `MsgRevokeAllowance`, expiry `2026-12-06T03:03:36Z`). That was the
+  superseded agent (`qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug`); the
+  install flow itself is unchanged and now grants the current agent
+  (`qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9`). The install flow is
   defensive (a refusal is a human message, the dashboard keeps working)
   and labelled LIVE with the live grant expiry. The
-  `MsgExec{MsgRevoke}` itself is proven on chain (P0.1 above).
+  `MsgExec{MsgRevoke}` itself is proven on chain — most recently by the
+  watcher itself (live-unblock run, tx `8EB60B65…`, height 10978102).
 
 ## The agent's own grant is pre-allow-listed (C-1)
 
@@ -88,7 +105,13 @@ the agent's own live install grant as "Verdict: Revoke —
 unknown-grantee", because no allow-list was set. An agent following
 its own verdicts would have revoked its own authorisation. The
 dashboard now reads "Verdict: Keep — the agent's own install grant"
-for it, and Pause is the deliberate way to remove it.
+for it, and Pause is the deliberate way to remove it. (Live-unblock
+run, 29 Nov 2026: the current agent's own two grants from the test
+owner — MsgRevoke exp 2026-12-06T16:05:28Z, MsgRevokeAllowance exp
+2026-12-06T16:05:32Z — were both kept by this exemption on the
+watcher's live pass; the superseded agent's grants, exp
+2026-12-06T09:21:16Z / 2026-12-06T03:03:36Z, were the ones in the
+original C-1 finding.)
 
 ## Feegrant — SUSPENDED
 

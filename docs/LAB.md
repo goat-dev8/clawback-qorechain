@@ -22,7 +22,7 @@ is the operator runbook for making all five pass live.
      npx tsx src/cli.ts watch --owner <owner>
    ```
    Expect `Agent connected (hybrid-signed):
-   qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug` on stdout. The demo
+   qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9` on stdout. The demo
    watcher on Render watches no owner — it cannot run the lab.
 4. **The TEAM stranger key** (operator-held throwaway for
    `qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l`, funded) for step 5.

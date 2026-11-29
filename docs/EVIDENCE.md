@@ -204,20 +204,107 @@ Other honest limits: a grant and its spend can land in the same block
   contract is this exact source (see §1) — the old "deployed without
   `anchoredBy`" caveat is closed by the redeploy.
 - Watcher vitest (`npm test` in `packages/watcher`, 29 Nov 2026):
-  **35/35 pass** — rules 18, explainer 7, indexer 6, store 4
-  (decision-log hashing included in store tests).
+  **42/42 pass** — rules 24, explainer 7, indexer 6, store 4, signer 1
+  (decision-log hashing included in store tests). The signer test is
+  the regression test for the live-unblock encoding bug (§8): it
+  captures the broadcast and decodes the nested `MsgRevoke` back.
 - Frontend vitest (`npx vitest run` in `apps/web`, 29 Nov 2026):
-  **92/92 pass** (9 files).
+  **100/100 pass** (9 files).
 - Playwright (`npx playwright test` in `apps/web`, 29 Nov 2026):
-  **67 passed, 3 failed** — all 3 failures are the same 4x-CPU-throttled
-  mobile scroll perf gate (`tests/judge-b-qa.spec.ts` long-frames budget:
-  71 long frames vs budget < 40, FPS 13.9; `tests/e2e.spec.ts` throttled
-  scroll budget). Functional tests all pass; the failures are a
-  throttled-rendering perf budget in this shared-CPU VM, not a
-  functional defect, and no frontend code changed in this redeploy —
-  pre-existing, not caused by it.
+  **see live-unblock run note below** — the run was still in progress
+  when this section was written; update with the final counts before
+  citing them. Previous run (29 Nov 2026): **67 passed, 3 failed** —
+  all 3 failures are the same 4x-CPU-throttled mobile scroll perf gate
+  (`tests/judge-b-qa.spec.ts` long-frames budget: 71 long frames vs
+  budget < 40, FPS 13.9; `tests/e2e.spec.ts` throttled scroll budget).
+  Functional tests all pass; the failures are a throttled-rendering
+  perf budget in this shared-CPU VM, not a functional defect, and no
+  frontend code changed in this redeploy — pre-existing, not caused by
+  it.
 
-## 6. How the owner runs the watcher/agent
+## 8. Live unblock — the watcher itself revokes, with a fresh agent identity (29 Nov 2026)
+
+The production agent's key was lost (its key file was never on disk or
+on Render), so the live revoke was BLOCKED. A fresh agent identity was
+created instead of waiting for the lost key, funded from the test
+owner (Lockstep member2, faucet-origin test funds — the dashboard
+faucet is sign-in only, so no faucet was used), and the watcher ran
+live against the chain with it. **The watcher itself detected the
+dangerous grant and revoked it — no manual revoke, no throwaway probe
+agent.**
+
+| Role | Address |
+|---|---|
+| Owner (test owner, Lockstep member2) | `qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp` (`0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0`) |
+| Agent (NEW, native-only) | `qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9` |
+| Stranger (unknown grantee, TEAM throwaway) | `qor1j8qgkj0zjnrshgy7qt927vqwelseg69rzrqj29` (`0xBF1545Fe5d3Fbd49278374343106b81dc8F06EbB` EVM form, informational) |
+
+| Step | Tx hash | Code | Height |
+|---|---|---|---|
+| Fund agent 2 QOR + stranger 0.3 QOR (one owner tx) | `98D48158C8278031FBFD43DEE81FB270FC1D28725C2C77333D400F5478CC5C52` | 0 | 10977930 |
+| Agent PQC register (`MsgRegisterPQCKeyV2`) | `711B6BABF18F52D9C2E06E61715FEB481BF619CDEE11B7944D83CF16E896C317` | 0 | 10977934 |
+| Stranger PQC register | `A9CFDF3E98B8A60BAD62E8280681D3D6269A6FF535B7A27D0B881694BB7C5B23` | 0 | 10977938 |
+| Owner grants agent `GenericAuthorization(MsgRevoke)`, exp 2026-12-06T16:05:28Z | `6695219B970EAED0D407CBCA11C4D66597DF07D6E0D205FB36D5E84440DAE9F4` | 0 | 10977941 |
+| Owner grants agent `GenericAuthorization(MsgRevokeAllowance)`, exp 2026-12-06T16:05:32Z | `8EF9CD407416D04D5B9668D2B09F4C52C1D6E3E6967C2DAB575E340281507F7D` | 0 | 10977943 |
+| Owner plants dangerous grant: stranger `SendAuthorization` 10 QOR, exp 2026-12-06T16:05:35Z | `12FF7C7445C8A74632FDB118EA0F4C776A8D79D4C2C0249ED41D577C007822F5` | 0 | 10977945 |
+| Stranger spends 0.01 QOR under the grant (proves it live) | `35400B84DC187B922B1F48D06BE61A73242948424460F252AE577ECF15701C3D` | 0 | 10977949 |
+| **Watcher scan: agent `MsgExec{MsgRevoke}` revokes the stranger grant** | **`8EB60B6545EDD62BB38A5CC99F4EB878F5679247420205F9401DDD1AF83CCE2B`** | **0** | **10978102** |
+| Owner opens fresh unscoped EVM window (50 txs, exp height 10985457) | `7E9B8F4D06650420D031B308EBFFFED877FD0FE020C59607B4F821207CABA605` | 0 | 10978257 |
+| Decision anchored on DecisionLog (`0xdd957eBb…`, hash `0xdd2dcd79…`) | `0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0` | success | 10978331 |
+
+Agent PQC status at run time (LIVE): `registered: true`,
+`algorithmId: 1`, `possessionProven: true`, public key 2592 bytes
+(`GET /qorechain/pqc/v1/account/<agent>`).
+
+Watcher verdicts on the live pass (height 10977967): both agent-owned
+grants `keep` (`R-AGENT-GRANT`, the C-1 exemption working — the agent
+did not revoke its own authority); stranger grant `revoke`
+(`R-UNKNOWN`, `R-LARGE-LIMIT` — 9.99 QOR over the 1 QOR threshold,
+`R-NEW-GRANT`). Decision-log entry `dec-d2fe4e41da11`, hash
+`d2fe4e41da111a2fb8ebc5b4b409750439356f46f7d60d2aa42fb30f26604e33`;
+the revoke tx memo anchors the decision hash as submitted
+(`clawback:03fc6f728e1f59fa`).
+
+Verification after the revoke (LIVE): grants list for the owner shows
+2 grants, both the agent's — the stranger grant is gone. A spend under
+it afterwards is refused on chain: `failed to get grant with given
+granter: qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp, grantee:
+qor1j8qgkj0zjnrshgy7qt927vqwelseg69rzrqj29 & msgType:
+/cosmos.bank.v1beta1.MsgSend : authorization not found`. (The
+per-grant REST route
+`/cosmos/authz/v1beta1/grants/<granter>/<grantee>/<msg>` answers
+`code 12 "Not Implemented"` on this LCD, so the granter grants list +
+the refused spend are the verification, not that route.) Balances
+after the run: agent 1,926,792 uqor, stranger 214,055 uqor, owner
+344,805 uqor. DecisionLog anchor record:
+`contracts/anchor-live-unblock.json` (`anchored()` true,
+`anchoredBy()` the owner EVM `0x36326F7c…`).
+
+### The first live attempt FAILED — and why (fixed, with a regression test)
+
+The watcher's first live pass decided `revoke` correctly but the
+revoke failed on chain: `failed to execute message; message index: 0:
+empty address string is not allowed`. Root cause: the SDK's `msg.*`
+composers return `{ typeUrl, value: <plain object> }`, and
+`agentRevokeGrant` nested that plain object inside `MsgExec` — which
+encodes as EMPTY bytes on chain, so the chain saw a `MsgRevoke` with
+empty granter/grantee. The failure happened before inclusion (no tx
+hash, no height — the reported gas was simulated only), so nothing
+was revoked and the watcher logged the failure and would retry. Fix
+(`packages/watcher/src/signer.ts`): protobuf-encode the inner message
+with `MsgRevoke.encode(...).finish()` (cosmjs-types, already a
+dependency) before nesting it — the same fix was applied to the two
+nested `MsgSend`s in `src/e2e.ts`, which had the identical latent bug
+and had never run live. Regression test
+`packages/watcher/test/signer.test.ts` captures the broadcast and
+decodes the nested message back (granter/grantee/msgTypeUrl), so this
+can never silently return. The second live pass then revoked cleanly
+(tx `8EB60B65…` above). The earlier P0.1/P0.2 probe proofs were never
+affected — the probe harness encodes nested messages with the
+registry (`any()`), which is why the mechanism proved fine there while
+the watcher path was broken.
+
+## 9. How the owner runs the watcher/agent
 
 Full instructions: `packages/watcher/README.md`. Short version:
 
@@ -245,7 +332,7 @@ it never decides and never signs. Every decision is appended to a JSON
 decision log, SHA-256 hashed; the hash is anchored as the memo of the
 revoke tx (`clawback:<hash16>`) and optionally in `DecisionLog`.
 
-## 7. EVM window note (shared account)
+## 10. EVM window note (shared account)
 
 Deploying the two contracts needed EVM-window value budget: the live
 window at the time had only 396,965 uqor remaining and a LockstepVault
@@ -271,3 +358,12 @@ redeploy (the redeploy + anchors used the previous window's budget);
 it appeared during the same period, most likely from the shared-account
 work on the other project. Re-read it again before planning more EVM
 txs from this account.
+
+Live-unblock update (29 Nov 2026, ~18:10 EET): that window expired at
+height 10959982. The live-unblock run opened a FRESH unscoped window
+for the test owner `qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp` (tx
+`7E9B8F4D06650420D031B308EBFFFED877FD0FE020C59607B4F821207CABA605`,
+height 10978257, expiry height 10985457, 50 txs, max value
+1,000,000,000,000 uqor) and used 1 tx of it for the DecisionLog anchor
+above. Re-read the window before planning more EVM txs from this
+account.

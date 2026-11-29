@@ -1,0 +1,21 @@
+{
+  "anchorBlock": "10978331",
+  "anchorTx": "0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0",
+  "anchoredBy": "0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0",
+  "canonical": "{\"project\":\"clawback\",\"version\":\"decision-v1\",\"probe\":\"live-unblock-2026-11-29\",\"decision\":\"revoke\",\"rule\":\"unknown-grantee\",\"granter\":\"qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp\",\"grantee\":\"qor1j8qgkj0zjnrshgy7qt927vqwelseg69rzrqj29\",\"granteeEvm\":\"0xBF1545Fe5d3Fbd49278374343106b81dc8F06EbB\",\"msgTypeUrl\":\"/cosmos.bank.v1beta1.MsgSend\",\"revokeTx\":\"8EB60B6545EDD62BB38A5CC99F4EB878F5679247420205F9401DDD1AF83CCE2B\",\"revokeHeight\":10978102}",
+  "decision": "revoke",
+  "decisionHash": "0xdd2dcd791d43abf412531d772127b7948ad6c139a79456ef7f4560a42ca7f1cc",
+  "decisionLog": "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90",
+  "explorer": "https://explore.qore.network/tx/0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0",
+  "gasUsed": "125000",
+  "grantee": "qor1j8qgkj0zjnrshgy7qt927vqwelseg69rzrqj29",
+  "granteeEvm": "0xBF1545Fe5d3Fbd49278374343106b81dc8F06EbB",
+  "granter": "qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp",
+  "msgTypeUrl": "/cosmos.bank.v1beta1.MsgSend",
+  "probe": "live-unblock-2026-11-29",
+  "project": "clawback",
+  "revokeHeight": 10978102,
+  "revokeTx": "8EB60B6545EDD62BB38A5CC99F4EB878F5679247420205F9401DDD1AF83CCE2B",
+  "rule": "unknown-grantee",
+  "version": "decision-v1"
+}
