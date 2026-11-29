@@ -1,0 +1,95 @@
+/**
+ * Clawback rules engine (deterministic, no LLM).
+ * Decides keep / revoke for a newly seen authz grant or feegrant.
+ * The LLM only ever writes the plain-English summary; it never signs
+ * and never changes this decision.
+ */
+
+export type GrantKind = 'authz' | 'feegrant';
+
+export interface GrantInput {
+  kind: GrantKind;
+  grantee: string;
+  /** msg type URL for authz grants, e.g. /cosmos.bank.v1beta1.MsgSend */
+  msgTypeUrl?: string;
+  /** spend limit in uqor (smallest unit), if the grant carries one */
+  limitUqor?: number | null;
+  /** grant expiry, ISO date string */
+  expiration?: string | null;
+  /** grant age in seconds */
+  ageSeconds?: number;
+}
+
+export interface OwnerPolicy {
+  /** addresses the owner explicitly trusts */
+  allowList: string[];
+  /** revoke any single grant whose limit exceeds this (uqor) */
+  largeLimitUqor: number;
+}
+
+export type Decision = 'keep' | 'revoke';
+
+export interface RuleHit {
+  rule: string;
+  reason: string;
+}
+
+export interface RuleOutcome {
+  decision: Decision;
+  hits: RuleHit[];
+}
+
+export const DEFAULT_POLICY: OwnerPolicy = {
+  allowList: [],
+  largeLimitUqor: 100_000_000, // 100 QOR in uqor
+};
+
+const REVOKE_MSG = '/cosmos.authz.v1beta1.MsgRevoke';
+
+/** The one message type the agent itself is authorised for. */
+export function isAgentRevocable(msgTypeUrl: string | undefined): boolean {
+  return msgTypeUrl === REVOKE_MSG;
+}
+
+export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Date()): RuleOutcome {
+  const hits: RuleHit[] = [];
+
+  if (grant.expiration && new Date(grant.expiration).getTime() <= now.getTime()) {
+    return {
+      decision: 'revoke',
+      hits: [{ rule: 'expired-grant', reason: 'Grant has expired; it can be revoked to keep the list clean.' }],
+    };
+  }
+
+  if (!policy.allowList.includes(grant.grantee)) {
+    hits.push({
+      rule: 'unknown-grantee',
+      reason: `Grantee ${grant.grantee} is not on the owner's allow-list.`,
+    });
+  }
+
+  if (grant.limitUqor != null && grant.limitUqor > policy.largeLimitUqor) {
+    hits.push({
+      rule: 'large-limit',
+      reason: `Limit ${grant.limitUqor} uqor exceeds the owner's cap of ${policy.largeLimitUqor} uqor.`,
+    });
+  }
+
+  if (grant.kind === 'authz' && grant.msgTypeUrl === '/cosmos.bank.v1beta1.MsgSend' && !policy.allowList.includes(grant.grantee)) {
+    hits.push({
+      rule: 'send-to-unknown',
+      reason: 'A send authorisation to an unknown address is a revoke candidate.',
+    });
+  }
+
+  return { decision: hits.length > 0 ? 'revoke' : 'keep', hits };
+}
+
+/** Plain-English summary of a decision (deterministic; the LLM rewords this, never replaces it). */
+export function explainDecision(grant: GrantInput, outcome: RuleOutcome): string {
+  if (outcome.decision === 'keep') {
+    return `Kept: ${grant.kind} grant to ${grant.grantee} matches the owner's policy.`;
+  }
+  const rules = outcome.hits.map((h) => h.rule).join(', ');
+  return `Revoked: ${grant.kind} grant to ${grant.grantee} hit rule(s): ${rules}.`;
+}
