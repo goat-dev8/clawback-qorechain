@@ -8,7 +8,7 @@ import {
 } from './data';
 
 const OWNER = 'qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz';
-const AGENT = 'qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug';
+const AGENT = 'qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9';
 const STRANGER = 'qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l';
 
 afterEach(() => {

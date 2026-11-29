@@ -26,7 +26,7 @@ function decodeMsgRevoke(bytes: Uint8Array): Record<number, string> {
 describe('encodeMsgRevoke', () => {
   it('round-trips granter, grantee and msg type URL', () => {
     const granter = 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m';
-    const grantee = 'qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug';
+    const grantee = 'qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9';
     const bytes = encodeMsgRevoke(granter, grantee, MSG_REVOKE_TYPE_URL);
     const fields = decodeMsgRevoke(bytes);
     expect(fields[1]).toBe(granter);
@@ -37,20 +37,20 @@ describe('encodeMsgRevoke', () => {
   it('buildPauseMessage revokes the agent grant itself (MsgRevoke of MsgRevoke)', () => {
     const msg = buildPauseMessage(
       'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m',
-      'qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug',
+      'qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9',
     );
     expect(msg.typeUrl).toBe('/cosmos.authz.v1beta1.MsgRevoke');
     expect(decodeMsgRevoke(msg.value)[3]).toBe('/cosmos.authz.v1beta1.MsgRevoke');
   });
 
   it('rejects non-qor1 addresses with a plain message', () => {
-    expect(() => buildPauseMessage('0xabc', 'qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug')).toThrow(PauseError);
+    expect(() => buildPauseMessage('0xabc', 'qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9')).toThrow(PauseError);
   });
 });
 
 describe('requestPauseInQorex', () => {
   const owner = 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m';
-  const agent = 'qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug';
+  const agent = 'qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9';
 
   it('sends MsgRevoke on qorechain-diana and returns the tx hash', async () => {
     const calls: unknown[] = [];

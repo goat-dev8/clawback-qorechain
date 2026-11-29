@@ -101,7 +101,7 @@ test.describe('routing', () => {
     await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
     await page.getByTestId('pause-agent').click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByTestId('pause-agent-address').fill('qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug');
+    await page.getByTestId('pause-agent-address').fill('qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9');
     await page.getByTestId('confirm-pause').click();
     await expect(page.getByTestId('paused-banner')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('paused-banner')).toContainText('AB12CD34');
@@ -412,7 +412,7 @@ test.describe('wallet connect', () => {
 });
 
 test.describe('install (Protect me) + live lab', () => {
-  const AGENT = 'qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug';
+  const AGENT = 'qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9';
   const OWNER = 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m';
   const STRANGER = 'qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l';
 
