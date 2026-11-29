@@ -35,27 +35,19 @@ time. The watcher (JSONL log) is the source of truth.
 - **Score: 85/100, MEDIUM** (0 Critical, 0 High, 1 Medium, 1 Low, 1 Info).
   Same score as Stage 1 on the **same unchanged source** — the findings
   are the same three themes, reworded.
-- **Report:** listed on the profile's Audit tab as **#5E83** (setting
-  "Ethereum (EVM/Solidity)"). The dashboard does not expose a separate
-  per-report URL for Stage 2 runs — the report renders inline on the
-  auditor page.
-- **Files:** `docs/audit/stage-2-2026-11-29.pdf` — **pending upload**:
-  the dashboard-exported PDF was downloaded to the user's Chrome; it
-  still needs to be uploaded here and saved under that name.
+- **Report:** https://dashboard.qorechain.io/audits/QCAIA-1795980109070-75945E83
+  (public; created 2026-11-29T19:21:49Z; setting "Ethereum (EVM/Solidity)").
+- **Files:** `docs/audit/stage-2-2026-11-29.pdf` (generated locally from the
+  dashboard's public API data — the dashboard's own "Export PDF" button is
+  only shown in a signed-in session; the PDF content is the verbatim report
+  text) + `docs/audit/stage-2-2026-11-29.json` (raw API response).
 - **Cost:** 150 QOR (testnet). "Quantum Safe: Not scored" — expected on
   the EVM/Solidity setting.
 - **Verdict after first-hand code review: 0 real findings.** Same
   verdicts as Stage 1; no code change, no redeploy.
 
-| Severity | Finding | Verdict + evidence |
-|----------|---------|--------------------|
-| MEDIUM | "Front-Running Vulnerability in Hash Anchoring" | **DOCUMENTED BY DESIGN.** Same as Stage 1 ETH-001: the contract's own `@dev` audit note (written before the QCAI runs) states anchoring is permissionless first-write-wins and the mitigation is attribution (`anchoredBy` + event), not prevention. An auditor must check the anchorer is the known watcher/agent address. No change. |
-| LOW | "Missing Access Control for Anchor Function" | **BY DESIGN.** Same as Stage 1 ETH-002: the contract holds no funds and grants no permissions; spam costs the spammer gas; a junk anchor is meaningless without the watcher's metadata. No change. |
-| INFO | "No ERC Standard Compliance Required" | **NO ACTION.** The auditor itself says no action is required. No change. |
-
-## Stage 2
-
-All Stage 1 findings are worked through above and **no code changed**, so
-Stage 2 can run now on the same source with the same "Ethereum
-(EVM/Solidity)" setting — no redeploy needed. Run it, save the PDF to
-`docs/audit/`, and record the score + findings here the same way.
+| ID | Severity | Finding | Verdict + evidence |
+|----|----------|---------|--------------------|
+| ETH-001 | MEDIUM | "Front-Running Vulnerability in Hash Anchoring" | **DOCUMENTED BY DESIGN.** Same as Stage 1 ETH-001: the contract's own `@dev` audit note (written before the QCAI runs) states anchoring is permissionless first-write-wins and the mitigation is attribution (`anchoredBy` + event), not prevention. An auditor must check the anchorer is the known watcher/agent address. No change. |
+| ETH-002 | LOW | "Missing Access Control for Anchor Function" | **BY DESIGN.** Same as Stage 1 ETH-002: the contract holds no funds and grants no permissions; spam costs the spammer gas; a junk anchor is meaningless without the watcher's metadata. No change. |
+| ETH-003 | INFO | "No ERC Standard Compliance Required" | **NO ACTION.** The auditor itself says no action is required. No change. |

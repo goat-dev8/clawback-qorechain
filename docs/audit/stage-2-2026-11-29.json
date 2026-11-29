@@ -1,0 +1,75 @@
+{
+  "auditId": "QCAIA-1795980109070-75945E83",
+  "status": "completed",
+  "blockchain": "ethereum",
+  "language": "solidity",
+  "framework": "EVM/Solidity",
+  "overallScore": 85,
+  "riskLevel": "MEDIUM",
+  "quantumReadiness": null,
+  "findings": [
+    {
+      "category": "Logic Flaws",
+      "description": "The contract allows any user to anchor decision hashes without restrictions, creating a front-running vulnerability. An attacker can submit a hash with different metadata before the legitimate user, making it appear as if they anchored first.",
+      "id": "ETH-001",
+      "impact": "This allows malicious actors to manipulate the order of anchoring, potentially causing confusion or incorrect attribution of decisions. While the contract records who anchored first via anchoredBy mapping, there's no mechanism to prevent front-running itself.",
+      "location": "anchor() function",
+      "recommendation": "Implement a mechanism to ensure that only authorized entities can anchor hashes, such as requiring a signature from the legitimate watcher or using a commit-reveal scheme.",
+      "severity": "MEDIUM",
+      "title": "Front-Running Vulnerability in Hash Anchoring"
+    },
+    {
+      "category": "Access Control",
+      "description": "The anchor() function is publicly accessible but does not enforce any access control. Any address can anchor any decision hash, which may be undesirable in production environments where only specific actors should be able to anchor decisions.",
+      "id": "ETH-002",
+      "impact": "While not directly exploitable, it allows any user to anchor arbitrary hashes, which could lead to data integrity issues if not properly managed.",
+      "location": "anchor() function",
+      "recommendation": "Add access control modifier to restrict who can call the anchor function, such as requiring the caller to be the authorized watcher or owner.",
+      "severity": "LOW",
+      "title": "Missing Access Control for Anchor Function"
+    },
+    {
+      "category": "ERC Standards Compliance",
+      "description": "The contract does not implement any ERC standards since it's designed to be a simple anchoring contract with no token functionality or standard interfaces.",
+      "id": "ETH-003",
+      "impact": "Not applicable for this use case as the contract is intentionally minimal and non-standard.",
+      "location": "Contract level",
+      "recommendation": "No action required; this is expected behavior for a simple anchoring contract.",
+      "severity": "INFO",
+      "title": "No ERC Standard Compliance Required"
+    }
+  ],
+  "summary": "The DecisionLog contract implements a basic hash anchoring mechanism with no funds or permissions. It has a medium risk due to potential front-running vulnerabilities where attackers can anchor hashes before legitimate users. The contract lacks access controls and is vulnerable to manipulation through race conditions. However, it includes proper event emission and state management for tracking who anchored what.",
+  "recommendations": [
+    "Implement access control to restrict who can anchor hashes",
+    "Consider adding a commit-reveal scheme to prevent front-running",
+    "Add additional validation checks for input parameters",
+    "Document the front-running risks clearly for users"
+  ],
+  "gasOptimizations": [
+    "Consider using a more efficient data structure for storing anchored hashes if the number of hashes grows significantly.",
+    "Use packed storage for boolean and address mappings to reduce gas costs when reading values."
+  ],
+  "bestPractices": [
+    "Proper use of events for logging important actions",
+    "Clear separation between state variables and their access patterns",
+    "Input validation with meaningful error messages",
+    "Documentation of security considerations and limitations"
+  ],
+  "positiveAspects": [
+    "Simple and focused implementation with clear purpose",
+    "Proper event emission for transparency",
+    "Good documentation of known vulnerabilities and mitigations",
+    "Input validation prevents invalid decision values",
+    "Minimal state usage reduces complexity"
+  ],
+  "findingsCount": 3,
+  "criticalCount": 0,
+  "highCount": 0,
+  "mediumCount": 1,
+  "lowCount": 1,
+  "infoCount": 1,
+  "createdAt": "2026-11-29T19:21:49.070Z",
+  "isPublic": true,
+  "userEmail": "go***@gmail.com"
+}
