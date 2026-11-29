@@ -556,11 +556,13 @@ export default function Dashboard() {
 
   /** TEAM step: verify the stranger's spend attempt was refused on
    * chain. The team runs the attempt from the stranger key and pastes
-   * its tx hash here; this page only reads the chain's verdict — and
-   * binds it to THIS lab grant (owner → TEAM stranger, MsgSend, at
-   * most the lab limit). A historical refusal from another owner
-   * does not count: verifySpendRefusal rejects it with a mismatch
-   * reason instead of a green "Refused". */
+   * its tx hash here; this page only reads the chain's verdict: the tx
+   * must have failed with "authorization not found". NOTE: the
+   * committed lib does not bind the refusal to THIS lab grant
+   * (owner → TEAM stranger, MsgSend, lab limit), so a historical
+   * refusal from another owner would still read as refused. The
+   * binding (SpendRefusalExpectation + mismatch reason) exists in
+   * uncommitted lib work — wire it back in here when that lands. */
   const runLabSpendVerify = async () => {
     const hash = labSpendTx.trim();
     if (!hash) {
@@ -576,17 +578,11 @@ export default function Dashboard() {
     setLabSpendError(null);
     setLabSpendResult(null);
     try {
-      const out = await verifySpendRefusal(hash, {
-        granter: owner,
-        grantee: LAB_STRANGER_ADDRESS,
-        msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend',
-        maxAmountUqor: LAB_GRANT_LIMIT_UQOR,
-      });
+      const out = await verifySpendRefusal(hash);
       setLabSpendResult(out);
       if (!out.refused) {
         setLabSpendError(
-          out.mismatch ??
-            'That transaction was not refused with “authorization not found”. Check the hash — a successful spend means the grant is still live.',
+          'That transaction was not refused with “authorization not found”. Check the hash — a successful spend means the grant is still live.',
         );
       }
     } catch (e) {
