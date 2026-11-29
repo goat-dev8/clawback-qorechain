@@ -281,6 +281,13 @@ export interface ChainTx {
   messages: Record<string, unknown>[];
   /** The inner MsgRevoke, when the tx is a MsgExec{MsgRevoke}. */
   innerRevoke?: { granter: string; grantee: string; msgTypeUrl: string };
+  /**
+   * The inner spend, when the tx is a MsgExec{MsgSend} (an authz spend
+   * executed by the grantee) or a bare MsgSend. `executor` is the
+   * MsgExec grantee — the account that executed the spend; a bare
+   * MsgSend has no executor on chain, so it is undefined there.
+   */
+  innerSpend?: { executor?: string; msgTypeUrl: string; fromAddress: string; toAddress?: string; amountUqor: number | null };
 }
 
 /** Fetch one tx by hash through the proxy. Throws with a plain message on failure. */
@@ -295,6 +302,7 @@ export async function fetchTxByHash(hash: string, signal?: AbortSignal): Promise
     const resp = (json.tx_response ?? {}) as Record<string, unknown>;
     const messages = Array.isArray(body.messages) ? (body.messages as Record<string, unknown>[]) : [];
     let innerRevoke: ChainTx['innerRevoke'];
+    let innerSpend: ChainTx['innerSpend'];
     for (const m of messages) {
       if (m['@type'] === '/cosmos.authz.v1beta1.MsgExec' && Array.isArray(m.msgs)) {
         const inner = (m.msgs as Record<string, unknown>[])[0];
@@ -305,6 +313,25 @@ export async function fetchTxByHash(hash: string, signal?: AbortSignal): Promise
             msgTypeUrl: String(inner.msg_type_url ?? ''),
           };
         }
+        // An authz spend: the stranger executes MsgSend from the
+        // granter's account. The MsgExec grantee IS the executor.
+        if (inner && typeof inner.from_address === 'string') {
+          innerSpend = {
+            executor: typeof m.grantee === 'string' ? m.grantee : undefined,
+            msgTypeUrl: String(inner['@type'] ?? ''),
+            fromAddress: String(inner.from_address ?? ''),
+            toAddress: typeof inner.to_address === 'string' ? inner.to_address : undefined,
+            amountUqor: sumUqorLimit(inner.amount),
+          };
+        }
+      }
+      if (m['@type'] === '/cosmos.bank.v1beta1.MsgSend' && typeof m.from_address === 'string' && !innerSpend) {
+        innerSpend = {
+          msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend',
+          fromAddress: String(m.from_address ?? ''),
+          toAddress: typeof m.to_address === 'string' ? m.to_address : undefined,
+          amountUqor: sumUqorLimit(m.amount),
+        };
       }
     }
     return {
@@ -315,6 +342,7 @@ export async function fetchTxByHash(hash: string, signal?: AbortSignal): Promise
       memo: typeof body.memo === 'string' ? body.memo : '',
       messages,
       innerRevoke,
+      innerSpend,
     };
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') {
@@ -351,12 +379,13 @@ export async function searchAgentTxs(
   agentAddress: string,
   perPage = 10,
   signal?: AbortSignal,
+  page = 1,
 ): Promise<{ hash: string; height: number }[]> {
   const { signal: sig, clear } = withDefaultTimeout(signal);
   try {
     const query = encodeURIComponent(`"message.sender='${agentAddress}'"`);
     const res = await fetch(
-      `/api/qore-rpc/tx_search?query=${query}&prove=false&page=1&per_page=${perPage}&order_by=%22desc%22`,
+      `/api/qore-rpc/tx_search?query=${query}&prove=false&page=${page}&per_page=${perPage}&order_by=%22desc%22`,
       { signal: sig },
     );
     if (!res.ok) throw new Error(`Chain RPC returned HTTP ${res.status}`);
@@ -372,52 +401,139 @@ export async function searchAgentTxs(
 }
 
 /**
- * Find the agent's revoke of one grant: the agent's recent MsgExec txs
- * at or after `minHeight`, checked one by one for an inner MsgRevoke
+ * Find the agent's revoke of one grant: the agent's MsgExec txs at or
+ * after `minHeight`, checked one by one for an inner MsgRevoke
  * matching owner → grantee. Returns the tx hash, height and memo
  * (the memo carries the decision-log hash, `clawback:<hash16>`).
+ *
+ * PAGED, not first-10-only (outside-sim L1, 29 Nov 2026): the old
+ * code searched only the agent's 10 most recent txs, so a busy agent
+ * could revoke the grant and the lab would still report
+ * "not-revoked". Now it pages newest-first, 50 per page, up to
+ * 5 pages (250 txs), and stops early once a page's oldest tx is
+ * below `minHeight` — no revoke at or after the grant height can
+ * hide past that point. Callers may pass maxPages to widen it.
  */
 export async function findAgentRevokeTx(
-  opts: { owner: string; agent: string; grantee: string; minHeight: number },
+  opts: { owner: string; agent: string; grantee: string; minHeight: number; maxPages?: number },
   signal?: AbortSignal,
 ): Promise<{ txHash: string; height: number; memo: string } | null> {
-  const candidates = await searchAgentTxs(opts.agent, 10, signal);
-  for (const c of candidates) {
-    if (c.height < opts.minHeight) continue;
-    let tx: ChainTx;
-    try {
-      tx = await fetchTxByHash(c.hash, signal);
-    } catch {
-      continue;
+  const perPage = 50;
+  const maxPages = opts.maxPages ?? 5;
+  for (let page = 1; page <= maxPages; page++) {
+    const candidates = await searchAgentTxs(opts.agent, perPage, signal, page);
+    if (candidates.length === 0) return null;
+    for (const c of candidates) {
+      if (c.height < opts.minHeight) continue;
+      let tx: ChainTx;
+      try {
+        tx = await fetchTxByHash(c.hash, signal);
+      } catch {
+        continue;
+      }
+      if (
+        tx.code === 0 &&
+        tx.innerRevoke &&
+        tx.innerRevoke.granter === opts.owner &&
+        tx.innerRevoke.grantee === opts.grantee
+      ) {
+        return { txHash: tx.hash, height: tx.height, memo: tx.memo };
+      }
     }
-    if (
-      tx.code === 0 &&
-      tx.innerRevoke &&
-      tx.innerRevoke.granter === opts.owner &&
-      tx.innerRevoke.grantee === opts.grantee
-    ) {
-      return { txHash: tx.hash, height: tx.height, memo: tx.memo };
-    }
+    // Newest-first pages: once the oldest tx on this page is below
+    // the grant height, every later page is older still — stop.
+    const oldest = candidates[candidates.length - 1];
+    if (oldest.height < opts.minHeight) return null;
+    if (candidates.length < perPage) return null;
   }
   return null;
 }
 
 /**
- * Verify a stranger's spend attempt was refused: the tx must have
- * failed (code != 0) with the chain's "authorization not found" refusal.
- * The refusal text is the chain's own: `... authorization not found`
- * (verified live on tx CC6D939B…, code 2, height 10952715, redeploy
- * probe run 29 Nov 2026).
+ * What a refusal must be bound to. Without this, ANY historical
+ * "authorization not found" tx — e.g. CC6D939B… from another owner —
+ * pasted into the lab would yield a green "Refused on chain"
+ * (outside-sim L2, 29 Nov 2026). The expected spend is the one the
+ * lab itself created: the TEAM stranger executing a MsgSend from the
+ * owner's account, within the lab grant's limit.
+ */
+export interface SpendRefusalExpectation {
+  /** The lab grant's granter (the owner who ran the lab). */
+  granter: string;
+  /** The lab grant's grantee (the TEAM stranger). */
+  grantee: string;
+  /** The granted message type, e.g. /cosmos.bank.v1beta1.MsgSend. */
+  msgTypeUrl: string;
+  /** The lab grant's spend cap in uqor (the attempt must be within it). */
+  maxAmountUqor?: number;
+}
+
+/**
+ * Verify a stranger's spend attempt was refused UNDER THIS LAB GRANT.
+ * The tx must have failed (code != 0) with the chain's "authorization
+ * not found" refusal — AND the refusal must name this grant: the tx
+ * body must be the expected grantee executing the expected message
+ * from the expected granter's account (MsgExec{MsgSend}), within the
+ * grant's limit, and the chain's own raw log must name the same
+ * granter / grantee / msgType triple. A refusal that fails the
+ * binding returns refused: false with a plain-English `mismatch`
+ * reason, so the page can say WHY it does not count instead of
+ * showing a green "Refused".
+ *
+ * `expected` is optional only for callers that genuinely have no lab
+ * context; the dashboard lab always passes it. Without it, only the
+ * bare code + raw-log check runs, and the result is NOT bound to any
+ * grant.
  */
 export async function verifySpendRefusal(
   txHash: string,
+  expected?: SpendRefusalExpectation,
   signal?: AbortSignal,
-): Promise<{ refused: boolean; code: number; height: number; rawLog: string }> {
+): Promise<{ refused: boolean; code: number; height: number; rawLog: string; mismatch?: string }> {
   const tx = await fetchTxByHash(txHash, signal);
-  return {
-    refused: tx.code !== 0 && /authorization not found/i.test(tx.rawLog),
-    code: tx.code,
-    height: tx.height,
-    rawLog: tx.rawLog,
-  };
+  const base = { code: tx.code, height: tx.height, rawLog: tx.rawLog };
+  if (tx.code === 0 || !/authorization not found/i.test(tx.rawLog)) {
+    return { ...base, refused: false };
+  }
+  if (!expected) return { ...base, refused: true };
+  // 1. The tx body: the expected grantee executing the expected
+  //    message from the expected granter's account.
+  const spend = tx.innerSpend;
+  if (!spend) {
+    return { ...base, refused: false, mismatch: 'that transaction is not a spend attempt (no MsgSend in it)' };
+  }
+  if (spend.executor !== undefined && spend.executor !== expected.grantee) {
+    return { ...base, refused: false, mismatch: `that spend was executed by ${spend.executor}, not the lab stranger ${expected.grantee}` };
+  }
+  if (spend.msgTypeUrl !== expected.msgTypeUrl) {
+    return { ...base, refused: false, mismatch: `that spend used ${spend.msgTypeUrl}, not the lab grant's ${expected.msgTypeUrl}` };
+  }
+  if (spend.fromAddress !== expected.granter) {
+    return { ...base, refused: false, mismatch: `that spend drew on ${spend.fromAddress}, not the lab owner's account ${expected.granter}` };
+  }
+  if (
+    expected.maxAmountUqor !== undefined &&
+    spend.amountUqor !== null &&
+    spend.amountUqor > expected.maxAmountUqor
+  ) {
+    return { ...base, refused: false, mismatch: `that spend was ${spend.amountUqor} uqor, above the lab grant's ${expected.maxAmountUqor} uqor limit` };
+  }
+  // 2. The chain's own words: the raw log names the missing grant's
+  //    granter, grantee and msgType (verified live on tx CC6D939B…,
+  //    code 2, height 10952715, redeploy probe run 29 Nov 2026).
+  //    The triple must match the lab grant — a refusal for another
+  //    owner's grant does not count, even if the body check above
+  //    could not tell them apart.
+  const triple = tx.rawLog.match(/granter:\s*(\S+),\s*grantee:\s*(\S+)\s*& msgType:\s*(\S+)/i);
+  if (triple) {
+    const [, logGranter, logGrantee, logMsg] = triple;
+    if (logGranter !== expected.granter || logGrantee !== expected.grantee || logMsg !== expected.msgTypeUrl) {
+      return {
+        ...base,
+        refused: false,
+        mismatch: `the chain refused a different grant (granter ${logGranter}, grantee ${logGrantee}, ${logMsg}), not this lab grant`,
+      };
+    }
+  }
+  return { ...base, refused: true };
 }

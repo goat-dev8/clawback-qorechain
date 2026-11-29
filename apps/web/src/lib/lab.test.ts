@@ -54,13 +54,39 @@ const REVOKE_TX = {
 };
 
 const REFUSED_TX = {
-  tx: { body: { memo: '', messages: [] } },
+  tx: {
+    body: {
+      memo: '',
+      messages: [
+        {
+          '@type': '/cosmos.authz.v1beta1.MsgExec',
+          grantee: STRANGER,
+          msgs: [
+            {
+              '@type': '/cosmos.bank.v1beta1.MsgSend',
+              from_address: OWNER,
+              to_address: 'qor1r5grehpkfjvhm8p4n67vlt7hrw7yxm29lwc4hw',
+              amount: [{ denom: 'uqor', amount: '10000' }],
+            },
+          ],
+        },
+      ],
+    },
+  },
   tx_response: {
     txhash: 'SPENDHASH',
     code: 2,
     height: '10950012',
     raw_log: `failed to execute message; message index: 0: failed to get grant with given granter: ${OWNER}, grantee: ${STRANGER} & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found`,
   },
+};
+
+/** The lab expectation: the refusal must be bound to THIS grant. */
+const LAB_EXPECTED = {
+  granter: OWNER,
+  grantee: STRANGER,
+  msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend',
+  maxAmountUqor: 50_000,
 };
 
 describe('fetchTxByHash', () => {
@@ -114,6 +140,56 @@ describe('searchAgentTxs + findAgentRevokeTx', () => {
     ).resolves.toBeNull();
   });
 
+  it('finds the agent revoke on a later page, not just the first 10', async () => {
+    // Page 1: 50 filler txs, all at/after the grant height, none a
+    // revoke of this grant. Page 2: the revoke. The old first-10-only
+    // search would have missed it and reported "not-revoked".
+    const filler = Array.from({ length: 50 }, (_, i) => ({ hash: `FILL${i}`, height: '10950020' }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/qore-rpc/tx_search')) {
+          const page = url.includes('page=2') ? 2 : 1;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              result: { txs: page === 1 ? filler : [{ hash: 'REVOKEHASH', height: '10950010' }] },
+            }),
+          } as Response;
+        }
+        if (url.includes('/cosmos/tx/v1beta1/txs/REVOKEHASH')) {
+          return { ok: true, status: 200, json: async () => REVOKE_TX } as Response;
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ tx: { body: { memo: '', messages: [] } }, tx_response: { txhash: 'X', code: 0, height: '10950020', raw_log: '' } }),
+        } as Response;
+      }),
+    );
+    const found = await findAgentRevokeTx({ owner: OWNER, agent: AGENT, grantee: STRANGER, minHeight: 10950005 });
+    expect(found).toEqual({ txHash: 'REVOKEHASH', height: 10950010, memo: 'clawback:0123456789abcdef' });
+  });
+
+  it('stops paging once a page is older than the grant height', async () => {
+    const fetchFn = vi.fn(async (url: string) => {
+      if (url.includes('/api/qore-rpc/tx_search')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ result: { txs: [{ hash: 'OLDHASH', height: '10949999' }] } }),
+        } as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    });
+    vi.stubGlobal('fetch', fetchFn);
+    await expect(
+      findAgentRevokeTx({ owner: OWNER, agent: AGENT, grantee: STRANGER, minHeight: 10950000 }),
+    ).resolves.toBeNull();
+    expect(fetchFn.mock.calls.filter(([u]: [string]) => u.includes('tx_search'))).toHaveLength(1);
+  });
+
   it('searchAgentTxs returns newest-first hashes and heights', async () => {
     mockFetch({
       '/api/qore-rpc/tx_search': { result: { txs: [{ hash: 'H1', height: '10950010' }, { hash: 'H2', height: '10950009' }] } },
@@ -126,12 +202,67 @@ describe('searchAgentTxs + findAgentRevokeTx', () => {
 });
 
 describe('verifySpendRefusal', () => {
-  it('accepts a failed spend with "authorization not found"', async () => {
+  it('accepts a failed spend bound to this lab grant', async () => {
     mockFetch({ '/cosmos/tx/v1beta1/txs/SPENDHASH': REFUSED_TX });
-    const out = await verifySpendRefusal('SPENDHASH');
+    const out = await verifySpendRefusal('SPENDHASH', LAB_EXPECTED);
     expect(out.refused).toBe(true);
     expect(out.code).toBe(2);
     expect(out.height).toBe(10950012);
+  });
+
+  it('rejects a historical refusal from another owner (L2)', async () => {
+    // The real CC6D939B… shape: code 2, "authorization not found" —
+    // but for a different granter/grantee. The old check accepted it.
+    const otherOwner = 'qor1otherowner000000000000000000000000000000';
+    const otherStranger = 'qor1otherstranger00000000000000000000000000';
+    mockFetch({
+      '/cosmos/tx/v1beta1/txs/OLDHASH': {
+        tx: {
+          body: {
+            memo: '',
+            messages: [
+              {
+                '@type': '/cosmos.authz.v1beta1.MsgExec',
+                grantee: otherStranger,
+                msgs: [
+                  {
+                    '@type': '/cosmos.bank.v1beta1.MsgSend',
+                    from_address: otherOwner,
+                    to_address: 'qor1r5grehpkfjvhm8p4n67vlt7hrw7yxm29lwc4hw',
+                    amount: [{ denom: 'uqor', amount: '10000' }],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        tx_response: {
+          txhash: 'OLDHASH',
+          code: 2,
+          height: '10950012',
+          raw_log: `failed to execute message; message index: 0: failed to get grant with given granter: ${otherOwner}, grantee: ${otherStranger} & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found`,
+        },
+      },
+    });
+    const out = await verifySpendRefusal('OLDHASH', LAB_EXPECTED);
+    expect(out.refused).toBe(false);
+    expect(out.mismatch).toMatch(/different grant|not the lab stranger/);
+  });
+
+  it('rejects a refusal for a spend above the lab grant limit', async () => {
+    const big = JSON.parse(JSON.stringify(REFUSED_TX)) as typeof REFUSED_TX;
+    (big.tx.body.messages[0] as Record<string, unknown>).msgs = [
+      {
+        '@type': '/cosmos.bank.v1beta1.MsgSend',
+        from_address: OWNER,
+        to_address: 'qor1r5grehpkfjvhm8p4n67vlt7hrw7yxm29lwc4hw',
+        amount: [{ denom: 'uqor', amount: '100000' }],
+      },
+    ];
+    mockFetch({ '/cosmos/tx/v1beta1/txs/BIGHASH': big });
+    const out = await verifySpendRefusal('BIGHASH', LAB_EXPECTED);
+    expect(out.refused).toBe(false);
+    expect(out.mismatch).toMatch(/above the lab grant/);
   });
 
   it('rejects a spend that succeeded', async () => {
@@ -141,7 +272,7 @@ describe('verifySpendRefusal', () => {
         tx_response: { txhash: 'OKHASH', code: 0, height: '10950012', raw_log: '' },
       },
     });
-    const out = await verifySpendRefusal('OKHASH');
+    const out = await verifySpendRefusal('OKHASH', LAB_EXPECTED);
     expect(out.refused).toBe(false);
   });
 });
