@@ -1,0 +1,80 @@
+/** Shared configuration. Everything here is public except key material,
+ * which is never read through this module. Env vars only; no secrets. */
+
+export interface WatcherConfig {
+  /** Cosmos REST (LCD) base URL, e.g. https://api-testnet.qore.host */
+  rest: string;
+  /** Owner address watched (qor1...). */
+  owner: string;
+  /** Grantee addresses the owner explicitly trusts. */
+  allowlist: string[];
+  /** Spend-limit threshold in uqor above which a grant is a revoke candidate. */
+  limitUqor: bigint;
+  /** Max GET /qorechain/ai/v1/flagged/{hash} calls per poll. */
+  flagBudget: number;
+  /** Poll interval in seconds for `watch`. */
+  pollSeconds: number;
+  /** Optional LLM explainer endpoint (POST {prompt} -> {text}). Unset = templates only. */
+  llmEndpoint: string | undefined;
+  /** Optional LLM bearer token. Read from env only, never logged, never committed. */
+  llmApiKey: string | undefined;
+  /** Path to the agent key file (chmod 600, gitignored). */
+  agentKeyPath: string;
+  /** Data directory for state + decision log. */
+  dataDir: string;
+}
+
+export const CHAIN_ID = "qorechain-diana";
+export const EVM_CHAIN_ID = 9800;
+export const REST_DEFAULT = "https://api-testnet.qore.host";
+export const MSG_REVOKE = "/cosmos.authz.v1beta1.MsgRevoke";
+export const MSG_GRANT = "/cosmos.authz.v1beta1.MsgGrant";
+export const MSG_EXEC = "/cosmos.authz.v1beta1.MsgExec";
+export const MSG_SEND = "/cosmos.bank.v1beta1.MsgSend";
+export const MSG_REVOKE_ALLOWANCE = "/cosmos.feegrant.v1beta1.MsgRevokeAllowance";
+export const MSG_GRANT_ALLOWANCE = "/cosmos.feegrant.v1beta1.MsgGrantAllowance";
+export const MSG_CLOSE_EVM_WINDOW = "/qorechain.pqc.v1.MsgCloseEVMWindow";
+export const MSG_CLEAR_EVM_DELEGATION = "/qorechain.pqc.v1.MsgClearEVMDelegation";
+export const MSG_REVOKE_AUTHENTICATOR =
+  "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator";
+
+/** Message types the chain refuses inside an authz MsgExec (see README scope table).
+ * The agent never attempts these; they are listed so the explainer can name them. */
+export const REFUSED_VIA_AUTHZ: readonly string[] = [
+  MSG_CLOSE_EVM_WINDOW,
+  MSG_CLEAR_EVM_DELEGATION,
+  MSG_REVOKE_AUTHENTICATOR,
+  "/qorechain.pqc.v1.MsgOpenEVMWindow",
+  "/qorechain.pqc.v1.MsgAuthorizeEVMDelegation",
+  "/qorechain.abstractaccount.v1.MsgCreateAbstractAccount",
+  "/qorechain.abstractaccount.v1.MsgRegisterAuthenticator",
+  "/qorechain.abstractaccount.v1.MsgUpdateSpendingRules",
+  "/qorechain.stakingtier.v1.MsgUnlockEarly",
+  MSG_GRANT,
+];
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): WatcherConfig {
+  const allowlist = (env.CLAWBACK_ALLOWLIST ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return {
+    rest: (env.CLAWBACK_REST ?? REST_DEFAULT).replace(/\/$/, ""),
+    owner: (env.CLAWBACK_OWNER ?? "").trim(),
+    allowlist,
+    limitUqor: BigInt(env.CLAWBACK_LIMIT_UQOR ?? "1000000"),
+    flagBudget: Number(env.CLAWBACK_FLAG_BUDGET ?? "10"),
+    pollSeconds: Number(env.CLAWBACK_POLL_SECONDS ?? "15"),
+    llmEndpoint: env.CLAWBACK_LLM_ENDPOINT?.trim() || undefined,
+    llmApiKey: env.CLAWBACK_LLM_API_KEY?.trim() || undefined,
+    agentKeyPath: env.CLAWBACK_AGENT_KEY ?? "data/keys/agent.json",
+    dataDir: env.CLAWBACK_DATA_DIR ?? "data",
+  };
+}
+
+export function formatQor(uqor: bigint): string {
+  const whole = uqor / 1_000_000n;
+  const frac = uqor % 1_000_000n;
+  if (frac === 0n) return `${whole} QOR`;
+  return `${whole}.${frac.toString().padStart(6, "0").replace(/0+$/, "")} QOR`;
+}

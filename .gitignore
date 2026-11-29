@@ -1,0 +1,13 @@
+node_modules/
+.env
+*.key
+*.pem
+*.mnemonic
+keys/
+dist/
+contracts/out/
+contracts/lib/
+contracts/cache/
+cache/
+.DS_Store
+reviews/

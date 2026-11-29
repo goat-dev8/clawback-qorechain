@@ -1,0 +1,16 @@
+# Demo watcher instance only (read-only unless an operator provisions an agent key).
+# This service never holds owner keys. The owner runs the agent on their own machine.
+services:
+  - type: web
+    name: clawback-watcher-demo
+    env: docker
+    dockerfilePath: ./packages/watcher/Dockerfile
+    dockerContext: ./packages/watcher
+    plan: free
+    envVars:
+      - key: CLAWBACK_REST
+        value: https://api-testnet.qore.host
+      - key: CLAWBACK_OWNER
+        value: ""
+      - key: CLAWBACK_POLL_SECONDS
+        value: "30"

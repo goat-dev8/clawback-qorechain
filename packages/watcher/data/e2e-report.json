@@ -1,0 +1,16 @@
+{
+  "ranAt": "2026-11-29T01:02:32.203Z",
+  "chainId": "qorechain-diana",
+  "owner": "qor18j5cn3nh9lxzldeu3rxwtjz93wxfwfskz7qjpx",
+  "agent": "qor17sx947d3euxrlphy34qz7h97cfupra3s6m39ym",
+  "stranger": "qor1ayx8pet0nr4hf98uk0fnyplpljfxjj4ngwxdq9",
+  "funded": false,
+  "fundingNote": "E2E accounts are unfunded. The dashboard faucet is sign-in only (no public endpoint). Fund these three addresses with testnet QOR (dashboard.qorechain.io/faucet, 100 QOR each) or set CLAWBACK_FAUCET_URL to a working faucet, then re-run `clawback e2e`. Keys are in data/e2e-keys.json (chmod 600, gitignored); only the addresses are printed here.",
+  "steps": [
+    {
+      "name": "funding",
+      "ok": false,
+      "detail": "E2E accounts are unfunded. The dashboard faucet is sign-in only (no public endpoint). Fund these three addresses with testnet QOR (dashboard.qorechain.io/faucet, 100 QOR each) or set CLAWBACK_FAUCET_URL to a working faucet, then re-run `clawback e2e`. Keys are in data/e2e-keys.json (chmod 600, gitignored); only the addresses are printed here."
+    }
+  ]
+}

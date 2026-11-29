@@ -1,0 +1,163 @@
+/**
+ * Watcher loop: scan -> explain -> (revoke when the rules say so) -> log.
+ * One pass is `runScanPass`; `watch` repeats it on a timer. Resume from the
+ * last height in the local store; never re-decide a grant already decided in
+ * this run unless it changed.
+ */
+
+import type { WatcherConfig } from "./config.js";
+import { explainGrant } from "./explainer.js";
+import { scanOnce } from "./indexer.js";
+import { agentRevokeFeegrant, agentRevokeGrant, type AgentConnection } from "./signer.js";
+import { buildDecisionEntry, grantKey, Store, type DecisionEntry } from "./store.js";
+import type { GrantView } from "./rules.js";
+
+export interface PassReport {
+  height: number;
+  grantsSeen: number;
+  decisions: DecisionEntry[];
+  revokesSubmitted: { grantee: string; msgTypeUrl: string; txHash: string }[];
+  evmNotes: string[];
+  aiStats: { txsRouted: string; txsFlagged: string; txsRejected: string } | null;
+}
+
+export async function runScanPass(
+  cfg: WatcherConfig,
+  store: Store,
+  agent: AgentConnection | null,
+): Promise<PassReport> {
+  const state = await store.loadState();
+  const fromHeight = state.lastHeight > 0 ? state.lastHeight + 1 : 0;
+  const scan = await scanOnce(cfg, fromHeight, state.seenGrants);
+
+  // Never submit a second revoke for a grant this watcher already revoked
+  // (the grants list can lag one poll behind the revoke landing on chain).
+  const past = await store.loadDecisions();
+  const alreadyRevoked = new Set(
+    past
+      .filter((d) => d.decision === "revoke" && d.txHash)
+      .map((d) => grantKey(d.kind, d.grantee, d.msgTypeUrl)),
+  );
+
+  const decisions: DecisionEntry[] = [];
+  const revokesSubmitted: PassReport["revokesSubmitted"] = [];
+
+  for (const grant of [...scan.grants, ...scan.feegrants]) {
+    const key = grantKey(grant.kind, grant.grantee, grant.msgTypeUrl);
+    const firstSeen = state.seenGrants[key] ?? new Date().toISOString();
+    state.seenGrants[key] = firstSeen;
+    const viewed: GrantView = { ...grant, firstSeen };
+
+    const explanation = await explainGrant(viewed, cfg);
+    const entry = buildDecisionEntry({
+      owner: cfg.owner,
+      grantee: grant.grantee,
+      kind: grant.kind,
+      msgTypeUrl: grant.msgTypeUrl,
+      decision: explanation.evaluation.decision,
+      rulesHit: explanation.evaluation.rulesHit.map((h) => h.id),
+      explanation: explanation.summary,
+      llmText: explanation.llmText,
+      llmPrompt: explanation.llmPrompt,
+      aiFlagged: grant.aiFlagged === true,
+      txHash: null,
+    });
+
+    if (explanation.evaluation.decision === "revoke" && agent) {
+      if (alreadyRevoked.has(key)) {
+        const dup = buildDecisionEntry({
+          owner: cfg.owner,
+          grantee: grant.grantee,
+          kind: grant.kind,
+          msgTypeUrl: grant.msgTypeUrl,
+          decision: "revoke",
+          rulesHit: explanation.evaluation.rulesHit.map((h) => h.id),
+          explanation:
+            entry.explanation +
+            " A revoke for this grant was already submitted earlier; skipping a duplicate.",
+          llmText: explanation.llmText,
+          llmPrompt: explanation.llmPrompt,
+          aiFlagged: grant.aiFlagged === true,
+          txHash: null,
+        });
+        await store.appendDecision(dup);
+        decisions.push(dup);
+        continue;
+      }
+      try {
+        const result =
+          grant.kind === "feegrant"
+            ? await agentRevokeFeegrant(agent, cfg.owner, grant.grantee, entry.hash)
+            : await agentRevokeGrant(
+                agent,
+                cfg.owner,
+                grant.grantee,
+                grant.msgTypeUrl,
+                entry.hash,
+              );
+        const txHash = result.transactionHash;
+        entry.txHash = txHash;
+        revokesSubmitted.push({ grantee: grant.grantee, msgTypeUrl: grant.msgTypeUrl, txHash });
+        // Re-hash the entry now that the tx hash is known, so the log entry
+        // commits to the exact revoke tx it caused.
+        const { hash: _old, id: _id, ...rest } = entry;
+        void _old;
+        void _id;
+        const rehashed = buildDecisionEntry({ ...rest, txHash });
+        await store.appendDecision(rehashed);
+        decisions.push(rehashed);
+        continue;
+      } catch (err) {
+        // A failed revoke is itself a decision outcome: log it with the error
+        // in the explanation and keep watching. Never crash the loop.
+        const failed = buildDecisionEntry({
+          ...entry,
+          explanation:
+            entry.explanation +
+            ` Revoke attempt FAILED on chain: ${err instanceof Error ? err.message : String(err)}. ` +
+            `The grant is still live; Clawback will retry on the next pass.`,
+          txHash: null,
+        });
+        await store.appendDecision(failed);
+        decisions.push(failed);
+        continue;
+      }
+    }
+
+    await store.appendDecision(entry);
+    decisions.push(entry);
+  }
+
+  state.lastHeight = scan.height;
+  await store.saveState(state);
+
+  return {
+    height: scan.height,
+    grantsSeen: scan.grants.length + scan.feegrants.length,
+    decisions,
+    revokesSubmitted,
+    evmNotes: scan.evmNotes,
+    aiStats: scan.aiStats,
+  };
+}
+
+export async function watchLoop(
+  cfg: WatcherConfig,
+  store: Store,
+  agent: AgentConnection | null,
+  onPass: (report: PassReport) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  while (!signal.aborted) {
+    try {
+      const report = await runScanPass(cfg, store, agent);
+      onPass(report);
+    } catch (err) {
+      console.error(
+        `[clawback] scan pass failed: ${err instanceof Error ? err.message : String(err)} — retrying next interval`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, cfg.pollSeconds * 1000));
+    if (signal.aborted) break;
+  }
+}

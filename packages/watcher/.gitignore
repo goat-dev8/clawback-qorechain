@@ -1,0 +1,12 @@
+# Secrets — never commit. Keys live only on the owner's own machine.
+.env
+.env.*
+!.env.example
+data/keys/
+data/e2e-keys.json
+data/state.json
+data/decisions.jsonl
+data/*.jsonl
+node_modules/
+dist/
+*.log
