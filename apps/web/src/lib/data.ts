@@ -388,7 +388,8 @@ export async function findAgentRevokeTx(
  * Verify a stranger's spend attempt was refused: the tx must have
  * failed (code != 0) with the chain's "authorization not found" refusal.
  * The refusal text is the chain's own: `... authorization not found`
- * (verified live on tx E3AD632D…, code 2, height 10945938).
+ * (verified live on tx CC6D939B…, code 2, height 10952715, redeploy
+ * probe run 29 Nov 2026).
  */
 export async function verifySpendRefusal(
   txHash: string,

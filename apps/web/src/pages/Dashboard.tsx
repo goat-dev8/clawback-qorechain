@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EXPLORER_TX, SNAPSHOT, fetchConnectedGrants, fetchGrants, fetchLiveStats, fetchTxByHash, findAgentRevokeTx, formatUqor, formatCaptured, formatClock, getLiveFetchedAt, grantRowToInput, verifySpendRefusal, type AiStats, type AuthzGrantRow, type ConnectedGrants, type FeegrantRow } from '../lib/data';
 import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput, type OwnerPolicy } from '../lib/rules';
-import { AGENT_ADDRESS, AGENT_GRANT_MSG, AGENT_PROOF_TX, INSTALL_EXPIRY_DAYS, LAB_GRANT_LIMIT_UQOR, LAB_STRANGER_ADDRESS } from '../lib/agent';
+import { AGENT_ADDRESS, AGENT_GRANT_MSG, AGENT_PROOF_HEIGHT, AGENT_PROOF_TX, INSTALL_EXPIRY_DAYS, LAB_GRANT_LIMIT_UQOR, LAB_STRANGER_ADDRESS } from '../lib/agent';
 import { InstallError, requestInstallInQorex, requestLabGrantInQorex, verifyAgentGrantLive } from '../lib/install';
 import { clearReconnectPreference, collectEip6963Providers, connectWallet, getNativeLane, pickWalletSource, refreshNativeAddress, silentReconnect, WalletError, type QorexWindow, type WalletConnection, type WalletSource } from '../lib/wallet';
 import { PauseError, requestPauseInQorex } from '../lib/pause';
@@ -769,7 +769,7 @@ export default function Dashboard() {
               <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Agent can</dt><dd className="text-right">Revoke authz grants only (MsgExec{'{MsgRevoke}'})</dd></div>
               <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Agent cannot</dt><dd className="text-right">Spend, move tokens, grant anything, close EVM windows, or touch feegrants</dd></div>
               <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Expiry</dt><dd className="text-right">{INSTALL_EXPIRY_DAYS} days — then the agent stops until you grant it again</dd></div>
-              <div className="flex flex-wrap justify-between gap-4"><dt className="font-semibold">Proof the agent works</dt><dd className="text-right"><a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">P0.1 {AGENT_PROOF_TX.slice(0, 8)}…</a> · code 0 · height 10945919</dd></div>
+              <div className="flex flex-wrap justify-between gap-4"><dt className="font-semibold">Proof the agent works</dt><dd className="text-right"><a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">P0.1 {AGENT_PROOF_TX.slice(0, 8)}…</a> · code 0 · height {AGENT_PROOF_HEIGHT}</dd></div>
             </dl>
             <div className="mt-4">
               <label className="font-semibold" htmlFor="install-agent-address">Agent’s public address</label>

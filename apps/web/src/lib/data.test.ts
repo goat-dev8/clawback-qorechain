@@ -4,10 +4,10 @@ import { MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT, formatCaptured, format
 
 describe('snapshot.json — recorded data honesty', () => {
   it('carries the recorded AI stats from 29 Nov 2026', () => {
-    // Re-captured live 29 Nov 2026 05:41 EET; update these if the
+    // Re-captured live 29 Nov 2026 08:00 EET; update these if the
     // snapshot is re-captured again — the numbers must match the file.
-    expect(SNAPSHOT.stats.txs_routed).toBe(88711);
-    expect(SNAPSHOT.stats.txs_flagged).toBe(848);
+    expect(SNAPSHOT.stats.txs_routed).toBe(89644);
+    expect(SNAPSHOT.stats.txs_flagged).toBe(850);
     expect(SNAPSHOT.stats.txs_rejected).toBe(0);
     expect(SNAPSHOT.captured).toContain('2026-11-29');
   });

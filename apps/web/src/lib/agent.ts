@@ -11,8 +11,9 @@
  *   can submit hybrid-signed MsgExec{MsgRevoke} itself — no browser,
  *   no QoreX.
  * - It proved the core action on chain: P0.1 MsgExec{MsgRevoke}, tx
- *   C42BE99E12A4D9B5B7D6CCA00693E326AF529D91C2331CD34CC5F40D4981BA88,
- *   block 10945919, code 0.
+ *   59AAD1D21A3EBE977E1B2A04577C18C648F56A3A29BA68A43F2BC2FC26038941,
+ *   block 10952700, code 0 (redeploy probe run 29 Nov 2026; fresh
+ *   throwaway agent — same mechanism this agent uses).
  * - The probe owner (qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz) still
  *   grants it GenericAuthorization(MsgRevoke), expiry 2026-12-06T03:03:36Z
  *   (read live from /cosmos/authz/v1beta1/grants/granter/<owner>).
@@ -43,9 +44,9 @@ export const AGENT_GRANT_MSG = '/cosmos.authz.v1beta1.MsgRevoke';
 /** Install expiry, days from the grant (same 7 days as the probe run). */
 export const INSTALL_EXPIRY_DAYS = 7;
 
-/** P0.1: the agent's MsgExec{MsgRevoke} on chain. */
-export const AGENT_PROOF_TX = 'C42BE99E12A4D9B5B7D6CCA00693E326AF529D91C2331CD34CC5F40D4981BA88';
-export const AGENT_PROOF_HEIGHT = 10945919;
+/** P0.1: the agent's MsgExec{MsgRevoke} on chain (redeploy probe run, 29 Nov 2026). */
+export const AGENT_PROOF_TX = '59AAD1D21A3EBE977E1B2A04577C18C648F56A3A29BA68A43F2BC2FC26038941';
+export const AGENT_PROOF_HEIGHT = 10952700;
 
 /**
  * The live lab's stranger: the probe run's unknown grantee, funded and
