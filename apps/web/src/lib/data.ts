@@ -251,3 +251,154 @@ export function grantRowToInput(
 }
 
 export const EXPLORER_TX = (hash: string) => `https://explore.qore.network/tx/${hash}`;
+
+/** One transaction read from the chain, decoded enough to check it. */
+export interface ChainTx {
+  hash: string;
+  code: number;
+  height: number;
+  rawLog: string;
+  memo: string;
+  /** Decoded body messages, as returned by the LCD (JSON form). */
+  messages: Record<string, unknown>[];
+  /** The inner MsgRevoke, when the tx is a MsgExec{MsgRevoke}. */
+  innerRevoke?: { granter: string; grantee: string; msgTypeUrl: string };
+}
+
+/** Fetch one tx by hash through the proxy. Throws with a plain message on failure. */
+export async function fetchTxByHash(hash: string, signal?: AbortSignal): Promise<ChainTx> {
+  const { signal: sig, clear } = withDefaultTimeout(signal);
+  try {
+    const res = await fetch(`/api/qore/cosmos/tx/v1beta1/txs/${encodeURIComponent(hash)}`, { signal: sig });
+    if (!res.ok) throw new Error(`Chain returned HTTP ${res.status}`);
+    const json = await res.json();
+    const tx = (json.tx ?? {}) as Record<string, unknown>;
+    const body = (tx.body ?? {}) as Record<string, unknown>;
+    const resp = (json.tx_response ?? {}) as Record<string, unknown>;
+    const messages = Array.isArray(body.messages) ? (body.messages as Record<string, unknown>[]) : [];
+    let innerRevoke: ChainTx['innerRevoke'];
+    for (const m of messages) {
+      if (m['@type'] === '/cosmos.authz.v1beta1.MsgExec' && Array.isArray(m.msgs)) {
+        const inner = (m.msgs as Record<string, unknown>[])[0];
+        if (inner && inner['@type'] === '/cosmos.authz.v1beta1.MsgRevoke') {
+          innerRevoke = {
+            granter: String(inner.granter ?? ''),
+            grantee: String(inner.grantee ?? ''),
+            msgTypeUrl: String(inner.msg_type_url ?? ''),
+          };
+        }
+      }
+    }
+    return {
+      hash: String(resp.txhash ?? hash),
+      code: typeof resp.code === 'number' ? resp.code : -1,
+      height: parseInt(String(resp.height ?? '0'), 10) || 0,
+      rawLog: String(resp.raw_log ?? ''),
+      memo: typeof body.memo === 'string' ? body.memo : '',
+      messages,
+      innerRevoke,
+    };
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Lookup timed out after 20 s — the chain API may be unreachable');
+    }
+    throw e;
+  } finally {
+    clear();
+  }
+}
+
+/** Latest chain height, through the proxy. */
+export async function fetchLatestHeight(signal?: AbortSignal): Promise<number> {
+  const { signal: sig, clear } = withDefaultTimeout(signal);
+  try {
+    const res = await fetch('/api/qore/cosmos/base/tendermint/v1beta1/blocks/latest', { signal: sig });
+    if (!res.ok) throw new Error(`Chain returned HTTP ${res.status}`);
+    const json = await res.json();
+    const height = parseInt(String(json?.block?.header?.height ?? ''), 10);
+    if (!Number.isFinite(height) || height <= 0) throw new Error('Chain returned no latest height');
+    return height;
+  } finally {
+    clear();
+  }
+}
+
+/**
+ * The agent's recent transactions, via the CometBFT RPC tx_search
+ * (the LCD tx search returns "query cannot be empty" on this chain,
+ * but rpc-testnet.qore.host indexes txs — verified live 29 Nov 2026).
+ * Proxied as /api/qore-rpc. Newest first.
+ */
+export async function searchAgentTxs(
+  agentAddress: string,
+  perPage = 10,
+  signal?: AbortSignal,
+): Promise<{ hash: string; height: number }[]> {
+  const { signal: sig, clear } = withDefaultTimeout(signal);
+  try {
+    const query = encodeURIComponent(`"message.sender='${agentAddress}'"`);
+    const res = await fetch(
+      `/api/qore-rpc/tx_search?query=${query}&prove=false&page=1&per_page=${perPage}&order_by=%22desc%22`,
+      { signal: sig },
+    );
+    if (!res.ok) throw new Error(`Chain RPC returned HTTP ${res.status}`);
+    const json = await res.json();
+    const txs = Array.isArray(json?.result?.txs) ? json.result.txs : [];
+    return txs.map((t: Record<string, unknown>) => ({
+      hash: String(t.hash ?? ''),
+      height: parseInt(String(t.height ?? '0'), 10) || 0,
+    })).filter((t: { hash: string }) => t.hash.length > 0);
+  } finally {
+    clear();
+  }
+}
+
+/**
+ * Find the agent's revoke of one grant: the agent's recent MsgExec txs
+ * at or after `minHeight`, checked one by one for an inner MsgRevoke
+ * matching owner → grantee. Returns the tx hash, height and memo
+ * (the memo carries the decision-log hash, `clawback:<hash16>`).
+ */
+export async function findAgentRevokeTx(
+  opts: { owner: string; agent: string; grantee: string; minHeight: number },
+  signal?: AbortSignal,
+): Promise<{ txHash: string; height: number; memo: string } | null> {
+  const candidates = await searchAgentTxs(opts.agent, 10, signal);
+  for (const c of candidates) {
+    if (c.height < opts.minHeight) continue;
+    let tx: ChainTx;
+    try {
+      tx = await fetchTxByHash(c.hash, signal);
+    } catch {
+      continue;
+    }
+    if (
+      tx.code === 0 &&
+      tx.innerRevoke &&
+      tx.innerRevoke.granter === opts.owner &&
+      tx.innerRevoke.grantee === opts.grantee
+    ) {
+      return { txHash: tx.hash, height: tx.height, memo: tx.memo };
+    }
+  }
+  return null;
+}
+
+/**
+ * Verify a stranger's spend attempt was refused: the tx must have
+ * failed (code != 0) with the chain's "authorization not found" refusal.
+ * The refusal text is the chain's own: `... authorization not found`
+ * (verified live on tx E3AD632D…, code 2, height 10945938).
+ */
+export async function verifySpendRefusal(
+  txHash: string,
+  signal?: AbortSignal,
+): Promise<{ refused: boolean; code: number; height: number; rawLog: string }> {
+  const tx = await fetchTxByHash(txHash, signal);
+  return {
+    refused: tx.code !== 0 && /authorization not found/i.test(tx.rawLog),
+    code: tx.code,
+    height: tx.height,
+    rawLog: tx.rawLog,
+  };
+}

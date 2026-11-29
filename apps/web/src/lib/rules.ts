@@ -27,7 +27,14 @@ export interface OwnerPolicy {
   largeLimitUqor: number;
 }
 
-export type Decision = 'keep' | 'revoke';
+export type Decision = 'keep' | 'revoke' | 'hold';
+
+/**
+ * 'hold' is the feegrant state: feegrant revokes are SUSPENDED until
+ * probe D passes (probes/day1-probe.html). A feegrant is shown read-only
+ * with this verdict — never keep (it is not approved) and never revoke
+ * (Clawback does not revoke feegrants while suspended).
+ */
 
 export interface RuleHit {
   rule: string;
@@ -52,6 +59,21 @@ export function isAgentRevocable(msgTypeUrl: string | undefined): boolean {
 }
 
 export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Date()): RuleOutcome {
+  // SUSPENDED pending probe D: feegrant grant/revoke is UNKNOWN (no
+  // refusal list, no docs). Feegrants are read-only on this page — no
+  // revoke is proposed, whatever the rules would otherwise say.
+  if (grant.kind === 'feegrant') {
+    return {
+      decision: 'hold',
+      hits: [
+        {
+          rule: 'feegrant-suspended',
+          reason: 'Feegrant revokes are suspended until probe D passes — the grant is shown read-only and Clawback does not revoke it.',
+        },
+      ],
+    };
+  }
+
   const hits: RuleHit[] = [];
 
   if (grant.expiration && new Date(grant.expiration).getTime() <= now.getTime()) {
@@ -87,6 +109,9 @@ export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Da
 
 /** Plain-English summary of a decision (deterministic; the LLM rewords this, never replaces it). */
 export function explainDecision(grant: GrantInput, outcome: RuleOutcome): string {
+  if (outcome.decision === 'hold') {
+    return `On hold: ${grant.kind} grant to ${grant.grantee} is shown read-only — feegrant revokes are suspended until probe D passes, so Clawback does not revoke it.`;
+  }
   if (outcome.decision === 'keep') {
     return `Kept: ${grant.kind} grant to ${grant.grantee} matches the owner's policy.`;
   }

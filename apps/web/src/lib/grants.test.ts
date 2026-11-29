@@ -138,7 +138,10 @@ describe('fetchConnectedGrants + rules verdict (mocked REST)', () => {
     expect(verdict.decision).toBe('revoke');
     expect(verdict.hits.map((h) => h.rule)).toContain('unknown-grantee');
 
+    // Feegrants are SUSPENDED pending probe D: read-only, on hold —
+    // never a revoke proposal, whatever the grantee.
     const feeVerdict = decideGrant(grantRowToInput(feegrants[0], 'feegrant'), DEFAULT_POLICY);
-    expect(feeVerdict.decision).toBe('revoke');
+    expect(feeVerdict.decision).toBe('hold');
+    expect(feeVerdict.hits.map((h) => h.rule)).toContain('feegrant-suspended');
   });
 });

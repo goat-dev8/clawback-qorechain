@@ -34,7 +34,8 @@ export class PauseError extends Error {
   }
 }
 
-function varint(n: number): number[] {
+/** Varint encoding, shared with install.ts (MsgGrant encoding). */
+export function varint(n: number): number[] {
   const out: number[] = [];
   let v = n;
   do {
@@ -46,7 +47,8 @@ function varint(n: number): number[] {
   return out;
 }
 
-function lengthDelimitedField(fieldNumber: number, text: string): number[] {
+/** Length-delimited protobuf field, shared with install.ts. */
+export function lengthDelimitedField(fieldNumber: number, text: string): number[] {
   const bytes = new TextEncoder().encode(text);
   return [(fieldNumber << 3) | 2, ...varint(bytes.length), ...bytes];
 }

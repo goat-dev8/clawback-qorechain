@@ -32,14 +32,18 @@ describe('decideGrant — rules engine', () => {
     expect(out.hits[0].rule).toBe('expired-grant');
   });
 
-  it('keeps a feegrant to an allow-listed grantee', () => {
+  it('holds a feegrant to an allow-listed grantee — suspended, not kept', () => {
     const g: GrantInput = { kind: 'feegrant', grantee: 'qore1legit' };
-    expect(decideGrant(g, policy).decision).toBe('keep');
+    const out = decideGrant(g, policy);
+    expect(out.decision).toBe('hold');
+    expect(out.hits.map((h) => h.rule)).toContain('feegrant-suspended');
   });
 
-  it('revokes a feegrant to an unknown grantee', () => {
+  it('holds a feegrant to an unknown grantee — suspended, never a revoke proposal', () => {
     const g: GrantInput = { kind: 'feegrant', grantee: 'qore1unknown' };
-    expect(decideGrant(g, policy).decision).toBe('revoke');
+    const out = decideGrant(g, policy);
+    expect(out.decision).toBe('hold');
+    expect(explainDecision(g, out)).toContain('On hold');
   });
 
   it('keeps a grant with no limit stated when the grantee is allow-listed', () => {
