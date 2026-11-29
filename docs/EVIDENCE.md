@@ -372,9 +372,13 @@ Watcher scan output (height 10982391): `Agent connected
 (hybrid-signed)`; agent's own grant `keep` (`R-AGENT-GRANT`, expiry
 2026-12-06T17:52:04.671Z); stranger grant `revoke`
 (`R-UNKNOWN`, `R-LARGE-LIMIT`, `R-NEW-GRANT`, 9.99 QOR over the 1 QOR
-threshold). Verification after the revoke (LIVE): the owner grants list
-holds exactly 1 grant (the agent's own); a spend under the revoked
+threshold). Verification after the revoke (LIVE at the time): the owner grants list
+held exactly 1 grant (the agent's own `MsgRevoke`, expiry 2026-12-06T17:52:04Z); a spend under the revoked
 grant is refused on chain (`authorization not found`, keeper.go:146).
+Since then (W-1, same evening) the owner also granted the agent `MsgRevokeAllowance`
+(expiry 2026-12-06T19:36:10Z) so the watcher can revoke feegrant allowances live
+(`C184A33E…`, height 10986637, code 0); the list now holds exactly those 2 agent grants,
+and the stranger grant is still gone.
 Decision-log entry `dec-1f7eaea30026`, hash
 `1f7eaea300261efbaf83167277aa152ea34eec5c7a1b7356a96ac7fc632cadc0`.
 
