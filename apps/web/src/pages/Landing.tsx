@@ -34,7 +34,7 @@ const FLOW_STEPS: FlowStep[] = [
 const CHECKS = [
   {
     title: 'Read the scope table first',
-    body: 'Authz grants and feegrants: revocable. EVM windows and EIP-7702 delegations: not revocable through authz. The limit is on this page, not buried in a doc.',
+    body: 'Authz grants: revocable. Feegrants: suspended until probe D passes. EVM windows and EIP-7702 delegations: not revocable through authz. The limit is on this page, not buried in a doc.',
   },
   {
     title: 'Check the chain numbers yourself',

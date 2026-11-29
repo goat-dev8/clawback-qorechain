@@ -37,7 +37,7 @@ function TxLink({ hash, label }: { hash: string; label?: string }) {
 
 const SCOPE_ROWS: {
   permission: string;
-  can: boolean;
+  can: boolean | 'suspended';
   note: string;
   evidence: React.ReactNode;
 }[] = [
@@ -53,11 +53,11 @@ const SCOPE_ROWS: {
   },
   {
     permission: 'Feegrant allowance (MsgRevokeAllowance via MsgExec)',
-    can: true,
-    note: 'Proven on testnet.',
+    can: 'suspended',
+    note: 'Suspended until probe D passes: the feegrant grant/revoke path is UNKNOWN, so the install grants MsgRevoke only and the watcher never revokes a feegrant.',
     evidence: (
       <>
-        P0.2 · <TxLink hash="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4" /> · code 0 · height 10941007 · allowance gone
+        P0.2 · <TxLink hash="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4" /> · code 0 · height 10941007 · allowance gone — the one historical agent-side proof, not a live feature
       </>
     ),
   },
@@ -119,7 +119,9 @@ export function ScopeTable() {
                   <span className="mt-1 block text-[14px] font-normal text-inksoft">{row.note}</span>
                 </th>
                 <td className="py-4 pr-4">
-                  {row.can ? (
+                  {row.can === 'suspended' ? (
+                    <span className="inline-flex min-h-[28px] items-center rounded-full bg-[#f3efe4] px-3 text-[13px] font-bold text-inksoft">Suspended</span>
+                  ) : row.can ? (
                     <span className="inline-flex min-h-[28px] items-center rounded-full bg-[#e7f2ea] px-3 text-[13px] font-bold text-kept">Yes</span>
                   ) : (
                     <span className="inline-flex min-h-[28px] items-center rounded-full bg-[#fbeae8] px-3 text-[13px] font-bold text-claw">No</span>

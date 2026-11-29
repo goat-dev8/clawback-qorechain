@@ -231,7 +231,7 @@ export function ExpandingCta({ appHref }: { appHref: string }) {
         </div>
         <div>
           <p className="font-bold">Scope</p>
-          <p className="mt-2 text-inksoft">Revokes Cosmos authz grants and feegrant allowances. Cannot close EVM windows or remove EIP-7702 delegations.</p>
+          <p className="mt-2 text-inksoft">Revokes Cosmos authz grants. Feegrant revokes are suspended until probe D passes. Cannot close EVM windows or remove EIP-7702 delegations.</p>
         </div>
         <div>
           <p className="font-bold">Links</p>

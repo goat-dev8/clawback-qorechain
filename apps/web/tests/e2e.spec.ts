@@ -167,15 +167,12 @@ test.describe('rich landing sections', () => {
     await expect(page.getByTestId('pause-agent')).toBeFocused();
   });
 
-  test('dashboard grant link jumps to the run-it-yourself section', async ({ page }) => {
+  test('dashboard install link jumps to the Protect me section', async ({ page }) => {
     await page.goto('/app?nolenis');
-    await page.getByRole('link', { name: 'How to grant the agent' }).click();
-    await expect(page).toHaveURL(/#run/);
-    await page.waitForTimeout(600);
-    const box = await page.getByTestId('run-it-yourself').boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.y).toBeLessThan(200);
-    expect(box!.y).toBeGreaterThanOrEqual(-50);
+    await page.getByRole('link', { name: 'Protect me — install the agent' }).click();
+    await expect(page).toHaveURL(/#install-agent/);
+    await expect(page.getByTestId('install-agent')).toBeVisible();
+    await expect(page.getByTestId('install-agent')).toContainText('PROBE-GATED');
   });
 });
 
@@ -325,7 +322,8 @@ test.describe('wallet connect', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
     await expect(page.getByTestId('connect-wallet')).toBeVisible();
-    await expect(page.getByTestId('grant-from-qorex')).toContainText('cannot happen from this site');
+    await expect(page.getByTestId('install-agent')).toContainText('PROBE-GATED');
+    await expect(page.getByTestId('install-agent')).toContainText('Protect me');
     await page.getByTestId('connect-wallet').click();
     await expect(page.getByTestId('wallet-error')).toContainText('No wallet detected', { timeout: 10_000 });
     expect(errors).toEqual([]);
@@ -401,10 +399,137 @@ test.describe('wallet connect', () => {
     await expect(grants).toContainText('1 live authz grant', { timeout: 10_000 });
     await expect(grants).toContainText('1 live feegrant');
     await expect(grants).toContainText('Verdict: Revoke');
+    // Feegrants are suspended pending probe D: on hold, never a revoke.
+    await expect(grants).toContainText('Verdict: On hold');
     await expect(grants).toContainText('0.05 QOR');
     await expect(grants).toContainText('1 QOR');
     await page.getByTestId('disconnect-wallet').click();
     await expect(page.getByTestId('connect-wallet')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('install (Protect me) + live lab', () => {
+  const AGENT = 'qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug';
+  const OWNER = 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m';
+  const STRANGER = 'qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l';
+
+  test('install section is PROBE-GATED; without QoreX it asks to connect', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/app?nolenis');
+    const install = page.getByTestId('install-agent');
+    await expect(install).toContainText('PROBE-GATED');
+    await expect(install).toContainText('GenericAuthorization');
+    await expect(install).toContainText('can never spend');
+    await expect(install).toContainText('No feegrant is granted here');
+    await expect(page.getByTestId('install-agent-address')).toHaveValue(AGENT);
+    await expect(page.getByTestId('install-connect-wallet')).toBeVisible();
+    await expect(page.getByTestId('protect-me')).toHaveCount(0);
+    await page.getByTestId('install-connect-wallet').click();
+    await expect(page.getByTestId('wallet-error')).toContainText('No wallet detected', { timeout: 10_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test('live lab renders the TEAM stranger and asks to connect first', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/app?nolenis');
+    const lab = page.getByTestId('live-lab');
+    await expect(lab).toContainText('PROBE-GATED');
+    await expect(lab).toContainText('TEAM stranger');
+    await expect(lab).toContainText(STRANGER);
+    await expect(lab).toContainText('0.05 QOR');
+    await expect(page.getByTestId('lab-connect-wallet')).toBeVisible();
+    await page.getByTestId('lab-connect-wallet').click();
+    await expect(page.getByTestId('wallet-error')).toContainText('No wallet detected', { timeout: 10_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test('lab spend verification reads the chain refusal from a pasted tx hash', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/api/qore/cosmos/tx/v1beta1/txs/SPENDHASH', (route) =>
+      route.fulfill({
+        json: {
+          tx: { body: { memo: '', messages: [] } },
+          tx_response: {
+            txhash: 'SPENDHASH',
+            code: 2,
+            height: '10945938',
+            raw_log: `failed to get grant with given granter: ${OWNER}, grantee: ${STRANGER} & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found`,
+          },
+        },
+      }),
+    );
+    await page.goto('/app?nolenis');
+    await page.getByTestId('lab-spend-tx').fill('SPENDHASH');
+    await page.getByTestId('lab-verify-refusal').click();
+    await expect(page.getByTestId('lab-spend-refused')).toContainText('Refused on chain', { timeout: 10_000 });
+    await expect(page.getByTestId('lab-spend-refused')).toContainText('authorization not found');
+    expect(errors).toEqual([]);
+  });
+
+  test('stubbed QoreX installs the agent and verifies the grant live; downgraded shield warns', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      const provider = {
+        request: async ({ method }: { method: string }) => {
+          if (method === 'eth_requestAccounts') return ['0xAbC1230000000000000000000000000000000001'];
+          if (method === 'eth_chainId') return '0x2648';
+          return null;
+        },
+      };
+      (window as unknown as { qorex: unknown }).qorex = {
+        evm: provider,
+        native: {
+          enable: async () => undefined,
+          getKey: async () => ({ bech32Address: 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m', algo: 'secp256k1' }),
+          signAndBroadcast: async () => ({ txHash: 'INSTALLHASH1234', code: 0, height: 10950000, shield: 'downgraded' }),
+        },
+      };
+      window.addEventListener('eip6963:requestProvider', () => {
+        window.dispatchEvent(
+          new CustomEvent('eip6963:announceProvider', {
+            detail: { info: { uuid: 'qorex-stub', name: 'QoreX', icon: '', rdns: 'network.qore.qorex' }, provider },
+          }),
+        );
+      });
+    });
+    // The agent grant is live for this owner, so verification passes.
+    await page.route('**/api/qore/cosmos/authz/**', (route) =>
+      route.fulfill({
+        json: {
+          grants: [
+            {
+              granter: OWNER,
+              grantee: AGENT,
+              authorization: { '@type': '/cosmos.authz.v1beta1.GenericAuthorization', msg: '/cosmos.authz.v1beta1.MsgRevoke' },
+              expiration: '2026-12-06T03:03:36Z',
+            },
+          ],
+        },
+      }),
+    );
+    await page.route('**/api/qore/cosmos/feegrant/**', (route) =>
+      route.fulfill({ json: { allowances: [] } }),
+    );
+    await page.route('**/api/qore/qorechain/ai/v1/stats', (route) =>
+      route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
+    );
+    await page.goto('/app?nolenis');
+    await page.getByTestId('connect-wallet').click();
+    await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('install-already')).toContainText('already installed');
+    await page.getByTestId('protect-me').click();
+    const done = page.getByTestId('install-done');
+    await expect(done).toBeVisible({ timeout: 10_000 });
+    await expect(done).toContainText('INSTALLH');
+    await expect(done).toContainText('downgraded');
+    // Downgraded is a real state, not success: the warning must show.
+    await expect(done).toContainText('not PQ-shielded');
+    await expect(done).toContainText('Verified live');
     expect(errors).toEqual([]);
   });
 });

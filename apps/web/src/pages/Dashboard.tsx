@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { EXPLORER_TX, SNAPSHOT, fetchConnectedGrants, fetchGrants, fetchLiveStats, formatCaptured, formatClock, getLiveFetchedAt, grantRowToInput, type AiStats, type AuthzGrantRow, type ConnectedGrants, type FeegrantRow } from '../lib/data';
+import { EXPLORER_TX, SNAPSHOT, fetchConnectedGrants, fetchGrants, fetchLiveStats, fetchTxByHash, findAgentRevokeTx, formatUqor, formatCaptured, formatClock, getLiveFetchedAt, grantRowToInput, verifySpendRefusal, type AiStats, type AuthzGrantRow, type ConnectedGrants, type FeegrantRow } from '../lib/data';
 import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput, type OwnerPolicy } from '../lib/rules';
+import { AGENT_ADDRESS, AGENT_GRANT_MSG, AGENT_PROOF_TX, INSTALL_EXPIRY_DAYS, LAB_GRANT_LIMIT_UQOR, LAB_STRANGER_ADDRESS } from '../lib/agent';
+import { InstallError, requestInstallInQorex, requestLabGrantInQorex, verifyAgentGrantLive } from '../lib/install';
 import { clearReconnectPreference, collectEip6963Providers, connectWallet, getNativeLane, pickWalletSource, refreshNativeAddress, silentReconnect, WalletError, type QorexWindow, type WalletConnection, type WalletSource } from '../lib/wallet';
 import { PauseError, requestPauseInQorex } from '../lib/pause';
 import { clearStoredIdentity, decryptMnemonic, deriveAddresses, encryptMnemonic, generateReadOnlyIdentity, hasStoredIdentity, loadStoredIdentity, MIN_PASSWORD_LENGTH, parseIdentityBackupFile, saveEncryptedIdentity, type ReadOnlyIdentity } from '../lib/browserWallet';
@@ -56,7 +58,9 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
         {data.feegrants.length} live feegrant{data.feegrants.length === 1 ? '' : 's'}.
         Each verdict is computed by the rules engine from the live grant — no
         allow-list is set on this page, so every grantee reads as unknown until
-        you list it. The agent only proposes revokes; it never signs from this page.
+        you list it. The agent only proposes revokes for authz grants;
+        feegrants are shown read-only, on hold until probe D passes. The agent
+        never signs from this page.
       </p>
       <ul className="mt-3 space-y-3">
         {data.authz.map((g: AuthzGrantRow, i: number) => {
@@ -73,14 +77,15 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
           );
         })}
         {data.feegrants.map((g: FeegrantRow, i: number) => {
-          const outcome = decideGrant(grantRowToInput(g, 'feegrant'), DEFAULT_POLICY);
+          // Feegrants are SUSPENDED pending probe D: no verdict is
+          // computed, no revoke is proposed — read-only, on hold.
           return (
             <li key={`f-${i}`} className="rounded-[12px] border border-hairline bg-surface p-4">
               <p className="cb-mono text-[14px]"><strong>feegrant · grantee:</strong> {g.grantee}</p>
               <p className="cb-mono text-[14px]"><strong>type:</strong> {g.authorizationType}</p>
               {g.spendLimitText && <p className="cb-mono text-[14px]"><strong>limit:</strong> {g.spendLimitText}</p>}
               {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
-              <p className="mt-2 text-[15px]"><strong>Verdict: {outcome.decision === 'keep' ? 'Keep' : 'Revoke'}</strong>{outcome.hits.length > 0 && <span className="text-inksoft"> — rules hit: {outcome.hits.map((h) => h.rule).join(', ')}</span>}</p>
+              <p className="mt-2 text-[15px]"><strong>Verdict: On hold</strong><span className="text-inksoft"> — feegrant revokes are suspended until probe D passes; shown read-only, never revoked by Clawback.</span></p>
             </li>
           );
         })}
@@ -121,11 +126,41 @@ export default function Dashboard() {
   });
   const [pauseOpen, setPauseOpen] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [agentAddress, setAgentAddress] = useState('');
+  // Prefilled with the verified agent address (lib/agent.ts) — the
+  // pause revokes that agent's grant and nothing else. Editable, in
+  // case the owner runs their own agent under another address.
+  const [agentAddress, setAgentAddress] = useState(AGENT_ADDRESS);
   const [pauseTx, setPauseTx] = useState<string | null>(null);
   const [pauseVerified, setPauseVerified] = useState<boolean | null>(null);
   const [pauseError, setPauseError] = useState<string | null>(null);
   const [pauseBusy, setPauseBusy] = useState(false);
+  // Install ("Protect me") — Pattern B, PROBE-GATED until probe C passes.
+  const [installAgent, setInstallAgent] = useState(AGENT_ADDRESS);
+  const [installed, setInstalled] = useState(false);
+  const [installTx, setInstallTx] = useState<string | null>(null);
+  const [installShield, setInstallShield] = useState<string | undefined>(undefined);
+  const [installVerified, setInstallVerified] = useState<boolean | null>(null);
+  const [installExpiry, setInstallExpiry] = useState<string | undefined>(undefined);
+  const [installError, setInstallError] = useState<string | null>(null);
+  const [installBusy, setInstallBusy] = useState(false);
+  // Live lab: risky test grant → watcher revoke → TEAM spend refusal.
+  const [labPhase, setLabPhase] = useState<'idle' | 'granting' | 'waiting' | 'revoked' | 'not-revoked' | 'error'>('idle');
+  const [labGrantTx, setLabGrantTx] = useState<string | null>(null);
+  const [labGrantHeight, setLabGrantHeight] = useState<number | null>(null);
+  const [labRevokeTx, setLabRevokeTx] = useState<string | null>(null);
+  const [labRevokeHeight, setLabRevokeHeight] = useState<number | null>(null);
+  const [labRevokeMemo, setLabRevokeMemo] = useState<string | null>(null);
+  const [labReason, setLabReason] = useState<string | null>(null);
+  const [labError, setLabError] = useState<string | null>(null);
+  const [labBusy, setLabBusy] = useState(false);
+  const [labSpendTx, setLabSpendTx] = useState('');
+  const [labSpendResult, setLabSpendResult] = useState<{ refused: boolean; code: number; height: number; rawLog: string } | null>(null);
+  const [labSpendError, setLabSpendError] = useState<string | null>(null);
+  const [labSpendBusy, setLabSpendBusy] = useState(false);
+  const labCancelled = useRef(false);
+  useEffect(() => () => {
+    labCancelled.current = true;
+  }, []);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const pauseBtnRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -207,6 +242,15 @@ export default function Dashboard() {
 
   const loadConnectedGrants = async (nativeAddress: string) => {
     await loadGrantsInto(nativeAddress, setConnectedGrants);
+    // Best-effort: is the agent already installed for this owner?
+    try {
+      const v = await verifyAgentGrantLive(nativeAddress, installAgent);
+      setInstalled(v.installed);
+      setInstallExpiry(v.expiration);
+      if (v.installed) setInstallVerified(true);
+    } catch {
+      // Verification is best-effort; the grants list above still stands.
+    }
   };
 
   const loadIdentityGrants = async (nativeAddress: string) => {
@@ -312,6 +356,142 @@ export default function Dashboard() {
       );
     } finally {
       setPauseBusy(false);
+    }
+  };
+
+  /** Install ("Protect me"), owner-signed in QoreX: grant the agent
+   * GenericAuthorization(MsgRevoke) only, 7-day expiry — then verify
+   * live that the grant is on chain. PROBE-GATED: MsgGrant from a page
+   * via QoreX is unverified live until probe C passes, so a refusal is
+   * a human message and the dashboard keeps working. */
+  const runInstall = async () => {
+    const owner = wallet.connection?.nativeAddress;
+    const agent = installAgent.trim();
+    if (!owner) {
+      setInstallError('Connect QoreX first — installing is signed in your own wallet, never in this browser tab.');
+      return;
+    }
+    if (!agent.startsWith('qor1')) {
+      setInstallError('Paste the agent’s public address (qor1…) — a public address, never a key.');
+      return;
+    }
+    setInstallBusy(true);
+    setInstallError(null);
+    try {
+      const native = getNativeLane(window as unknown as QorexWindow);
+      const res = await requestInstallInQorex(native, owner, agent);
+      setInstallTx(res.txHash);
+      setInstallShield(res.shield);
+      try {
+        const v = await verifyAgentGrantLive(owner, agent);
+        setInstallVerified(v.installed);
+        setInstallExpiry(v.expiration);
+        setInstalled(v.installed);
+      } catch {
+        setInstallVerified(null);
+      }
+    } catch (e) {
+      setInstallError(
+        e instanceof InstallError ? e.message : e instanceof Error ? e.message : 'Installing failed.',
+      );
+    } finally {
+      setInstallBusy(false);
+    }
+  };
+
+  /** Live lab: create a risky test grant, then watch the agent revoke
+   * it. The grant goes to the TEAM stranger (labelled everywhere). The
+   * lab waits up to 2 minutes for the agent to act; if no agent is
+   * watching this owner, it says so plainly instead of faking a revoke.
+   * The revoke tx is found on chain afterwards (CometBFT tx_search),
+   * with the decision-log hash from its memo. */
+  const runLab = async () => {
+    const owner = wallet.connection?.nativeAddress;
+    if (!owner) {
+      setLabError('Connect QoreX first — the test grant is signed in your own wallet, never in this browser tab.');
+      return;
+    }
+    setLabBusy(true);
+    setLabError(null);
+    setLabPhase('granting');
+    setLabRevokeTx(null);
+    setLabRevokeHeight(null);
+    setLabRevokeMemo(null);
+    setLabReason(null);
+    labCancelled.current = false;
+    try {
+      const native = getNativeLane(window as unknown as QorexWindow);
+      const res = await requestLabGrantInQorex(native, owner, LAB_STRANGER_ADDRESS);
+      setLabGrantTx(res.txHash);
+      let grantHeight = 0;
+      try {
+        grantHeight = (await fetchTxByHash(res.txHash)).height;
+      } catch {
+        grantHeight = 0;
+      }
+      setLabGrantHeight(grantHeight || null);
+      setLabPhase('waiting');
+      setLabBusy(false);
+      const started = Date.now();
+      let seenLive = false;
+      while (Date.now() - started < 120_000) {
+        if (labCancelled.current) return;
+        await new Promise((r) => setTimeout(r, 5000));
+        if (labCancelled.current) return;
+        let live: AuthzGrantRow[];
+        try {
+          live = await fetchGrants(owner);
+        } catch {
+          continue;
+        }
+        const lab = live.find((g) => g.grantee === LAB_STRANGER_ADDRESS && g.msgTypeUrl === '/cosmos.bank.v1beta1.MsgSend');
+        if (lab) seenLive = true;
+        if (seenLive && !lab) {
+          const found = await findAgentRevokeTx({ owner, agent: AGENT_ADDRESS, grantee: LAB_STRANGER_ADDRESS, minHeight: grantHeight || 0 });
+          const labInput: GrantInput = { kind: 'authz', grantee: LAB_STRANGER_ADDRESS, msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend', limitUqor: LAB_GRANT_LIMIT_UQOR };
+          setLabReason(explainDecision(labInput, decideGrant(labInput, DEFAULT_POLICY)));
+          if (found) {
+            setLabRevokeTx(found.txHash);
+            setLabRevokeHeight(found.height);
+            setLabRevokeMemo(found.memo);
+            setLabPhase('revoked');
+          } else {
+            setLabPhase('not-revoked');
+          }
+          return;
+        }
+      }
+      setLabPhase('not-revoked');
+    } catch (e) {
+      setLabError(e instanceof InstallError ? e.message : e instanceof Error ? e.message : 'The lab grant failed.');
+      setLabPhase('error');
+    } finally {
+      setLabBusy(false);
+    }
+  };
+
+  /** TEAM step: verify the stranger's spend attempt was refused on
+   * chain. The team runs the attempt from the stranger key and pastes
+   * its tx hash here; this page only reads the chain's verdict. */
+  const runLabSpendVerify = async () => {
+    const hash = labSpendTx.trim();
+    if (!hash) {
+      setLabSpendError('Paste the refusal transaction hash (the TEAM spend attempt).');
+      return;
+    }
+    setLabSpendBusy(true);
+    setLabSpendError(null);
+    setLabSpendResult(null);
+    try {
+      const out = await verifySpendRefusal(hash);
+      setLabSpendResult(out);
+      if (!out.refused) {
+        setLabSpendError('That transaction was not refused with “authorization not found”. Check the hash — a successful spend means the grant is still live.');
+      }
+    } catch (e) {
+      setLabSpendError(e instanceof Error ? e.message : 'Could not read that transaction.');
+    } finally {
+      setLabSpendBusy(false);
     }
   };
 
@@ -445,9 +625,10 @@ export default function Dashboard() {
               your rules. It holds one authorisation only — revoke — and it can never spend.
             </p>
             <p className="mt-3 max-w-[620px] text-[14px] text-inksoft">
-              Scope: revokes authz grants and feegrants only. It cannot close EVM windows or
-              remove EIP-7702 delegations — those need your own signature.{' '}
-              <Link to="/#run" className="text-claw underline">How to grant the agent</Link>
+              Scope: revokes authz grants only. Feegrant revokes are suspended until probe D
+              passes. It cannot close EVM windows or remove EIP-7702 delegations — those need
+              your own signature.{' '}
+              <a href="#install-agent" className="text-claw underline">Protect me — install the agent</a>
             </p>
           </div>
           <button
@@ -483,7 +664,7 @@ export default function Dashboard() {
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-inksoft">
               <li>Connect QoreX — or create a read-only browser identity below.</li>
               <li>Your live grants load from the chain (authz grants and feegrants).</li>
-              <li>Read the keep / revoke verdicts, computed by the rules engine.</li>
+              <li>Read the keep / revoke verdicts, computed by the rules engine (feegrants are shown read-only, on hold).</li>
             </ol>
             <p className="mt-2 text-[14px] text-inksoft">
               No wallet is needed for the product itself: the watcher and the signed log below
@@ -493,7 +674,8 @@ export default function Dashboard() {
           <p className="mt-4 text-inksoft">
             Connect QoreX to read the live grants of the address you connected — authz grants
             and feegrants, straight from the chain through the same proxy the watcher uses.
-            Connecting shares only your public address. Nothing here asks you to sign.
+            Connecting shares only your public address. Signing happens only when you press
+            Protect me or run the live lab below — QoreX shows you each message first.
           </p>
           {detected === 'none' && wallet.state === 'idle' && (
             <p className="mt-3 text-[14px] text-inksoft" role="status">
@@ -563,32 +745,124 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* The grant itself can never happen from this site. */}
-          <div className="mt-6 rounded-[12px] border border-hairline bg-paper p-4" data-testid="grant-from-qorex">
-            <h3 className="text-[17px] font-bold">Granting the agent cannot happen from this site</h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-inksoft">
-              The agent holds one authorisation only: a{' '}
+          {/* Install ("Protect me"): grant the agent revoke-only authority, via QoreX (Pattern B). */}
+          <div id="install-agent" className="mt-6 scroll-mt-6 rounded-[12px] border border-hairline bg-paper p-4" data-testid="install-agent">
+            <h3 className="text-[17px] font-bold">Protect me — install the agent</h3>
+            <p className="mt-2 rounded-[12px] border border-hairline bg-surface p-3 text-[14px] font-semibold" role="status" data-testid="install-probe-gated">
+              PROBE-GATED — MsgGrant from a page via QoreX is not verified live yet (probe C,
+              not run). If QoreX refuses, nothing changes and the rest of this dashboard keeps
+              working. Nothing here claims the install works until a live grant transaction
+              proves it.
+            </p>
+            <p className="mt-3 text-[15px] leading-relaxed text-inksoft">
+              One grant, and nothing else: a{' '}
               <span className="cb-mono">GenericAuthorization</span> for{' '}
-              <span className="cb-mono">/cosmos.authz.v1beta1.MsgRevoke</span>, granted by you
-              with an expiry (7 days in the probe run). The agent then submits{' '}
+              <span className="cb-mono">/cosmos.authz.v1beta1.MsgRevoke</span> to the agent
+              below, expiring in {INSTALL_EXPIRY_DAYS} days. The agent then submits{' '}
               <span className="cb-mono">MsgExec{'{MsgRevoke}'}</span> itself, hybrid-signed by
               its own key — and it can never spend. QoreX refuses a{' '}
               <span className="cb-mono">MsgGrant</span> of <span className="cb-mono">MsgGrant</span> or{' '}
               <span className="cb-mono">MsgExec</span> from any website, because such a grant would
-              let the grantee act as your account. If this page asked, QoreX would answer:{' '}
-              <span className="cb-mono">QoreX: MsgGrant is managed by the wallet itself, not by a website</span>.
-              So this page never asks — the grant is made on QoreX&rsquo;s own screens:
+              let the grantee act as your account — so this page never asks for one.
             </p>
-            <ol className="mt-3 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-inksoft">
-              <li>Open QoreX and switch to the Diana testnet (Settings → Use testnet, in the app).</li>
-              <li>Open your account&rsquo;s authorisations / grants screen in QoreX.</li>
-              <li>Create a grant for the agent&rsquo;s address: <span className="cb-mono">GenericAuthorization</span> for <span className="cb-mono">MsgRevoke</span> only, with an expiry (7 days in the probe run).</li>
-              <li>Confirm in QoreX. The grant transaction is then on chain, and this dashboard reads it live.</li>
-            </ol>
-            <p className="mt-3 text-[14px] text-inksoft">
-              The same rule covers pausing: pausing revokes the agent&rsquo;s own grant, and that
-              revoke is also owner-signed in QoreX, never in this tab. The agent proposes
-              revokes only — it never signs anything by itself.
+            <dl className="mt-3 space-y-2 text-[15px]">
+              <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Agent can</dt><dd className="text-right">Revoke authz grants only (MsgExec{'{MsgRevoke}'})</dd></div>
+              <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Agent cannot</dt><dd className="text-right">Spend, move tokens, grant anything, close EVM windows, or touch feegrants</dd></div>
+              <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Expiry</dt><dd className="text-right">{INSTALL_EXPIRY_DAYS} days — then the agent stops until you grant it again</dd></div>
+              <div className="flex flex-wrap justify-between gap-4"><dt className="font-semibold">Proof the agent works</dt><dd className="text-right"><a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">P0.1 {AGENT_PROOF_TX.slice(0, 8)}…</a> · code 0 · height 10945919</dd></div>
+            </dl>
+            <div className="mt-4">
+              <label className="font-semibold" htmlFor="install-agent-address">Agent’s public address</label>
+              <input
+                id="install-agent-address"
+                value={installAgent}
+                onChange={(e) => setInstallAgent(e.target.value)}
+                placeholder="qor1… (public address only)"
+                className="cb-mono mt-2 min-h-[48px] w-full rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                autoComplete="off"
+                data-testid="install-agent-address"
+              />
+              <p className="mt-1 text-[13px] text-inksoft">
+                Prefilled with the verified agent ({AGENT_ADDRESS.slice(0, 9)}…{AGENT_ADDRESS.slice(-5)}),
+                proven on chain in P0.1. Change it only if you run your own agent under another address.
+              </p>
+            </div>
+            <details className="mt-4 rounded-[12px] border border-hairline p-3">
+              <summary className="cursor-pointer font-semibold">Exact message (raw)</summary>
+              <pre className="cb-mono mt-2 whitespace-pre-wrap text-[13px]">{`MsgGrant {
+  granter: <your address>
+  grantee: <agent address>
+  grant: {
+    authorization: GenericAuthorization {
+      msg: "${AGENT_GRANT_MSG}"
+    }
+    expiration: <now + ${INSTALL_EXPIRY_DAYS} days>
+  }
+}`}</pre>
+            </details>
+            {installError && (
+              <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert" data-testid="install-error">
+                {installError}
+              </p>
+            )}
+            {installTx && (
+              <p className="mt-4 rounded-[12px] border border-kept bg-[#e7f2ea] p-4 text-[15px]" role="status" data-testid="install-done">
+                Grant transaction on chain:{' '}
+                <a className="cb-mono text-claw underline" href={EXPLORER_TX(installTx)} target="_blank" rel="noreferrer">{installTx.slice(0, 8)}…</a>
+                {installShield && (
+                  <>
+                    {' '}· shield: <span className="cb-mono">{installShield}</span>
+                    {installShield === 'downgraded' && (
+                      <span className="mt-2 block font-semibold text-claw">
+                        Downgraded — the grant is live, but QoreX reports the signature was not
+                        PQ-shielded. This is a real state, not a success: re-install from QoreX
+                        to get a shielded grant.
+                      </span>
+                    )}
+                    {installShield === 'shielded' && ' — PQ-shielded.'}
+                  </>
+                )}
+                {installVerified === true && (
+                  <> Verified live: the agent’s grant is in your grants list{installExpiry ? `, expiring ${installExpiry}` : ''}.</>
+                )}
+                {installVerified === false && ' The grant does not show in the live list yet — re-check in a block or two.'}
+              </p>
+            )}
+            {installed && !installTx && (
+              <p className="mt-4 rounded-[12px] border border-kept bg-[#e7f2ea] p-4 text-[15px]" role="status" data-testid="install-already">
+                The agent is already installed for this address — its MsgRevoke grant is live
+                {installExpiry ? `, expiring ${installExpiry}` : ''}. Press Protect me again to renew it for another {INSTALL_EXPIRY_DAYS} days.
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-3">
+              {wallet.state !== 'connected' ? (
+                <button
+                  type="button"
+                  className="cb-btn cb-btn--primary"
+                  data-testid="install-connect-wallet"
+                  onClick={() => void runConnect()}
+                >
+                  Connect QoreX to install
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="cb-btn cb-btn--primary"
+                  data-testid="protect-me"
+                  disabled={installBusy}
+                  onClick={() => void runInstall()}
+                >
+                  {installBusy ? 'Waiting for QoreX…' : 'Protect me — sign the grant in QoreX'}
+                </button>
+              )}
+              <button type="button" className="cb-btn cb-btn--ghost" data-testid="install-uninstall" onClick={() => setPauseOpen(true)} disabled={paused}>
+                Uninstall — pause the agent
+              </button>
+            </div>
+            <p className="mt-3 text-[13px] text-inksoft">
+              Uninstall is the same owner-signed flow as Pause: it revokes the agent’s own grant
+              in QoreX (the pause sheet above, prefilled with the agent’s address). No feegrant
+              is granted here — feegrant grant/revoke is suspended until probe D passes.
             </p>
           </div>
 
@@ -750,6 +1024,147 @@ export default function Dashboard() {
                   )}
                 </div>
               </div>
+            )}
+          </div>
+        </section>
+
+        {/* Live lab: make a risky grant, watch the agent revoke it, prove the refusal. */}
+        <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Live lab" data-testid="live-lab">
+          <h2 className="text-[24px] font-black">Live lab: make a risky grant, watch it get revoked</h2>
+          <p className="mt-2 rounded-[12px] border border-hairline bg-paper p-3 text-[14px] font-semibold" role="status" data-testid="lab-probe-gated">
+            PROBE-GATED — the test grant is a MsgGrant from this page via QoreX, so the same
+            probe-C gate as the install applies. If QoreX refuses, nothing changes.
+          </p>
+          <p className="mt-3 text-[15px] leading-relaxed text-inksoft">
+            You grant a <strong>TEAM stranger</strong> —{' '}
+            <span className="cb-mono">{LAB_STRANGER_ADDRESS}</span>, the probe run’s unknown
+            grantee, held by the team — a SendAuthorization capped at{' '}
+            {formatUqor(LAB_GRANT_LIMIT_UQOR)}. The watcher reads the new grant, explains why
+            it is dangerous, and the agent revokes it with{' '}
+            <span className="cb-mono">MsgExec{'{MsgRevoke}'}</span>. Every step shows its live
+            transaction hash. Nothing here is a demo: if a step has no live hash, it says so.
+          </p>
+          <p className="mt-2 text-[14px] leading-relaxed text-inksoft">
+            The agent must be watching your address for the revoke to happen. The demo watcher
+            watches no owner by default — run{' '}
+            <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the
+            agent key (see the lab runbook in the repo, docs/LAB.md). The lab waits up to 2
+            minutes; if nothing revokes the grant, it says so and the grant stays live — remove
+            it yourself from QoreX (MsgRevoke) and try again once the agent is watching.
+          </p>
+          <ol className="mt-4 space-y-3">
+            <li className="rounded-[12px] border border-hairline bg-paper p-4">
+              <p className="font-bold">1. Create the risky test grant</p>
+              <p className="mt-1 text-[14px] text-inksoft">
+                QoreX signs a MsgGrant: SendAuthorization, limit {formatUqor(LAB_GRANT_LIMIT_UQOR)},
+                to the TEAM stranger <span className="cb-mono">{LAB_STRANGER_ADDRESS.slice(0, 9)}…{LAB_STRANGER_ADDRESS.slice(-5)}</span>.
+              </p>
+              {labGrantTx && (
+                <p className="mt-2 text-[15px]" role="status">
+                  Grant transaction:{' '}
+                  <a className="cb-mono text-claw underline" href={EXPLORER_TX(labGrantTx)} target="_blank" rel="noreferrer">{labGrantTx.slice(0, 8)}…</a>
+                  {labGrantHeight ? ` · height ${labGrantHeight}` : ''}
+                </p>
+              )}
+              {labPhase === 'waiting' && (
+                <p className="mt-2 text-[15px]" role="status">
+                  Grant is live on chain — waiting for the agent to see it and revoke it…
+                </p>
+              )}
+            </li>
+            <li className="rounded-[12px] border border-hairline bg-paper p-4">
+              <p className="font-bold">2. The agent revokes it</p>
+              {labPhase === 'revoked' && labRevokeTx && (
+                <div role="status">
+                  <p className="mt-1 text-[15px] font-bold text-kept">Revoked.</p>
+                  {labReason && <p className="mt-1 text-[15px] text-inksoft">{labReason}</p>}
+                  <p className="mt-2 text-[15px]">
+                    Revoke transaction:{' '}
+                    <a className="cb-mono text-claw underline" href={EXPLORER_TX(labRevokeTx)} target="_blank" rel="noreferrer">{labRevokeTx.slice(0, 8)}…</a>
+                    {labRevokeHeight ? ` · height ${labRevokeHeight}` : ''}
+                  </p>
+                  {labRevokeMemo && (
+                    <p className="cb-mono mt-1 text-[13px] text-inksoft">memo: {labRevokeMemo} — the decision-log hash, anchored on chain.</p>
+                  )}
+                </div>
+              )}
+              {labPhase === 'not-revoked' && (
+                <p className="mt-1 text-[15px]" role="status">
+                  {labGrantTx
+                    ? 'No revoke happened within 2 minutes, or the agent’s revoke transaction was not found in the recent search. The test grant may still be live — check your live grants above and remove it from QoreX if the agent is not watching this address.'
+                    : 'The test grant never appeared in the live list. It may still be propagating — re-check your live grants above.'}
+                </p>
+              )}
+              {labPhase !== 'revoked' && labPhase !== 'not-revoked' && (
+                <p className="mt-1 text-[14px] text-inksoft">Waiting for step 1.</p>
+              )}
+            </li>
+            <li className="rounded-[12px] border border-hairline bg-paper p-4">
+              <p className="font-bold">3. The stranger tries to use it — and the chain refuses <span className="rounded-full bg-[#e7f2ea] px-2 py-0.5 text-[12px] font-bold text-kept">TEAM</span></p>
+              <p className="mt-1 text-[14px] text-inksoft">
+                TEAM step: the team spends 0.01 QOR under the (now revoked) grant from the
+                stranger key. Paste that attempt’s transaction hash here — this page only reads
+                the chain’s verdict. It must be refused with “authorization not found”.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <label className="sr-only" htmlFor="lab-spend-tx">Refusal transaction hash</label>
+                <input
+                  id="lab-spend-tx"
+                  value={labSpendTx}
+                  onChange={(e) => setLabSpendTx(e.target.value)}
+                  placeholder="Refusal tx hash (TEAM attempt)"
+                  className="cb-mono min-h-[48px] min-w-[280px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                  autoComplete="off"
+                  data-testid="lab-spend-tx"
+                />
+                <button
+                  type="button"
+                  className="cb-btn cb-btn--primary"
+                  data-testid="lab-verify-refusal"
+                  disabled={labSpendBusy}
+                  onClick={() => void runLabSpendVerify()}
+                >
+                  {labSpendBusy ? 'Reading…' : 'Verify the refusal'}
+                </button>
+              </div>
+              {labSpendError && (
+                <p className="mt-3 rounded-[12px] border border-claw bg-[#fbeae8] p-3 text-[15px]" role="alert" data-testid="lab-spend-error">
+                  {labSpendError}
+                </p>
+              )}
+              {labSpendResult && labSpendResult.refused && (
+                <p className="mt-3 rounded-[12px] border border-kept bg-[#e7f2ea] p-3 text-[15px]" role="status" data-testid="lab-spend-refused">
+                  Refused on chain — code {labSpendResult.code}, height {labSpendResult.height}: “authorization not found”.
+                  The revoked grant cannot be used.
+                </p>
+              )}
+              {labSpendResult && !labSpendResult.refused && (
+                <p className="mt-3 text-[15px]" role="status">
+                  That transaction returned code {labSpendResult.code} — not the expected refusal.
+                </p>
+              )}
+            </li>
+          </ol>
+          {labError && (
+            <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert" data-testid="lab-error">
+              {labError}
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-3">
+            {wallet.state !== 'connected' ? (
+              <button type="button" className="cb-btn cb-btn--primary" data-testid="lab-connect-wallet" onClick={() => void runConnect()}>
+                Connect QoreX to run the lab
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="cb-btn cb-btn--primary"
+                data-testid="lab-create-grant"
+                disabled={labBusy || labPhase === 'waiting'}
+                onClick={() => void runLab()}
+              >
+                {labBusy ? 'Waiting for QoreX…' : labPhase === 'waiting' ? 'Waiting for the agent…' : 'Create a risky test grant'}
+              </button>
             )}
           </div>
         </section>
@@ -945,8 +1360,9 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             <a className="cb-mono text-claw underline" href={EXPLORER_TX('ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE')} target="_blank" rel="noreferrer">
               P0.1 ED4B77B7…
             </a>{' '}
-            (height 10941003) — the grant is gone, 1 → 0. The feegrant revoke (P0.2) is linked in
-            the adversarial report on the landing page.
+            (height 10941003) — the grant is gone, 1 → 0. Feegrant revokes are suspended until
+            probe D passes — the P0.2 revoke (linked in the adversarial report on the landing
+            page) is the one historical agent-side proof, not a live feature.
           </p>
         </section>
       </main>
