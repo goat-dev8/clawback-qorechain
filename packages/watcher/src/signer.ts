@@ -21,6 +21,7 @@ import {
   type TxClient,
 } from "@qorechain/sdk";
 import { GenericAuthorization } from "cosmjs-types/cosmos/authz/v1beta1/authz";
+import { MsgRevoke } from "cosmjs-types/cosmos/authz/v1beta1/tx";
 import { SendAuthorization } from "cosmjs-types/cosmos/bank/v1beta1/authz";
 import { Timestamp } from "cosmjs-types/google/protobuf/timestamp";
 import type { WatcherConfig } from "./config.js";
@@ -102,7 +103,18 @@ export async function plantSendGrant(
 }
 
 /** The agent revokes one authz grant: MsgExec{MsgRevoke}. Memo anchors the
- * decision-log hash (clawback:<first 16 hex chars of the entry hash>). */
+ * decision-log hash (clawback:<first 16 hex chars of the entry hash>).
+ *
+ * The nested MsgRevoke MUST be protobuf-encoded bytes here: the SDK's
+ * `msg.*` composers return `{ typeUrl, value: <plain object> }`, and a
+ * plain object nested inside MsgExec encodes as EMPTY bytes on chain —
+ * the chain then sees a MsgRevoke with empty granter/grantee and refuses
+ * it with "empty address string is not allowed". That is exactly what
+ * happened on the first live run (29 Nov 2026, agent
+ * qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9): the watcher detected the
+ * dangerous grant and decided "revoke", but the revoke tx failed on
+ * chain. Fixed by encoding the inner message with MsgRevoke.encode
+ * (cosmjs-types, already a dependency) before nesting it. */
 export async function agentRevokeGrant(
   agent: AgentConnection,
   owner: string,
@@ -110,10 +122,10 @@ export async function agentRevokeGrant(
   msgTypeUrl: string,
   decisionHash: string,
 ): Promise<BroadcastResult> {
-  const inner = msg.authz.revoke({ granter: owner, grantee, msgTypeUrl });
+  const innerValue = MsgRevoke.encode({ granter: owner, grantee, msgTypeUrl }).finish();
   const exec = msg.authz.exec({
     grantee: agent.agentAddress,
-    msgs: [inner as unknown as { typeUrl: string; value: Uint8Array }],
+    msgs: [{ typeUrl: "/cosmos.authz.v1beta1.MsgRevoke", value: innerValue }],
   });
   return agent.tx.signAndBroadcast(
     [exec],

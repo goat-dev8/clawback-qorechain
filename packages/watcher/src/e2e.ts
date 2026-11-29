@@ -23,6 +23,7 @@ import {
   requestFaucet,
   type BroadcastResult,
 } from "@qorechain/sdk";
+import { MsgSend } from "cosmjs-types/cosmos/bank/v1beta1/tx";
 import type { WatcherConfig } from "./config.js";
 import { loadConfig } from "./config.js";
 import { generateKeyFile, type KeyFile } from "./keys.js";
@@ -179,20 +180,34 @@ export async function runE2E(cfg: WatcherConfig): Promise<E2EReport> {
   const plantTx = await plantSendGrant(ownerConn.tx, keys.owner.address, keys.stranger.address, "10000000");
   step("plant-grant", true, "Owner granted stranger SendAuthorization, limit 10 QOR.", plantTx);
 
+  // NOTE: the nested MsgSend must be protobuf-encoded bytes — the SDK's
+  // msg.* composers return { typeUrl, value: <plain object> }, and a plain
+  // object nested inside MsgExec encodes as EMPTY bytes on chain (the
+  // chain then refuses with "empty address string is not allowed").
+  // Same fix as agentRevokeGrant in signer.ts (live run 29 Nov 2026).
+  const spendExec = (grantee: string) =>
+    msg.authz.exec({
+      grantee,
+      msgs: [
+        {
+          typeUrl: "/cosmos.bank.v1beta1.MsgSend",
+          value: MsgSend.encode({
+            fromAddress: keys.owner.address,
+            toAddress: keys.agent.address,
+            amount: [{ denom: "uqor", amount: "10000" }],
+          }).finish(),
+        },
+      ],
+    });
+
   // --- 3. Prove the planted grant works: stranger spends 0.01 QOR ----------
   let spendOk = false;
   try {
-    const exec = msg.authz.exec({
-      grantee: keys.stranger.address,
-      msgs: [
-        msg.bank.send({
-          fromAddress: keys.owner.address,
-          toAddress: keys.agent.address,
-          amount: [{ denom: "uqor", amount: "10000" }],
-        }) as unknown as { typeUrl: string; value: Uint8Array },
-      ],
-    });
-    const spendTx = await strangerConn.tx.signAndBroadcast([exec], "auto", "clawback e2e: spend under grant");
+    const spendTx = await strangerConn.tx.signAndBroadcast(
+      [spendExec(keys.stranger.address)],
+      "auto",
+      "clawback e2e: spend under grant",
+    );
     spendOk = spendTx.code === 0;
     step("spend-under-grant", spendOk, spendOk ? "Stranger spent 0.01 QOR under the grant (grant is live)." : "Spend did not succeed.", spendTx);
   } catch (err) {
@@ -226,17 +241,11 @@ export async function runE2E(cfg: WatcherConfig): Promise<E2EReport> {
 
   // --- 6. Stranger spend is now refused --------------------------------------
   try {
-    const exec = msg.authz.exec({
-      grantee: keys.stranger.address,
-      msgs: [
-        msg.bank.send({
-          fromAddress: keys.owner.address,
-          toAddress: keys.agent.address,
-          amount: [{ denom: "uqor", amount: "10000" }],
-        }) as unknown as { typeUrl: string; value: Uint8Array },
-      ],
-    });
-    const tx = await strangerConn.tx.signAndBroadcast([exec], "auto", "clawback e2e: spend after revoke");
+    const tx = await strangerConn.tx.signAndBroadcast(
+      [spendExec(keys.stranger.address)],
+      "auto",
+      "clawback e2e: spend after revoke",
+    );
     step("spend-after-revoke", tx.code !== 0, `Spend after revoke returned code ${tx.code} (expected non-zero refusal).`, tx);
   } catch (err) {
     step("spend-after-revoke", true, `Spend after revoke refused on chain: ${err instanceof Error ? err.message : String(err)}`);
