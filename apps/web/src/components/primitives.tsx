@@ -30,6 +30,81 @@ export function Count({
   return <span className={className}>{format(to)}</span>;
 }
 
+/**
+ * FactRow — the dashboard's one row pattern. Label, then value, then an
+ * optional status chip in a fixed 144px right column. The label, colon
+ * and value render as adjacent text nodes ("Label: value") so copy that
+ * tests assert on (e.g. "Verdict: Revoke") stays one contiguous string.
+ * Long values (addresses, hashes) wrap with break-all; the status column
+ * never squeezes the value — at 390px the value still gets ~200px.
+ */
+export function FactRow({
+  label,
+  value,
+  status,
+  detail,
+  mono,
+}: {
+  label: string;
+  value?: React.ReactNode;
+  status?: React.ReactNode;
+  detail?: React.ReactNode;
+  mono?: boolean;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-hairline py-2 last:border-b-0">
+      <div className="min-w-0 flex-1">
+        <span className="font-semibold">{label}</span>
+        {value !== undefined ? (
+          <>
+            {': '}
+            <span className={mono ? 'cb-mono break-all' : undefined}>{value}</span>
+          </>
+        ) : (
+          ': '
+        )}
+        {detail !== undefined && <span className="mt-1 block text-[14px] leading-snug text-inksoft">{detail}</span>}
+      </div>
+      {status !== undefined && <span className="w-[144px] shrink-0 text-right">{status}</span>}
+    </div>
+  );
+}
+
+/** Small status chip for the FactRow right column (text, never an icon). */
+export function StatusChip({ tone, children }: { tone: 'live' | 'kept' | 'revoke' | 'hold' | 'muted'; children: React.ReactNode }) {
+  const tones = {
+    live: 'bg-[#e7f2ea] text-kept',
+    kept: 'bg-[#e7f2ea] text-kept',
+    revoke: 'bg-[#fbeae8] text-claw',
+    hold: 'bg-[#f3ead9] text-[#7a5b12]',
+    muted: 'bg-surface text-inksoft border border-hairline',
+  } as const;
+  return (
+    <span className={`inline-block rounded-full px-3 py-1 text-[13px] font-bold ${tones[tone]}`}>{children}</span>
+  );
+}
+
+/**
+ * Card — the dashboard's one card pattern. Sections use p-5, inner cards
+ * p-4. No other padding scale on /app.
+ */
+export function Card({
+  size = 'section',
+  className = '',
+  children,
+  ...rest
+}: {
+  size?: 'section' | 'inner';
+  className?: string;
+  children: React.ReactNode;
+} & React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={`rounded-[16px] border border-hairline bg-surface ${size === 'section' ? 'p-5' : 'p-4'} ${className}`} {...rest}>
+      {children}
+    </div>
+  );
+}
+
 /** Word-by-word masked headline rise; full phrase stays in aria-label. */
 export function Rise({
   text,
