@@ -93,7 +93,7 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
         />
         <FactRow label="Agent grant" value="Keep while live — pre-allow-listed; Pause removes it" />
         <FactRow label="Other grantees" value="Unknown until allow-listed — no allow-list is set on this page" />
-        <FactRow label="Feegrants" value="On hold — read-only; probe D passed 29 Nov 2026, auto-revoke not re-enabled yet, never revoked here" />
+        <FactRow label="Feegrants" value="Revocable by the watcher — proven live 29 Nov 2026 (C184A33E… height 10986637, code 0); allow-listed grantees go to human review" />
         <FactRow label="Agent signs" value="Never from this page" />
       </div>
       <ul className="mt-3 space-y-3">
@@ -114,11 +114,12 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
           );
         })}
         {data.feegrants.map((g: FeegrantRow, i: number) => {
-          // Feegrants are GATED, not unknown: probe D passed 29 Nov
-          // 2026 (grant 084B728B… / revoke A65CFF0A…), but Clawback
-          // still does not submit feegrant revokes — code
-          // re-enablement is pending. No verdict is computed, no
-          // revoke is proposed — read-only, on hold.
+          // Feegrants are revocable by the watcher since W-1 (29 Nov
+          // 2026 evening): the rules mirror returns `revoke` for
+          // rule-breaking allowances, proven live by C184A33E…
+          // (height 10986637, code 0). Allow-listed grantees still go
+          // to human review, never auto-revoke. No per-row verdict is
+          // computed here — the chip states the live capability.
           return (
             <li key={`f-${i}`} className="rounded-[12px] border border-hairline bg-surface p-4">
               <div className="text-[15px]">
@@ -130,8 +131,8 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
               </div>
               <FactRow
                 label="Verdict"
-                status={<StatusChip tone="hold">On hold</StatusChip>}
-                detail="Feegrant revokes are not re-enabled yet — probe D passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…), but Clawback still does not submit feegrant revokes. Shown read-only."
+                status={<StatusChip tone="revoke">Revocable</StatusChip>}
+                detail="The watcher revokes feegrant allowances that break the rules — proven live 29 Nov 2026: C184A33E… height 10986637, code 0 (post-revoke spend refused, code 38). Allow-listed grantees go to human review, never auto-revoke."
               />
             </li>
           );
@@ -774,8 +775,9 @@ export default function Dashboard() {
               can never spend.
             </p>
             <p className="mt-3 max-w-[620px] text-[14px] text-inksoft">
-              Scope: revokes authz grants only. Probe D passed 29 Nov 2026, but feegrant
-              revokes are still not re-enabled — Clawback does not submit them yet.
+              Scope: revokes authz grants and feegrant allowances that break
+              your rules. Proven live 29 Nov 2026 — the watcher revoked a stranger’s
+              10-QOR allowance (C184A33E… height 10986637, code 0).
               It cannot close EVM windows or remove EIP-7702 delegations — those need
               your own signature.{' '}
               <a href="#install-agent" className="text-claw underline">Protect me — install the agent</a>
@@ -814,7 +816,7 @@ export default function Dashboard() {
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-inksoft">
               <li>Connect QoreX — or create a read-only browser identity below.</li>
               <li>Your live grants load from the chain (authz grants and feegrants).</li>
-              <li>Read the keep / revoke verdicts, computed by the rules engine (feegrants are shown read-only, on hold).</li>
+              <li>Read the keep / revoke verdicts, computed by the rules engine (feegrants included — the watcher revokes rule-breaking allowances live).</li>
             </ol>
             <p className="mt-2 text-[14px] text-inksoft">
               No wallet is needed for the product itself: the watcher and the signed log below
@@ -910,13 +912,13 @@ export default function Dashboard() {
                 <FactRow label="Install grants" value="GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)" mono detail="The install grants MsgRevoke only — never MsgRevokeAllowance." />
                 <FactRow label="Granted by" value={AGENT_GRANT_GRANTER} mono detail="Live-unblock owner — the expiries below are re-read live from the chain on this visit when the API answers." />
                 <FactRow label="Expires" value={liveRevokeExpiry} mono detail={proofLiveNote} />
-                <FactRow label="Second grant held" value="GenericAuthorization(/cosmos.feegrant.v1beta1.MsgRevokeAllowance)" mono detail={`Also from the live-unblock owner — granted separately, not by the install flow — expiring ${liveAllowanceExpiry}. The watcher never submits a feegrant revoke, so this grant is never used. ${proofLiveNote}`} />
+                <FactRow label="Second grant held" value="GenericAuthorization(/cosmos.feegrant.v1beta1.MsgRevokeAllowance)" mono detail={`Also from the live-unblock owner — granted separately, not by the install flow — expiring ${liveAllowanceExpiry}. The watcher uses it to revoke feegrant allowances that break the rules — proven live 29 Nov 2026 (C184A33E… height 10986637, code 0). ${proofLiveNote}`} />
                 <FactRow label="Check" value="A fresh install is verified the same way right after you sign it. If QoreX refuses, nothing changes." />
               </div>
             </Card>
             <div className="mt-3 text-[15px]">
-              <FactRow label="Agent can" value={<>Revoke authz grants only (<span className="cb-mono">MsgExec{'{MsgRevoke}'}</span>)</>} />
-              <FactRow label="Agent cannot" value="Spend (the agent can never spend), move tokens, grant anything, close EVM windows, or touch feegrants" />
+              <FactRow label="Agent can" value={<>Revoke authz grants and feegrant allowances that break the rules (<span className="cb-mono">MsgExec{'{MsgRevoke}'}</span> / <span className="cb-mono">MsgExec{'{MsgRevokeAllowance}'}</span>)</>} />
+              <FactRow label="Agent cannot" value="Spend (the agent can never spend), move tokens, grant anything, or close EVM windows" />
               <FactRow label="QoreX refuses" value="A MsgGrant of MsgGrant or MsgExec from any website — such a grant would let the grantee act as your account, so this page never asks for one" />
               <FactRow label="Expiry" value={`${INSTALL_EXPIRY_DAYS} days — then the agent stops until you grant it again`} />
               <FactRow
@@ -1017,8 +1019,10 @@ export default function Dashboard() {
               Uninstall is the same owner-signed flow as Pause: it revokes the agent’s own grant
               in QoreX (the Pause sheet — opened from the Pause the agent button at the top of
               this page — prefilled with the agent’s address). No feegrant
-              is granted here — feegrant revokes are not re-enabled yet (probe D passed
-              29 Nov 2026; the code gate is still in place).
+              is granted here — the install grants MsgRevoke only. Feegrant revokes need
+              a separate MsgRevokeAllowance grant (the live-unblock owner granted one
+              separately, and the watcher revoked a stranger’s 10-QOR allowance live
+              29 Nov 2026, C184A33E… height 10986637, code 0).
             </p>
           </div>
 
@@ -1609,9 +1613,11 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             (height 10941003) — the grant is gone, 1 → 0. Probe D passed 29 Nov 2026
             (grant <a className="cb-mono text-claw underline" href={EXPLORER_TX(PROBE_D_GRANT_TX)} target="_blank" rel="noreferrer">{PROBE_D_GRANT_TX.slice(0, 8)}…</a>
             {' '}· revoke <a className="cb-mono text-claw underline" href={EXPLORER_TX(PROBE_D_REVOKE_TX)} target="_blank" rel="noreferrer">{PROBE_D_REVOKE_TX.slice(0, 8)}…</a>)
-            — the feegrant path works from QoreX, but Clawback still does not submit
-            feegrant revokes itself; the P0.2 revoke (linked in the adversarial report on the landing
-            page) is the one historical agent-side proof, not a live feature.
+            — the feegrant path works from QoreX, and since W-1 (29 Nov 2026 evening)
+            the watcher submits feegrant revokes itself: it revoked a stranger’s 10-QOR
+            allowance live (<a className="cb-mono text-claw underline" href={EXPLORER_TX('C184A33EA70867B828DCD3856261FF56D6EF2D74AF25E8F92599F06DF24130CB')} target="_blank" rel="noreferrer">C184A33E…</a> height 10986637, code 0);
+            the P0.2 revoke (linked in the adversarial report on the landing
+            page) is the earlier agent-side proof, not a live feature.
           </p>
         </section>
       </main>
