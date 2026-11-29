@@ -1,0 +1,20 @@
+{
+  "project": "clawback",
+  "version": "decision-v1",
+  "probe": "P0.2-fresh-2026-11-29",
+  "decision": "revoke",
+  "rule": "unknown-grantee-feegrant",
+  "granter": "qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz",
+  "grantee": "qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l",
+  "granteeEvm": "0xfb9b97eb81dc225547ed163835ae99328dc92356",
+  "msgTypeUrl": "/cosmos.feegrant.v1beta1.MsgRevokeAllowance",
+  "revokeTx": "FCC04761D05B8DFA7179EC603FD343511F9956C90A70743CCE771D70630E79C2",
+  "revokeHeight": 10945923,
+  "canonical": "{\"project\":\"clawback\",\"version\":\"decision-v1\",\"probe\":\"P0.2-fresh-2026-11-29\",\"decision\":\"revoke\",\"rule\":\"unknown-grantee-feegrant\",\"granter\":\"qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz\",\"grantee\":\"qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l\",\"granteeEvm\":\"0xfb9b97eb81dc225547ed163835ae99328dc92356\",\"msgTypeUrl\":\"/cosmos.feegrant.v1beta1.MsgRevokeAllowance\",\"revokeTx\":\"FCC04761D05B8DFA7179EC603FD343511F9956C90A70743CCE771D70630E79C2\",\"revokeHeight\":10945923}",
+  "decisionHash": "0x7911a93c06e6489c7a91123dcaf810b427d9763d02c9b36de1b3db1b4dc4fe71",
+  "anchorTx": "0x31d4229c9d135ade1e97a600fc24d7f468299298466dd6c0627be93357dc3b78",
+  "anchorBlock": "10946086",
+  "gasUsed": "100000",
+  "decisionLog": "0xc092e988f05e5edafc7b8daac95034b61805179f",
+  "explorer": "https://explore.qore.network/tx/0x31d4229c9d135ade1e97a600fc24d7f468299298466dd6c0627be93357dc3b78"
+}

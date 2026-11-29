@@ -139,4 +139,11 @@ an agent key is provisioned by the operator). See `packages/watcher/Dockerfile`.
 - `packages/watcher/src/e2e.ts` — live end-to-end run
 - `packages/watcher/src/cli.ts` — `clawback` CLI
 - `contracts/DecisionLog.sol` — optional EVM anchor for decision hashes
-  (Foundry tests: 3/3 pass, `forge test` from the repo root)
+  (Foundry tests: 15/15 pass, `forge test` from the repo root).
+  **Deployed on Diana 29 Nov 2026:**
+  `0xc092e988f05e5edafc7b8daac95034b61805179f`, deploy tx
+  `0xf5b851775fae3efae8b510ca145fa54be8c7b3004dfa801ca3c2324bc19df1e0`,
+  `eth_getCode` 1,437 bytes. Two live anchors (P0.1, P0.2) — see
+  `docs/EVIDENCE.md` and `contracts/anchor-p0{1,2}.json`. Deployed source
+  is commit `4bbadc5` (HEAD at deploy time); commit `2776570` later added
+  an `anchoredBy` field that is NOT deployed (see `docs/EVIDENCE.md`).

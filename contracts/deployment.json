@@ -1,0 +1,14 @@
+{
+  "network": "qorechain-diana",
+  "evmChainId": 9800,
+  "contract": "DecisionLog",
+  "address": "0xc092e988f05e5edafc7b8daac95034b61805179f",
+  "deployTx": "0xf5b851775fae3efae8b510ca145fa54be8c7b3004dfa801ca3c2324bc19df1e0",
+  "blockNumber": "10946015",
+  "gasUsed": "363234",
+  "gasLimit": "435880",
+  "codeBytes": 1437,
+  "deployer": "0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48",
+  "explorer": "https://explore.qore.network/tx/0xf5b851775fae3efae8b510ca145fa54be8c7b3004dfa801ca3c2324bc19df1e0",
+  "addressExplorer": "https://explore.qore.network/address/0xc092e988f05e5edafc7b8daac95034b61805179f?network=testnet"
+}

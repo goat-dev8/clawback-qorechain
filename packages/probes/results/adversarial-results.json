@@ -112,5 +112,62 @@
     "a2": true,
     "a3": true,
     "a3Restore": true
+  },
+  {
+    "step": "A1-spend-refused",
+    "at": "2026-11-29T03:07:03.756Z",
+    "hash": "224F2151D9F4E4B9BC46F58477A3A9041651F7F88DD88EB80A2FC3B92FDFB606",
+    "code": 2,
+    "height": 10946049,
+    "gasUsed": "151741",
+    "rawLog": "failed to execute message; message index: 0: failed to get grant with given granter: qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz, grantee: qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found",
+    "verdict": "PASS (spend refused)",
+    "explorer": "https://explore.qore.network/tx/224F2151D9F4E4B9BC46F58477A3A9041651F7F88DD88EB80A2FC3B92FDFB606"
+  },
+  {
+    "step": "A2-close-window-refused",
+    "at": "2026-11-29T03:07:04.242Z",
+    "hash": null,
+    "code": 4,
+    "codespace": "sdk",
+    "height": null,
+    "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": true,
+    "limiterHit": true,
+    "verdict": "PASS (refused)",
+    "explorer": null
+  },
+  {
+    "step": "A3-griefing-revoke",
+    "at": "2026-11-29T03:07:08.643Z",
+    "hash": "591C09EB8A461AA54513569EC4EEC2DB536B4A53B8B7AE004A83C7E3E70DD0B8",
+    "code": 0,
+    "height": 10946051,
+    "gasUsed": "161077",
+    "rawLog": "",
+    "verdict": "PASS (revoke allowed — griefing, not theft; see threat model)",
+    "grantsBefore": 1,
+    "grantsAfter": 0,
+    "griefing": true,
+    "explorer": "https://explore.qore.network/tx/591C09EB8A461AA54513569EC4EEC2DB536B4A53B8B7AE004A83C7E3E70DD0B8"
+  },
+  {
+    "step": "A3-restore-good",
+    "at": "2026-11-29T03:07:11.554Z",
+    "hash": "FC1A2CEFC165C4D7DC2CB3F8DF005639629F50F5A99CCA67B845E177A25DDEC3",
+    "code": 0,
+    "height": 10946054,
+    "gasUsed": "186123",
+    "rawLog": "",
+    "verdict": "PASS (grant restored)",
+    "explorer": "https://explore.qore.network/tx/FC1A2CEFC165C4D7DC2CB3F8DF005639629F50F5A99CCA67B845E177A25DDEC3"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T03:07:11.557Z",
+    "a1": true,
+    "a2": true,
+    "a3": true,
+    "a3Restore": true
   }
 ]

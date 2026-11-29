@@ -1,0 +1,19 @@
+{
+  "project": "clawback",
+  "version": "decision-v1",
+  "probe": "P0.1-fresh-2026-11-29",
+  "decision": "revoke",
+  "rule": "unknown-grantee",
+  "granter": "qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz",
+  "grantee": "qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l",
+  "msgTypeUrl": "/cosmos.bank.v1beta1.MsgSend",
+  "revokeTx": "C42BE99E12A4D9B5B7D6CCA00693E326AF529D91C2331CD34CC5F40D4981BA88",
+  "revokeHeight": 10945919,
+  "canonical": "{\"project\":\"clawback\",\"version\":\"decision-v1\",\"probe\":\"P0.1-fresh-2026-11-29\",\"decision\":\"revoke\",\"rule\":\"unknown-grantee\",\"granter\":\"qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz\",\"grantee\":\"qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l\",\"msgTypeUrl\":\"/cosmos.bank.v1beta1.MsgSend\",\"revokeTx\":\"C42BE99E12A4D9B5B7D6CCA00693E326AF529D91C2331CD34CC5F40D4981BA88\",\"revokeHeight\":10945919}",
+  "decisionHash": "0x26b32a0a1f44d484a0a268261e54a9fc8a099cac74ac0073576b14464988ac24",
+  "anchorTx": "0xb579068acb17db424d4c50770b400781f828a68d122fe1de4a0a0b816b7c6a6e",
+  "anchorBlock": "10946058",
+  "gasUsed": "100000",
+  "decisionLog": "0xc092e988f05e5edafc7b8daac95034b61805179f",
+  "explorer": "https://explore.qore.network/tx/0xb579068acb17db424d4c50770b400781f828a68d122fe1de4a0a0b816b7c6a6e"
+}
