@@ -27,10 +27,23 @@ export const MSG_REVOKE_BYTES: number[] = Array.from(
   new TextEncoder().encode(MSG_REVOKE_TYPE_URL),
 );
 
+/** Default fetch timeout (pro-max: never hang the UI on a dead API).
+    Callers may pass their own signal instead; otherwise every chain
+    fetch aborts after 20 s and the UI falls back to the snapshot. */
+const FETCH_TIMEOUT_MS = 20_000;
+
+function withDefaultTimeout(signal?: AbortSignal): { signal: AbortSignal; clear: () => void } {
+  if (signal) return { signal, clear: () => undefined };
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), FETCH_TIMEOUT_MS);
+  return { signal: c.signal, clear: () => clearTimeout(t) };
+}
+
 /** Fetch live AI stats through the same-origin proxy (/api/qore). Returns null on any failure. */
 export async function fetchLiveStats(signal?: AbortSignal): Promise<AiStats | null> {
+  const { signal: sig, clear } = withDefaultTimeout(signal);
   try {
-    const res = await fetch('/api/qore/qorechain/ai/v1/stats', { signal });
+    const res = await fetch('/api/qore/qorechain/ai/v1/stats', { signal: sig });
     if (!res.ok) return null;
     const json = await res.json();
     const s = json.stats ?? json;
@@ -45,6 +58,8 @@ export async function fetchLiveStats(signal?: AbortSignal): Promise<AiStats | nu
     };
   } catch {
     return null;
+  } finally {
+    clear();
   }
 }
 
@@ -58,7 +73,9 @@ export interface AuthzGrantRow {
 
 /** Fetch authz grants for a granter address through the proxy. Throws with a plain message on failure. */
 export async function fetchGrants(granter: string, signal?: AbortSignal): Promise<AuthzGrantRow[]> {
-  const res = await fetch(`/api/qore/cosmos/authz/v1beta1/grants/granter/${encodeURIComponent(granter)}`, { signal });
+  const { signal: sig, clear } = withDefaultTimeout(signal);
+  try {
+    const res = await fetch(`/api/qore/cosmos/authz/v1beta1/grants/granter/${encodeURIComponent(granter)}`, { signal: sig });
   if (!res.ok) throw new Error(`Chain returned HTTP ${res.status}`);
   const json = await res.json();
   const grants = Array.isArray(json.grants) ? json.grants : [];
@@ -78,6 +95,15 @@ export async function fetchGrants(granter: string, signal?: AbortSignal): Promis
       expiration: typeof g.expiration === 'string' ? g.expiration : undefined,
     };
   });
+  } catch (e) {
+    // A timeout is a plain-English error, not a DOMException name.
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Lookup timed out after 20 s — the chain API may be unreachable');
+    }
+    throw e;
+  } finally {
+    clear();
+  }
 }
 
 export const EXPLORER_TX = (hash: string) => `https://explore.qore.network/tx/${hash}`;

@@ -29,6 +29,34 @@ export default function Dashboard() {
   const [pauseOpen, setPauseOpen] = useState(false);
   const [paused, setPaused] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const pauseBtnRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const prevPauseOpen = useRef(false);
+
+  // Pro-max dialog-focus: when the pause sheet closes, focus returns to
+  // the button that opened it.
+  useEffect(() => {
+    if (prevPauseOpen.current && !pauseOpen) pauseBtnRef.current?.focus();
+    prevPauseOpen.current = pauseOpen;
+  }, [pauseOpen]);
+
+  // Pro-max dialog-focus: trap Tab inside the pause sheet while it is open.
+  const onSheetKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab') return;
+    const els = sheetRef.current?.querySelectorAll<HTMLElement>(
+      'button, a[href], summary, [tabindex]:not([tabindex="-1"])',
+    );
+    if (!els || els.length === 0) return;
+    const first = els[0];
+    const last = els[els.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -68,10 +96,11 @@ export default function Dashboard() {
   const s = stats.data;
   return (
     <div className="min-h-screen bg-paper text-ink" data-testid="dashboard">
-      <header className="sticky top-0 z-40 border-b border-hairline bg-surface/95">
+      <a href="#main" className="cb-skip">Skip to content</a>
+      <header className="border-b border-hairline bg-surface/95">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-[var(--cb-gut)] py-3">
           <Link to="/" className="flex items-center gap-2 font-display text-[20px] font-black tracking-tight text-ink no-underline" data-testid="brand-home">
-            <ClawMark /> Clawback
+            <ClawMark /> <span className="max-[479px]:sr-only">Clawback</span>
           </Link>
           <nav className="flex items-center gap-4 text-[15px] font-semibold" aria-label="App">
             <span className="hidden items-center gap-2 md:flex" aria-current="page">Dashboard</span>
@@ -80,17 +109,29 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1200px] px-[var(--cb-gut)] py-10">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-[1200px] px-[var(--cb-gut)] py-10">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="font-display text-[clamp(34px,5vw,56px)] font-black leading-[1.02] tracking-tight">Your grants, watched.</h1>
+            {/* Agent status, visible at first glance — the one state that
+                matters before anything else on this page. */}
+            <p className="mt-3 flex items-center gap-2 text-[15px] font-semibold" role="status" data-testid="agent-status">
+              <span className={`inline-block h-2.5 w-2.5 rounded-full ${paused ? 'bg-claw' : 'bg-kept'}`} aria-hidden />
+              Agent status: {paused ? 'Paused' : 'Watching'}
+            </p>
             <p className="mt-3 max-w-[620px] text-[17px] text-inksoft">
               The agent watches grants where you are the granter and revokes the ones that break
               your rules. It holds one authorisation only — revoke — and it can never spend.
             </p>
+            <p className="mt-3 max-w-[620px] text-[14px] text-inksoft">
+              Scope: revokes authz grants and feegrants only. It cannot close EVM windows or
+              remove EIP-7702 delegations — those need your own signature.{' '}
+              <Link to="/#run" className="text-claw underline">How to grant the agent</Link>
+            </p>
           </div>
           <button
             type="button"
+            ref={pauseBtnRef}
             onClick={() => setPauseOpen(true)}
             className="cb-btn cb-btn--dark"
             data-testid="pause-agent"
@@ -188,16 +229,24 @@ export default function Dashboard() {
                   <Tag kind="LIVE" /> No authz grants found for this address. That is a clean result — nothing to revoke.
                 </p>
               ) : (
-                <ul className="space-y-3">
-                  {lookup.grants.map((g, i) => (
-                    <li key={i} className="rounded-[12px] border border-hairline bg-surface p-4">
-                      <p className="cb-mono text-[14px]"><strong>grantee:</strong> {g.grantee}</p>
-                      <p className="cb-mono text-[14px]"><strong>type:</strong> {g.authorizationType}</p>
-                      {g.msgTypeUrl && <p className="cb-mono text-[14px]"><strong>msg:</strong> {g.msgTypeUrl}</p>}
-                      {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  {/* Grant state at a glance: grants present in the query
+                      are live — a revoked grant disappears from the list. */}
+                  <p className="rounded-[12px] border border-hairline bg-surface p-4" role="status" data-testid="grants-summary">
+                    <Tag kind="LIVE" /> {lookup.grants.length} live grant{lookup.grants.length === 1 ? '' : 's'} found — each is
+                    active until revoked or expired. A revoked grant disappears from this list.
+                  </p>
+                  <ul className="mt-3 space-y-3">
+                    {lookup.grants.map((g, i) => (
+                      <li key={i} className="rounded-[12px] border border-hairline bg-surface p-4">
+                        <p className="cb-mono text-[14px]"><strong>grantee:</strong> {g.grantee}</p>
+                        <p className="cb-mono text-[14px]"><strong>type:</strong> {g.authorizationType}</p>
+                        {g.msgTypeUrl && <p className="cb-mono text-[14px]"><strong>msg:</strong> {g.msgTypeUrl}</p>}
+                        {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </div>
           )}
@@ -274,11 +323,13 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
           role="presentation"
         >
           <div
+            ref={sheetRef}
             className="w-full max-w-[560px] rounded-t-[20px] bg-surface p-6 sm:rounded-[20px]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="pause-title"
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={onSheetKeyDown}
           >
             <h2 id="pause-title" className="text-[22px] font-black">Pause the agent?</h2>
             <p className="mt-2 text-inksoft">
