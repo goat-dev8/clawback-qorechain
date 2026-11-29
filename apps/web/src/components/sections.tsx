@@ -133,7 +133,7 @@ export function Story({ steps }: { steps: StoryStep[] }) {
             </div>
           </div>
           <div className="flex items-center">
-            <div className="w-full rounded-[20px] border border-hairline bg-surface p-6 shadow-[0_2px_24px_rgba(23,19,12,0.06)]" data-testid="story-panel">
+            <div className="w-full rounded-[20px] border border-hairline bg-surface p-8 shadow-[0_2px_24px_rgba(23,19,12,0.06)]" data-testid="story-panel">
               <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-inksoft">Live preview · step {step + 1} of {steps.length}</p>
               <p className="cb-mono mt-4 whitespace-pre-wrap break-all text-[15px] leading-relaxed">{steps[step].panel}</p>
               <p className="mt-4 text-[14px] text-inksoft">
@@ -199,7 +199,7 @@ export function Shatter() {
           </p>
         </div>
       </div>
-      <div className="mt-8 rounded-[16px] border border-hairline bg-surface p-6">
+      <div className="mt-8 rounded-[16px] border border-hairline bg-surface p-5">
         <h3 className="text-[18px] font-bold">What Clawback cannot do — stated plainly</h3>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-inksoft">
           <li>It cannot close an open EVM window or remove an EIP-7702 delegation. Those need your own signature.</li>

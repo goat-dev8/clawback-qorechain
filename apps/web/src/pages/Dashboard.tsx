@@ -92,7 +92,7 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => setPauseOpen(true)}
-            className="cb-btn cb-btn--ghost"
+            className="cb-btn cb-btn--dark"
             data-testid="pause-agent"
             disabled={paused}
           >
@@ -106,7 +106,8 @@ export default function Dashboard() {
           </p>
         )}
 
-        {/* Live strip */}
+        {/* Live strip: four chain counters, one source tag for the whole strip
+            (not one per card — the repetition was clutter, not information). */}
         <section className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4" aria-label="Chain AI statistics">
           {[
             { label: 'Transactions routed', value: s.txs_routed },
@@ -119,11 +120,11 @@ export default function Dashboard() {
                 <Count to={c.value} />
               </p>
               <p className="mt-2 text-[14px] font-semibold">{c.label}</p>
-              {stats.source === 'live' ? <Tag kind="LIVE" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}
             </div>
           ))}
         </section>
         <p className="mt-3 text-[14px] text-inksoft">
+          {stats.source === 'live' ? <Tag kind="LIVE" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}{' '}
           Chain-reported counters only. The chain flags transactions but takes no action on them
           (rejected is 0 by design). The flag count is not protection.
         </p>
@@ -155,7 +156,23 @@ export default function Dashboard() {
             <button type="submit" className="cb-btn cb-btn--primary" disabled={lookup.state === 'loading'} data-testid="lookup-grants">
               {lookup.state === 'loading' ? 'Reading…' : 'Read live grants'}
             </button>
+            <button
+              type="button"
+              className="cb-btn cb-btn--ghost"
+              data-testid="sample-address"
+              onClick={() => {
+                setAddress('qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m');
+              }}
+            >
+              Use a real testnet address
+            </button>
           </form>
+          <p className="mt-2 text-[13px] text-inksoft">
+            Sample address <span className="cb-mono">qor1f5yzt…60x2m</span> is the poster of real
+            testnet transaction <span className="cb-mono">60F48A26…</span> —{' '}
+            <Tag kind="RECORDED" title="Address taken from a real transaction in public/snapshot.json" />{' '}
+            it shows the live lookup path working against the chain, even when that account holds no grants.
+          </p>
           {lookup.state === 'error' && (
             <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
               Live lookup failed: {lookup.error}. The chain API may be unreachable from this browser
@@ -231,7 +248,7 @@ export default function Dashboard() {
             Every decision is hashed and logged. Sample entry —{' '}
             <Tag kind="RECORDED" title="Sample entry in public/snapshot.json" />
           </p>
-          <div className="mt-4 overflow-x-auto rounded-[12px] bg-dark p-5 text-white" data-dark>
+          <div className="mt-4 overflow-x-auto rounded-[16px] bg-dark p-5 text-white" data-dark>
             <p className="cb-mono whitespace-pre-wrap text-[13px] leading-relaxed">{`decision: revoke
 grantee:  qore1unknown
 rule:      unknown-grantee

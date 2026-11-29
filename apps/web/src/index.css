@@ -104,6 +104,14 @@ body {
 .cb-btn--light { background: #fcfaf5; color: #16130f; }
 .cb-btn--light::before { background: #b3271e; }
 .cb-btn--light:hover { color: #fcfaf5; }
+.cb-btn--dark { background: #17130c; color: #fcfaf5; }
+.cb-btn--dark::before { background: #000000; }
+.cb-btn--dark:hover { color: #fcfaf5; }
+/* Visible focus state on every interactive element (keyboard users). */
+.cb-btn:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 2px solid #b3271e;
+  outline-offset: 2px;
+}
 .cb-btn__arrow { transition: transform 0.35s var(--cb-ease); display: inline-block; }
 .cb-btn:hover .cb-btn__arrow { transform: translateX(3px); }
 

@@ -57,7 +57,8 @@
   eye: zero text, zero garbled artefacts), used as the dark-stage and closing
   CTA backdrop only. Never an AI UI screenshot, never a hero image.
 - **React Bits (MIT + Commons Clause — ideas only, re-implemented):** Split
-  Text → the word-by-word `Rise` headline; Count Up → the `Count` counters;
+  Text → the word-by-word `Rise` headline; Count Up → `Count` (now renders
+  the exact value instantly — no count-up, so numbers never disagree);
   Scroll Reveal / Scroll Float → `whileInView` reveals and the linear
   scroll-scrubbed sections; Stroke Text → the REVOKED stamp that draws its
   outline, then floods with fill. Every pointer-dependent idea on the page
@@ -94,9 +95,13 @@ this workspace. What is deliberately NOT here, by binding rule:
 What is Clawback's own, built from its real data:
 
 - **The claw ByteField:** the 31 bytes of `/cosmos.authz.v1beta1.MsgRevoke`
-  as tappable cells over three hand-drawn claw strokes. Hover/focus
+  as tappable cells in normal flow under a claw strip. Hover/focus
   inspects one byte's hex (`byte # · 0xHEX`); scrolling scatters the cells
-  like a grant being torn apart.
+  like a grant being torn apart. The caption can never be covered: strip,
+  grid and caption are stacked in flow, caption paints above scattered cells.
+- **The proof wall:** one static list of the 8 real testnet transaction
+  hashes, each linking to the explorer exactly once — not a marquee, no
+  duplication.
 - **The threat shatter:** on scroll, the old grant's words
   ("SendAuthorization · no limit · unknown grantee · still live") disperse
   and fade while the revoke-only rule card holds steady.
@@ -109,32 +114,46 @@ What is Clawback's own, built from its real data:
 
 1. **Artefact hero** — asymmetric editorial split (headline left, ByteField
    right), huge bold headline, 2 CTAs max.
-2. **Live big-number strip** — calm full-width hairline strip, tabular-nums
-   counters, one honesty note.
-3. **Pinned scroll story** — ~300vh sticky track, steps advance left, live
-   grant preview right, scaleY progress bar.
-4. **Before/after shatter** — 50/50 contrast: dark brittle legacy card whose
+2. **Proof first** — one static 2-column list of the 8 real recorded tx
+   hashes, each linked to the explorer exactly once (evidence before story).
+3. **Before/after shatter** — 50/50 contrast: dark brittle legacy card whose
    words disperse on scroll vs the steady revoke-only rule card.
-5. **Full-bleed dark contrast stage** — dark basalt texture backdrop, the
+4. **Full-bleed dark contrast stage** — dark basalt texture backdrop, the
    revoke SVG diagram (claw swipe → torn grant → REVOKED stamp → hash chain,
-   drawn once on entry) beside the live decision-log panel.
-6. **Proof wall / dual marquee** — two opposing marquees of real clickable
-   tx hashes + editorial test-count sentence.
+   drawn once on entry) full-width below the decision-log panel.
+5. **Chain context, one quiet sentence** — the four AI counters as a single
+   sourced sentence with a link, not a number grid.
+6. **Pinned scroll story** — ~300vh sticky track, steps advance left, live
+   grant preview right, scaleY progress bar. Late in the arc, not second.
 7. **Checklist + CLI receipt** — self-drawing SVG checkmarks left, monospace
    verification receipt right.
 8. **Expanding inset CTA → minimal footer** — accent card that scales in
    from an inset on scroll, then a 3-column footer with the scope disclaimer.
 
 No two centred-heading grids, no two dark bands, no two heavy tables in a
-row. The revoke drawing lives ONLY in section 5 — there is no second pinned
-scroll scene anywhere on the page.
+row. The revoke drawing lives ONLY in section 4 — there is no second pinned
+scroll scene anywhere on the page. The arc order itself is Clawback-only:
+proof leads, the story comes late, the stats are a sentence.
+
+## Card system (one system, three tiers — 29 Nov 2026)
+
+- **Tier A, feature panels:** `rounded-[20px] p-8` — shatter cards, hero
+  ByteField card, story preview panel.
+- **Tier B, standard cards:** `rounded-[16px] p-5` — decision-log panels,
+  CLI receipt, dashboard stat cards.
+- **Tier C, list rows:** `rounded-[12px] p-4` — grant/decision rows, notices.
+- Buttons: one primary per view (claw red), secondary ghost, agent-danger
+  actions solid ink (`cb-btn--dark`); every interactive element has a
+  visible `:focus-visible` outline. No ghost-everywhere buttons.
 
 - **The revoke diagram (`src/components/revoke-motion.tsx`):** claw swipe,
   torn grant card, REVOKED stamp that draws then floods, three-link
   decision-log hash chain from real recorded hashes. Plays once on entry;
   reduced motion shows the finished state.
-- **The proof wall:** dual marquees of real testnet transaction hashes,
-  each linking to the explorer — not decorative, clickable records.
+- **Numbers:** `Count` renders the exact value instantly — no count-up.
+  The old 1.6s count-up (restarted from 0 on every live poll) showed a
+  different number in the strip from the hero line; one number, one source,
+  agreeing at every instant.
 
 ## Scope honesty (shown on the landing page, first screen of the app)
 

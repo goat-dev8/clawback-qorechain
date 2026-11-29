@@ -129,7 +129,7 @@ export default function Landing() {
               </span>
             </p>
           </div>
-          <div className="flex flex-col items-center justify-center rounded-[20px] border border-hairline bg-surface p-6">
+          <div className="flex flex-col items-center justify-center rounded-[20px] border border-hairline bg-surface p-8">
             <ByteField bytes={MSG_REVOKE_BYTES} />
             <p className="mt-2 max-w-[380px] text-center text-[14px] text-inksoft">
               The hero is built from the real thing: the 31 bytes of the message type the agent
@@ -190,7 +190,7 @@ export default function Landing() {
                 a signed log. Anyone can recompute the hash and check the entry.
               </p>
             </div>
-            <div className="rounded-[16px] border border-white/15 bg-darksoft p-6">
+            <div className="rounded-[16px] border border-white/15 bg-darksoft p-5">
               <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">Decision log · sample entry</p>
               <pre className="cb-mono mt-4 whitespace-pre-wrap text-[13px] leading-relaxed text-white/90">{`{
   "decision": "revoke",
@@ -259,7 +259,7 @@ export default function Landing() {
             ))}
           </div>
         </div>
-        <div className="rounded-[16px] bg-dark p-6 text-white" data-dark>
+        <div className="rounded-[16px] bg-dark p-5 text-white" data-dark>
           <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">CLI receipt · run these yourself</p>
           <pre className="cb-mono mt-4 whitespace-pre-wrap text-[13px] leading-relaxed text-white/90">{`# AI stats (chain-reported)
 curl -s https://api-testnet.qore.host/qorechain/ai/v1/stats
