@@ -47,6 +47,21 @@ describe('decideGrant — rules engine', () => {
     expect(decideGrant(g, policy).decision).toBe('keep');
   });
 
+  it('walkthrough: the probe-run good grant is kept and the unknown one revoked (one rule, one policy)', () => {
+    // Regression test for the /app contradiction: the walkthrough and the
+    // decisions must agree, because both read the same grants under the
+    // same policy. The good grantee is allow-listed; the unknown one is
+    // not. These are the real probe-run grants (29 Nov 2026).
+    const walkthroughPolicy = { ...DEFAULT_POLICY, allowList: ['qor1h3y6anqt9ptsft95xeuvluqvdy7909f4lk9prn'] };
+    const good: GrantInput = { kind: 'authz', grantee: 'qor1h3y6anqt9ptsft95xeuvluqvdy7909f4lk9prn', msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend', limitUqor: 50_000 };
+    const bad: GrantInput = { kind: 'authz', grantee: 'qor1xstz3mw6nrk9ttwu5z2gj7qnj5agckgw8kzh2s', msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend', limitUqor: 100_000 };
+    expect(decideGrant(good, walkthroughPolicy).decision).toBe('keep');
+    expect(decideGrant(good, walkthroughPolicy).hits).toHaveLength(0);
+    const out = decideGrant(bad, walkthroughPolicy);
+    expect(out.decision).toBe('revoke');
+    expect(out.hits.map((h) => h.rule)).toEqual(['unknown-grantee', 'send-to-unknown']);
+  });
+
   it('explains decisions in plain English with the rule names', () => {
     const g: GrantInput = { kind: 'authz', grantee: 'qore1unknown', msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend' };
     const out = decideGrant(g, policy);

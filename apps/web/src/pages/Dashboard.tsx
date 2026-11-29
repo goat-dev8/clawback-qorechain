@@ -1,25 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { EXPLORER_TX, SNAPSHOT, fetchGrants, fetchLiveStats, type AiStats, type AuthzGrantRow } from '../lib/data';
-import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput } from '../lib/rules';
+import { EXPLORER_TX, SNAPSHOT, fetchGrants, fetchLiveStats, formatCaptured, formatClock, getLiveFetchedAt, type AiStats, type AuthzGrantRow } from '../lib/data';
+import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput, type OwnerPolicy } from '../lib/rules';
 import { Count, Tag } from '../components/primitives';
 import { ClawMark } from '../components/sections';
 
-/** Walkthrough grants — clearly labelled ILLUSTRATION, not live chain data. */
-const SAMPLE_GRANTS: { grantee: string; type: string; limit: string; status: 'kept' | 'revoked' }[] = [
-  { grantee: 'qore1legit…7x2m', type: 'SendAuthorization · MsgSend', limit: '0.1 QOR', status: 'kept' },
-  { grantee: 'qore1unknown…9f4k', type: 'SendAuthorization · MsgSend', limit: 'no limit', status: 'revoked' },
+/** The two REAL grants from the probe run (29 Nov 2026, heights
+    10940996–10940998) — one list read by BOTH the walkthrough and the
+    Decisions section below, decided by ONE rule under ONE policy.
+    The good grantee is on the owner's allow-list (that is what "legit"
+    means) → Kept. The bad grantee is not on the allow-list → Revoke
+    (unknown-grantee, send-to-unknown). The walkthrough status is
+    COMPUTED by decideGrant, never hardcoded, so the two sections can
+    never disagree again.
+    Root cause of the old contradiction: the sample used truncated
+    fake-prefix addresses (qore1legit… / qore1unknown…) that matched
+    nothing in the allow-list (which was empty), so the engine revoked
+    the "legit" grant while the walkthrough hardcoded Kept. */
+const GOOD_GRANTEE = 'qor1h3y6anqt9ptsft95xeuvluqvdy7909f4lk9prn';
+const BAD_GRANTEE = 'qor1xstz3mw6nrk9ttwu5z2gj7qnj5agckgw8kzh2s';
+const WALKTHROUGH_POLICY: OwnerPolicy = { ...DEFAULT_POLICY, allowList: [GOOD_GRANTEE] };
+
+const SAMPLE_GRANTS: (GrantInput & { limit: string; grantTx: string; grantHeight: number })[] = [
+  { kind: 'authz', grantee: GOOD_GRANTEE, msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend', limitUqor: 50_000, limit: '0.05 QOR', grantTx: '42458AB762AABA74E7EE12D4425E1819718DE3FA7ED0B1974C698F672356E0A5', grantHeight: 10940998 },
+  { kind: 'authz', grantee: BAD_GRANTEE, msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend', limitUqor: 100_000, limit: '0.1 QOR', grantTx: '5071778141468BC0A84D5C8A2497FA5F4D4EC36B2E402973A4356B0CE0EA2E94', grantHeight: 10940996 },
 ];
 
-const SAMPLE_DECISIONS: GrantInput[] = [
-  { kind: 'authz', grantee: 'qore1legit…7x2m', msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend', limitUqor: 100_000 },
-  { kind: 'authz', grantee: 'qore1unknown…9f4k', msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend', limitUqor: null },
-];
+const truncAddr = (a: string) => `${a.slice(0, 9)}…${a.slice(-5)}`;
 
 export default function Dashboard() {
-  const [stats, setStats] = useState<{ data: AiStats; source: 'live' | 'snapshot' }>({
+  const [stats, setStats] = useState<{ data: AiStats; source: 'live' | 'snapshot'; fetchedAt: number | null }>({
     data: SNAPSHOT.stats,
     source: 'snapshot',
+    fetchedAt: null,
   });
   const [address, setAddress] = useState('');
   const [lookup, setLookup] = useState<{ state: 'idle' | 'loading' | 'done' | 'error'; grants: AuthzGrantRow[]; error?: string }>({
@@ -61,7 +74,7 @@ export default function Dashboard() {
   useEffect(() => {
     let alive = true;
     fetchLiveStats().then((next) => {
-      if (alive && next) setStats({ data: next, source: 'live' });
+      if (alive && next) setStats({ data: next, source: 'live', fetchedAt: getLiveFetchedAt() });
     });
     return () => {
       alive = false;
@@ -150,26 +163,30 @@ export default function Dashboard() {
         {/* Live strip: four chain counters, one source tag for the whole strip
             (not one per card — the repetition was clutter, not information). */}
         <section className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4" aria-label="Chain AI statistics">
-          {[
-            { label: 'Transactions routed', value: s.txs_routed },
-            { label: 'Transactions flagged', value: s.txs_flagged },
-            { label: 'Transactions rejected', value: s.txs_rejected },
-            { label: 'Contracts scored', value: s.contracts_scored },
-          ].map((c) => (
+          {(
+            [
+              { label: 'Transactions routed', value: s.txs_routed },
+              { label: 'Transactions flagged', value: s.txs_flagged },
+              { label: 'Transactions rejected', value: s.txs_rejected, note: '0 by design — the chain reports flags but takes no action' },
+              { label: 'Contracts scored', value: s.contracts_scored, note: '0 — the chain reports none scored' },
+            ] as { label: string; value: number; note?: string }[]
+          ).map((c) => (
             <div key={c.label} className="rounded-[16px] border border-hairline bg-surface p-5">
               <p className="cb-num font-display text-[32px] font-black leading-none">
                 <Count to={c.value} />
               </p>
               <p className="mt-2 text-[14px] font-semibold">{c.label}</p>
+              {c.note && <p className="mt-1 text-[12px] leading-snug text-inksoft">{c.note}</p>}
             </div>
           ))}
         </section>
         <p className="mt-3 text-[14px] text-inksoft">
           <span className="mr-2 inline-block w-[144px] shrink-0 align-middle">
-            {stats.source === 'live' ? <Tag kind="LIVE" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}
+            {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClock(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
           </span>{' '}
           Chain-reported counters only. The chain flags transactions but takes no action on them
           (rejected is 0 by design). The flag count is not protection.
+          {stats.source === 'live' && stats.fetchedAt ? ` Live as of ${formatClock(stats.fetchedAt)}.` : ''}
         </p>
 
         {/* Grants lookup */}
@@ -252,20 +269,34 @@ export default function Dashboard() {
           )}
 
           <h3 className="mt-8 text-[18px] font-bold">
-            Walkthrough: two grants <Tag kind="ILLUSTRATION" title="Walkthrough example, not live chain data" />
+            Walkthrough: two grants <Tag kind="RECORDED" title="Real grants from the probe run, 29 Nov 2026 (heights 10940996–10940998); each status is computed by the rules engine, not typed in" />
           </h3>
+          <p className="mt-1 text-[14px] text-inksoft">
+            The good grantee is on the owner's allow-list; the unknown one is not. One rule,
+            applied the same way here and in Decisions below.
+          </p>
           <ul className="mt-3 space-y-3">
-            {SAMPLE_GRANTS.map((g) => (
-              <li key={g.grantee} className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-hairline bg-surface p-4">
-                <div>
-                  <p className="cb-mono text-[15px] font-bold">{g.grantee}</p>
-                  <p className="cb-mono text-[14px] text-inksoft">{g.type} · limit {g.limit}</p>
-                </div>
-                <span className={`rounded-full px-3 py-1 text-[13px] font-bold ${g.status === 'kept' ? 'bg-[#e7f2ea] text-kept' : 'bg-[#fbeae8] text-claw'}`}>
-                  {g.status === 'kept' ? 'Kept' : 'Revoked'}
-                </span>
-              </li>
-            ))}
+            {SAMPLE_GRANTS.map((g) => {
+              const outcome = decideGrant(g, WALKTHROUGH_POLICY);
+              return (
+                <li key={g.grantee} className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-hairline bg-surface p-4">
+                  <div>
+                    <p className="cb-mono text-[15px] font-bold" title={g.grantee}>{truncAddr(g.grantee)}</p>
+                    <p className="cb-mono text-[14px] text-inksoft">SendAuthorization · MsgSend · limit {g.limit}</p>
+                    <p className="mt-1 text-[13px] text-inksoft">
+                      Grant tx{' '}
+                      <a className="cb-mono text-claw underline" href={EXPLORER_TX(g.grantTx)} target="_blank" rel="noreferrer">
+                        {g.grantTx.slice(0, 8)}…
+                      </a>{' '}
+                      · height {g.grantHeight}
+                    </p>
+                  </div>
+                  <span className={`rounded-full px-3 py-1 text-[13px] font-bold ${outcome.decision === 'keep' ? 'bg-[#e7f2ea] text-kept' : 'bg-[#fbeae8] text-claw'}`}>
+                    {outcome.decision === 'keep' ? 'Kept' : 'Revoked'}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </section>
 
@@ -273,16 +304,22 @@ export default function Dashboard() {
         <section className="mt-10" aria-label="Decisions">
           <h2 className="text-[24px] font-black">Decisions</h2>
           <p className="mt-1 text-inksoft">
-            Rules run first; the plain-English summary is written for you. Walkthrough examples —{' '}
-            <Tag kind="ILLUSTRATION" title="Walkthrough decisions computed by the rules engine in src/lib/rules.ts" />
+            Rules run first; the plain-English summary is written for you. Computed by the rules
+            engine from the same two probe-run grants above —{' '}
+            <Tag kind="RECORDED" title="Decisions computed by the rules engine in src/lib/rules.ts from the real probe-run grants" />
           </p>
           <ul className="mt-4 space-y-3">
-            {SAMPLE_DECISIONS.map((g) => {
-              const outcome = decideGrant(g, DEFAULT_POLICY);
+            {SAMPLE_GRANTS.map((g) => {
+              const outcome = decideGrant(g, WALKTHROUGH_POLICY);
               return (
                 <li key={g.grantee} className="rounded-[12px] border border-hairline bg-surface p-4">
-                  <p className="font-bold">{outcome.decision === 'revoke' ? 'Revoke' : 'Keep'} — <span className="cb-mono text-[15px]">{g.grantee}</span></p>
-                  <p className="mt-1 text-inksoft">{explainDecision(g, outcome)}</p>
+                  <p className="font-bold">{outcome.decision === 'revoke' ? 'Revoke' : 'Keep'} — <span className="cb-mono text-[15px]" title={g.grantee}>{truncAddr(g.grantee)}</span></p>
+                  {/* break-words: the plain-English summary prints the full
+                      44-char grantee address, one unbreakable token — at
+                      390px it overflowed the card (and the viewport) by
+                      17px. overflow-wrap breaks it only when it alone
+                      exceeds the line. */}
+                  <p className="mt-1 break-words text-inksoft">{explainDecision(g, outcome)}</p>
                   {outcome.hits.length > 0 && (
                     <p className="cb-mono mt-2 text-[13px] text-inksoft">rules hit: {outcome.hits.map((h) => h.rule).join(', ')}</p>
                   )}
@@ -309,8 +346,12 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             </a>
           </div>
           <p className="mt-3 text-[14px] text-inksoft">
-            No live revoke transaction exists yet — the agent probes are still running. When the
-            first real revoke lands, its hash will appear here, linked to the explorer.
+            First real revoke on testnet:{' '}
+            <a className="cb-mono text-claw underline" href={EXPLORER_TX('ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE')} target="_blank" rel="noreferrer">
+              P0.1 ED4B77B7…
+            </a>{' '}
+            (height 10941003) — the grant is gone, 1 → 0. The feegrant revoke (P0.2) is linked in
+            the adversarial report on the landing page.
           </p>
         </section>
       </main>
