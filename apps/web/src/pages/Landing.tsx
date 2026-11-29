@@ -1,9 +1,10 @@
-import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchLiveStats, type AiStats } from '../lib/data';
 import { Count, Rise, SvgCheck, Tag } from '../components/primitives';
 import { ByteField, Lattice } from '../components/canvas';
+import { RevokeDiagram } from '../components/revoke-motion';
+import { useLazyBackground } from '../components/lazy-bg';
 import { ExpandingCta, Nav, Shatter, Story } from '../components/sections';
 
 const STORY_STEPS = [
@@ -49,6 +50,7 @@ const CHECKS = [
 ];
 
 export default function Landing() {
+  const darkBg = useLazyBackground('/stage-bg.webp');
   const [stats, setStats] = useState<{ data: AiStats; source: 'live' | 'snapshot' }>({
     data: SNAPSHOT.stats,
     source: 'snapshot',
@@ -160,57 +162,49 @@ export default function Landing() {
       <Shatter />
 
       {/* 5 — Dark contrast stage: decision log */}
-      <section className="cb-cv bg-dark py-24 text-white" data-dark id="log">
-        <div className="mx-auto grid max-w-[1200px] gap-10 px-[var(--cb-gut)] md:grid-cols-2">
-          <div>
-            <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
-              Every decision leaves a record.
-            </h2>
-            <p className="mt-5 max-w-[480px] text-[17px] text-white/80">
-              Input data, rule hit, plain-English summary, and tx hash — hashed and written to
-              a signed log. Anyone can recompute the hash and check the entry.
-            </p>
-            <svg viewBox="0 0 320 120" className="mt-8 w-full max-w-[420px]" aria-hidden>
-              <motion.path
-                d="M20 100 C80 20 160 110 300 30"
-                fill="none"
-                stroke="#b3271e"
-                strokeWidth="3"
-                pathLength={1}
-                strokeDasharray="1 1"
-                initial={{ strokeDashoffset: 1 }}
-                whileInView={{ strokeDashoffset: 0 }}
-                viewport={{ once: true, amount: 0.5 }}
-                transition={{ duration: 1.4, ease: [0.65, 0, 0.35, 1] }}
-              />
-              <circle cx="20" cy="100" r="6" fill="#fcfaf5" />
-              <circle cx="300" cy="30" r="6" fill="#b3271e" />
-            </svg>
-            <p className="cb-mono text-[13px] text-white/60">owner grants → watcher flags → agent revokes → log hash</p>
-          </div>
-          <div className="rounded-[16px] border border-white/15 bg-darksoft p-6">
-            <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">Decision log · sample entry</p>
-            <pre className="cb-mono mt-4 whitespace-pre-wrap text-[13px] leading-relaxed text-white/90">{`{
+      <section ref={darkBg.ref} className="bg-dark py-24 text-white" data-dark id="log" style={darkBg.style}>
+        <div className="mx-auto max-w-[1200px] px-[var(--cb-gut)]">
+          <div className="grid gap-10 md:grid-cols-2">
+            <div>
+              <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
+                Every decision leaves a record.
+              </h2>
+              <p className="mt-5 max-w-[480px] text-[17px] text-white/80">
+                Input data, rule hit, plain-English summary, and tx hash — hashed and written to
+                a signed log. Anyone can recompute the hash and check the entry.
+              </p>
+            </div>
+            <div className="rounded-[16px] border border-white/15 bg-darksoft p-6">
+              <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">Decision log · sample entry</p>
+              <pre className="cb-mono mt-4 whitespace-pre-wrap text-[13px] leading-relaxed text-white/90">{`{
   "decision": "revoke",
   "granter": "qore1owner",
   "grantee": "qore1unknown",
   "msg_type_url": "/cosmos.authz.v1beta1.MsgRevoke",
   "rule": "unknown-grantee"
 }`}</pre>
-            <p className="cb-mono mt-4 text-[13px] text-white/80">
-              sha256{' '}
-              <span className="text-white">79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935</span>
-            </p>
-            <p className="mt-3 text-[14px] text-white/70">
-              <Tag kind="RECORDED" title="Sample entry in public/snapshot.json; hash computed locally with SHA-256" />{' '}
-              Sample entry — recompute it from the JSON in <span className="cb-mono">public/snapshot.json</span>.
-            </p>
+              <p className="cb-mono mt-4 text-[13px] text-white/80">
+                sha256{' '}
+                <span className="text-white">79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935</span>
+              </p>
+              <div className="mt-4">
+                <Tag kind="RECORDED" title="Sample entry in public/snapshot.json; hash computed locally with SHA-256" />
+                <p className="mt-2 text-[14px] leading-relaxed text-white/70">
+                  Sample entry — recompute it from the JSON in <span className="cb-mono">public/snapshot.json</span>.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-14">
+            <RevokeDiagram />
+            <p className="cb-mono mt-2 text-[13px] text-white/60">claw swipe → torn grant → REVOKED stamp → hash chain · drawn from real recorded hashes</p>
           </div>
         </div>
       </section>
 
-      {/* 6 — Proof wall / dual marquee */}
-      <section id="proof" className="cb-cv py-24">
+      {/* 6 — Proof wall: one static list, each real hash exactly once.
+          (The old dual marquee repeated every hash 4x in the DOM.) */}
+      <section id="proof" className="py-24">
         <div className="mx-auto max-w-[1200px] px-[var(--cb-gut)]">
           <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
             The chain is live. Here are its records.
@@ -220,34 +214,32 @@ export default function Landing() {
             ordinary chain transactions — not Clawback revocations. No revoke transaction exists yet:
             the agent probes are still running, and this page will say so until one lands.
           </p>
-        </div>
-        <div className="cb-marquee mt-10 space-y-3" aria-label="Recent chain transactions">
-          {[0, 1].map((row) => (
-            <div key={row} className="cb-marquee__track" style={row === 1 ? { animationDirection: 'reverse' } : undefined}>
-              {[...SNAPSHOT.recent_txs, ...SNAPSHOT.recent_txs].map((t, i) => (
+          <ul className="mt-10 grid gap-3 md:grid-cols-2" aria-label="Recent chain transactions">
+            {SNAPSHOT.recent_txs.map((t) => (
+              <li key={t.hash}>
                 <a
-                  key={`${row}-${i}`}
                   href={EXPLORER_TX(t.hash)}
                   target="_blank"
                   rel="noreferrer"
-                  className="cb-mono flex min-h-[44px] items-center gap-3 rounded-full border border-hairline bg-surface px-4 text-[13px] text-ink no-underline"
+                  title={t.hash}
+                  className="cb-mono flex min-h-[44px] items-center gap-3 rounded-[12px] border border-hairline bg-surface px-4 py-3 text-[13px] text-ink no-underline"
                 >
-                  <span className="text-claw">#{t.height}</span>
-                  <span>{t.hash.slice(0, 20)}…</span>
-                  <span className="text-kept">code {t.code}</span>
+                  <span className="shrink-0 text-claw">#{t.height}</span>
+                  <span className="min-w-0 flex-1 truncate">{t.hash.slice(0, 24)}…</span>
+                  <span className="shrink-0 text-kept">code {t.code}</span>
                 </a>
-              ))}
-            </div>
-          ))}
+              </li>
+            ))}
+          </ul>
+          <p className="pt-6 text-[14px] text-inksoft">
+            <Tag kind="RECORDED" title="Read from GET /cosmos/tx/v1beta1/txs on 29 Nov 2026; full list in public/snapshot.json" />{' '}
+            Click any hash to open it in the explorer.
+          </p>
         </div>
-        <p className="mx-auto max-w-[1200px] px-[var(--cb-gut)] pt-6 text-[14px] text-inksoft">
-          <Tag kind="RECORDED" title="Read from GET /cosmos/tx/v1beta1/txs on 29 Nov 2026; full list in public/snapshot.json" />{' '}
-          Click any hash to open it in the explorer.
-        </p>
       </section>
 
       {/* 7 — Checklist & receipt */}
-      <section id="verify" className="cb-cv mx-auto grid max-w-[1200px] gap-10 px-[var(--cb-gut)] pb-24 md:grid-cols-2">
+      <section id="verify" className="mx-auto grid max-w-[1200px] gap-10 px-[var(--cb-gut)] pb-24 md:grid-cols-2">
         <div>
           <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
             Verify it yourself.

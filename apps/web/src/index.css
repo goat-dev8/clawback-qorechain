@@ -153,20 +153,6 @@ body {
   .cb-nav__links, .cb-nav__net { display: none; }
 }
 
-/* ---- Marquee ---- */
-.cb-marquee { overflow: hidden; }
-.cb-marquee__track {
-  display: flex;
-  gap: 12px;
-  width: max-content;
-  animation: cb-marq 46s linear infinite;
-}
-.cb-marquee:hover .cb-marquee__track { animation-play-state: paused; }
-@keyframes cb-marq {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-
 /* ---- Lattice canvas ---- */
 .cb-lattice { position: absolute; inset: 0; width: 100%; height: 100%; }
 
@@ -187,7 +173,6 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .cb-marquee__track { animation: none; flex-wrap: wrap; width: auto; }
   .cb-dot { animation: none; }
   .cb-btn::before, .cb-btn__arrow { transition: none; }
 }
