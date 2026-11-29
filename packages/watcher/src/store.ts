@@ -27,6 +27,11 @@ export interface DecisionEntry {
   llmPrompt: string | null;
   aiFlagged: boolean;
   txHash: string | null;
+  /** EVM tx that anchored this decision's hash on DecisionLog, if any.
+   * Provenance metadata, NOT part of the hashed entry: the anchor
+   * commits to the hash computed BEFORE the anchor tx exists, so the
+   * stored hash must recompute without this field (see hashEntry). */
+  anchorTxHash: string | null;
   /** SHA-256 of the canonical JSON of this entry without `hash` itself. */
   hash: string;
 }
@@ -43,15 +48,24 @@ export function canonicalJson(value: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",")}}`;
 }
 
+/** Hash of a decision entry. `anchorTxHash` is provenance metadata and
+ * is EXCLUDED: the on-chain anchor commits to the hash computed before
+ * the anchor transaction exists, so the stored hash must recompute
+ * without it. Old entries (no anchorTxHash field) hash identically. */
 export function hashEntry(entry: Omit<DecisionEntry, "hash" | "id">): string {
-  return createHash("sha256").update(canonicalJson(entry), "utf8").digest("hex");
+  const { anchorTxHash: _anchor, ...hashed } = entry;
+  void _anchor;
+  return createHash("sha256").update(canonicalJson(hashed), "utf8").digest("hex");
 }
 
 export function buildDecisionEntry(
-  input: Omit<DecisionEntry, "id" | "ts" | "hash"> & { ts?: string },
+  input: Omit<DecisionEntry, "id" | "ts" | "hash" | "anchorTxHash"> & {
+    ts?: string;
+    anchorTxHash?: string | null;
+  },
 ): DecisionEntry {
   const ts = input.ts ?? new Date().toISOString();
-  const withoutHash = { ...input, ts };
+  const withoutHash = { ...input, anchorTxHash: input.anchorTxHash ?? null, ts };
   const hash = hashEntry(withoutHash);
   const id = `dec-${hash.slice(0, 12)}`;
   return { ...withoutHash, id, hash };

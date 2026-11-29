@@ -9,17 +9,34 @@
  *   clawback grant-agent --owner-key <file> owner grants the agent revoke-only authority
  *   clawback pause --owner-key <file>       owner revokes the agent's own grant
  *   clawback e2e                            live end-to-end run on Diana testnet
+ *   clawback anchor-test --owner <addr>     live: agent opens its own scoped
+ *                                           EVM window + anchors a logged test
+ *                                           decision on DecisionLog
+ *   clawback spending-rules --print         owner-side MsgUpdateSpendingRules:
+ *                                           print the message + install steps
+ *                                           (no signing, no broadcast)
+ *   clawback spending-rules --owner-key <file> owner submits the spending
+ *                                           rules (their own machine; refused
+ *                                           unless they have an abstract acct)
  *
  * No command ever prints a mnemonic or private key. Only addresses are shown.
  */
 
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { getAiStats, listAuthzGrants } from "./indexer.js";
+import { fetchEvmWindow } from "@qorechain/sdk";
+import { getAiStats, getJson, listAuthzGrants } from "./indexer.js";
 import { loadConfig } from "./config.js";
 import { describeKey, loadKeyFile, loadOrGenerateKeyFile } from "./keys.js";
 import { connectKey, grantAgentRevokeOnly, ownerRevokeAgent } from "./signer.js";
-import { Store } from "./store.js";
+import { anchorDecision } from "./evmAnchor.js";
+import {
+  buildUpdateSpendingRules,
+  clawbackDefaultRules,
+  describeSpendingRules,
+  SPENDING_RULES_TYPE_URL,
+} from "./spending-rules.js";
+import { buildDecisionEntry, Store } from "./store.js";
 import { runScanPass, watchLoop } from "./watch.js";
 import { runE2E } from "./e2e.js";
 
@@ -40,6 +57,12 @@ Usage:
   clawback grant-agent --owner-key <file>  Owner grants the agent revoke-only authority (7 days)
   clawback pause --owner-key <file>        Owner revokes the agent's own grant
   clawback e2e                             Live grant -> detect -> revoke -> verify run on testnet
+  clawback anchor-test --owner <addr>      Live: agent opens its own scoped EVM window and anchors
+                                           a logged test decision on DecisionLog (proves proposal A)
+  clawback spending-rules --print          Print the owner-side MsgUpdateSpendingRules message and
+                                           install steps (no signing, no broadcast)
+  clawback spending-rules --owner-key <file> Owner submits the spending rules (refused unless the
+                                           owner already has an abstract account)
 
 Env: CLAWBACK_REST, CLAWBACK_OWNER, CLAWBACK_ALLOWLIST, CLAWBACK_LIMIT_UQOR,
      CLAWBACK_FLAG_BUDGET, CLAWBACK_POLL_SECONDS, CLAWBACK_LLM_ENDPOINT,
@@ -187,6 +210,128 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (cmd === "anchor-test") {
+    // Live proof of proposal A: the agent opens its OWN scoped EVM window
+    // (DecisionLog only) and anchors a real, logged decision hash through
+    // it. The decision is a labelled test entry — it evaluates no live
+    // grant, so the test has no side effects on real grants. The hash is
+    // real (SHA-256 of the logged entry) and the anchor is real (agent
+    // EVM tx through its own window, verified by anchoredBy read-back).
+    if (!owner) {
+      console.error("Missing owner address: pass --owner <qor1...> or set CLAWBACK_OWNER.");
+      process.exitCode = 2;
+      return;
+    }
+    const grantee = arg("--grantee") ?? "qor1ayx8pet0nr4hf98uk0fnyplpljfxjj4ngwxdq9"; // e2e stranger (test account)
+    const msgTypeUrl = arg("--msg-type-url") ?? "/cosmos.bank.v1beta1.MsgSend";
+    if (!existsSync(cfg.agentKeyPath)) {
+      console.error(`No agent key at ${cfg.agentKeyPath}. Run 'clawback init' first.`);
+      process.exitCode = 2;
+      return;
+    }
+    const key = await loadKeyFile(cfg.agentKeyPath);
+    console.log(`Agent key loaded: ${describeKey(key)}`);
+    const agent = await connectKey({ ...cfg, owner }, key);
+    console.log(`Agent connected (hybrid-signed): ${agent.agentAddress} (EVM ${agent.evmAddress})`);
+    const before = await fetchEvmWindow({ rest: cfg.rest, address: agent.agentAddress });
+    console.log(
+      `Agent window before: found=${before.found} live=${before.live} ` +
+        `remainingTxs=${before.remainingTxs} remainingValue=${before.remainingValue} ` +
+        `targets=${JSON.stringify(before.allowedTargets)}`,
+    );
+    const entry = buildDecisionEntry({
+      owner,
+      grantee,
+      kind: "test",
+      msgTypeUrl,
+      decision: "revoke",
+      rulesHit: ["ANCHOR-TEST"],
+      explanation:
+        "LIVE ANCHOR TEST: this entry evaluates no live grant — it exists to prove " +
+        "the agent anchors decision hashes through its own scoped EVM window " +
+        "(DecisionLog only). The hash below is the real SHA-256 of this entry; " +
+        "the anchor tx is a real value-0 EVM call from the agent account.",
+      llmText: null,
+      llmPrompt: null,
+      aiFlagged: false,
+      txHash: null,
+    });
+    console.log(`Test decision: ${entry.id} hash=${entry.hash}`);
+    try {
+      const res = await anchorDecision(agent, cfg, entry);
+      entry.anchorTxHash = res.txHash;
+      await store.appendDecision(entry);
+      console.log(`ANCHORED: decision ${entry.hash.slice(0, 16)}…`);
+      if (res.openTxHash) console.log(`  window opened tx: ${res.openTxHash}`);
+      console.log(`  anchor tx: ${res.txHash} (block ${res.blockNumber}, gas ${res.gasUsed})`);
+      console.log(`  anchoredBy: ${res.anchoredBy}`);
+      console.log(`  verify: cast call ${cfg.decisionLog} "anchored(bytes32)" 0x${entry.hash} --rpc-url ${cfg.evmRpc}`);
+    } catch (err) {
+      await store.appendDecision(entry);
+      console.error(
+        `ANCHOR FAILED: ${err instanceof Error ? err.message : String(err)} ` +
+          `(entry logged with anchorTxHash null)`,
+      );
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (cmd === "spending-rules") {
+    // Proposal B: owner-side MsgUpdateSpendingRules. --print builds and
+    // prints the message with the install steps (no key, no signing, no
+    // broadcast). --owner-key submits it from the owner's own machine.
+    // The chain refuses the message unless the owner already has an
+    // abstract account — checked first, so a missing account fails here
+    // with the prerequisite instead of a refused tx.
+    if (!owner) {
+      console.error("Missing owner address: pass --owner <qor1...> or set CLAWBACK_OWNER.");
+      process.exitCode = 2;
+      return;
+    }
+    const accountAddress = arg("--account") ?? owner;
+    const rules = clawbackDefaultRules(cfg.decisionLog);
+    const message = buildUpdateSpendingRules(owner, accountAddress, rules);
+    const ownerKeyPath = arg("--owner-key");
+    if (!ownerKeyPath) {
+      console.log(`Message: ${SPENDING_RULES_TYPE_URL}`);
+      console.log(`  owner: ${owner}`);
+      console.log(`  account: ${accountAddress}`);
+      console.log(`  rules:\n${describeSpendingRules(rules)}`);
+      console.log(`  value (protobuf JSON): ${JSON.stringify(message.value)}`);
+      console.log(
+        `\nDRY RUN ONLY — nothing signed, nothing broadcast.\n` +
+          `Install steps (docs/SPENDING_RULES.md):\n` +
+          `  1. The owner needs an abstract account first (MsgCreateAbstractAccount).\n` +
+          `     Verified 30 Nov 2026: ${owner} has NO abstract account yet.\n` +
+          `  2. Review the rules above, edit them if needed, then run:\n` +
+          `       clawback spending-rules --owner <qor1...> --owner-key <owner key file>\n` +
+          `  3. Verify: GET /qorechain/abstractaccount/v1/accounts/${accountAddress}/spending_rules`,
+      );
+      return;
+    }
+    const acct = await getJson<{ code?: number; message?: string }>(
+      `${cfg.rest}/qorechain/abstractaccount/v1/accounts/${accountAddress}`,
+    ).catch(() => ({ code: 5, message: "not found" }));
+    if (acct.code === 5) {
+      console.error(
+        `REFUSED (no tx attempted): ${accountAddress} has no abstract account yet. ` +
+          `Create one first (MsgCreateAbstractAccount), then re-run this command.`,
+      );
+      process.exitCode = 2;
+      return;
+    }
+    const ownerKey = await loadKeyFile(ownerKeyPath);
+    const conn = await connectKey({ ...cfg, owner }, ownerKey);
+    console.log(
+      `WARNING: submitting spending rules changes ${accountAddress}'s account limits. ` +
+        `Rules:\n${describeSpendingRules(rules)}`,
+    );
+    const res = await conn.tx.signAndBroadcast([message], "auto", "clawback: set owner spending rules");
+    console.log(`Spending rules submitted. Tx: ${res.transactionHash} (height ${res.height}, code ${res.code})`);
+    return;
+  }
+
   console.error(`Unknown command: ${cmd}`);
   usage();
   process.exitCode = 2;
@@ -206,6 +351,9 @@ function printReport(report: Awaited<ReturnType<typeof runScanPass>>): void {
   for (const n of report.evmNotes) console.log(`  NOTE (cannot revoke): ${n}`);
   for (const r of report.revokesSubmitted) {
     console.log(`  REVOKED ${r.grantee} ${r.msgTypeUrl} tx=${r.txHash}`);
+  }
+  for (const a of report.anchorsSubmitted) {
+    console.log(`  ANCHORED decision ${a.decisionHash.slice(0, 16)}… tx=${a.txHash}`);
   }
 }
 

@@ -18,6 +18,7 @@ import {
   deriveNativeAccount,
   ensurePqcRegistered,
   msg,
+  qorToEvm,
   type BroadcastResult,
   type QoreChainClient,
   type TxClient,
@@ -36,6 +37,12 @@ export interface AgentConnection {
   client: QoreChainClient;
   tx: TxClient;
   agentAddress: string;
+  /** The agent's 0x address (same unified key as the qor1 address). */
+  evmAddress: string;
+  /** The agent's 32-byte secp256k1 key, for its own EVM calls (anchor()).
+   * Same trust level as the TxClient signer, which already holds this
+   * key; never logged, never written anywhere. */
+  evmPrivateKey: Uint8Array;
 }
 
 export function expiryTimestamp(daysFromNow: number): Timestamp {
@@ -60,7 +67,13 @@ export async function connectKey(
   const client = createClient();
   const tx = await client.connectTx(signer, { pqcKeypair });
   await ensurePqcRegistered(tx, { pqcKeypair, rest: cfg.rest });
-  return { client, tx, agentAddress: account.address };
+  return {
+    client,
+    tx,
+    agentAddress: account.address,
+    evmAddress: qorToEvm(account.address),
+    evmPrivateKey: account.privateKey,
+  };
 }
 
 /** Owner grants the agent ONLY GenericAuthorization(MsgRevoke), expiring.

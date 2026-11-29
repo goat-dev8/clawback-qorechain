@@ -7,6 +7,7 @@
 
 import type { WatcherConfig } from "./config.js";
 import { explainGrant } from "./explainer.js";
+import { anchorDecision } from "./evmAnchor.js";
 import { scanOnce } from "./indexer.js";
 import { agentRevokeFeegrant, agentRevokeGrant, type AgentConnection } from "./signer.js";
 import { buildDecisionEntry, grantKey, Store, type DecisionEntry } from "./store.js";
@@ -17,6 +18,7 @@ export interface PassReport {
   grantsSeen: number;
   decisions: DecisionEntry[];
   revokesSubmitted: { grantee: string; msgTypeUrl: string; txHash: string }[];
+  anchorsSubmitted: { decisionHash: string; txHash: string }[];
   evmNotes: string[];
   aiStats: { txsRouted: string; txsFlagged: string; txsRejected: string } | null;
 }
@@ -41,6 +43,7 @@ export async function runScanPass(
 
   const decisions: DecisionEntry[] = [];
   const revokesSubmitted: PassReport["revokesSubmitted"] = [];
+  const anchorsSubmitted: PassReport["anchorsSubmitted"] = [];
 
   for (const grant of [...scan.grants, ...scan.feegrants]) {
     const key = grantKey(grant.kind, grant.grantee, grant.msgTypeUrl);
@@ -111,6 +114,27 @@ export async function runScanPass(
         void _old;
         void _id;
         const rehashed = buildDecisionEntry({ ...rest, txHash });
+        // Best-effort: anchor the decision hash on DecisionLog from the
+        // agent's own scoped EVM window (evmAnchor.ts). The anchor
+        // commits to rehashed.hash; anchorTxHash is provenance metadata
+        // excluded from the hash (store.ts). A failed anchor NEVER
+        // blocks the revoke: it is logged and the revoke stands.
+        try {
+          const anchored = await anchorDecision(agent, cfg, rehashed);
+          rehashed.anchorTxHash = anchored.txHash;
+          anchorsSubmitted.push({ decisionHash: rehashed.hash, txHash: anchored.txHash });
+          console.log(
+            `[clawback] anchored decision ${rehashed.hash.slice(0, 16)}… ` +
+              `on DecisionLog tx=${anchored.txHash} block=${anchored.blockNumber}` +
+              (anchored.openTxHash ? ` (window opened tx=${anchored.openTxHash})` : ""),
+          );
+        } catch (anchorErr) {
+          console.error(
+            `[clawback] anchor FAILED for decision ${rehashed.hash.slice(0, 16)}…: ` +
+              `${anchorErr instanceof Error ? anchorErr.message : String(anchorErr)} ` +
+              `— the revoke stands; the next pass will not re-anchor this hash.`,
+          );
+        }
         await store.appendDecision(rehashed);
         decisions.push(rehashed);
         continue;
@@ -143,6 +167,7 @@ export async function runScanPass(
     grantsSeen: scan.grants.length + scan.feegrants.length,
     decisions,
     revokesSubmitted,
+    anchorsSubmitted,
     evmNotes: scan.evmNotes,
     aiStats: scan.aiStats,
   };

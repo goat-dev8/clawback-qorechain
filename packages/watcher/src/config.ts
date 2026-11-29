@@ -22,10 +22,19 @@ export interface WatcherConfig {
   agentKeyPath: string;
   /** Data directory for state + decision log. */
   dataDir: string;
+  /** EVM JSON-RPC endpoint (Diana, chain 9800) for the agent's EVM calls. */
+  evmRpc: string;
+  /** DecisionLog contract the agent anchors decision hashes on. */
+  decisionLog: string;
 }
 
 export const CHAIN_ID = "qorechain-diana";
 export const EVM_CHAIN_ID = 9800;
+export const EVM_RPC_DEFAULT = "https://evm-testnet.qore.host";
+/** DecisionLog (Diana EVM, chain 9800) — anchors decision hashes.
+ * Deployed 29 Nov 2026; see docs/EVIDENCE.md §2. The agent's EVM
+ * window admits ONLY this target (evmAnchor.ts). */
+export const DECISION_LOG_DEFAULT = "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90";
 export const REST_DEFAULT = "https://api-testnet.qore.host";
 export const MSG_REVOKE = "/cosmos.authz.v1beta1.MsgRevoke";
 export const MSG_GRANT = "/cosmos.authz.v1beta1.MsgGrant";
@@ -88,6 +97,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WatcherConfig 
     llmApiKey: env.CLAWBACK_LLM_API_KEY?.trim() || undefined,
     agentKeyPath: env.CLAWBACK_AGENT_KEY ?? "data/keys/agent.json",
     dataDir: env.CLAWBACK_DATA_DIR ?? "data",
+    evmRpc: (env.CLAWBACK_EVM_RPC ?? EVM_RPC_DEFAULT).replace(/\/$/, ""),
+    decisionLog: (env.CLAWBACK_DECISION_LOG ?? DECISION_LOG_DEFAULT).trim(),
   };
 }
 
