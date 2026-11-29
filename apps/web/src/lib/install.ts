@@ -1,24 +1,33 @@
 /**
  * Owner install ("Protect me") via QoreX — Pattern B.
  *
- * The owner grants the agent exactly one authorization:
+ * The install grants the agent exactly one authorization:
  * GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke), expiring in
- * 7 days. The agent can then only revoke, never spend. The grant is
+ * 7 days. The agent can then only revoke, never spend. The live agent
+ * also holds a MsgRevokeAllowance grant from the live-unblock owner,
+ * granted by the owner directly OUTSIDE this flow — the watcher never
+ * uses it; see agent.ts and the dashboard install card, which
+ * discloses both grants. The grant is
  * signed in QoreX (signAndBroadcast) — this page only builds the
  * message bytes and hands them to the wallet, exactly like the pause.
  *
  * VERIFIED LIVE 29 Nov 2026 (probe C passed): MsgGrant from a page
  * via QoreX was signed in the browser and the agent's grant read back
- * on chain (GenericAuthorization(MsgRevoke), expiring
- * 2026-12-06T09:21:16.476Z; the agent's MsgRevokeAllowance grant
- * expires 2026-12-06T03:03:36Z). This flow is therefore defensive by
- * design: a refusal is a human message, the rest of the dashboard
+ * on chain — the CURRENT agent qor12gcm3… holds GenericAuthorization
+ * (MsgRevoke), expiring 2026-12-06T16:05:28Z, and MsgRevokeAllowance,
+ * expiring 2026-12-06T16:05:32Z, both from the live-unblock owner
+ * qor1xcex7… (read live 29 Nov 2026 ~18:10 UTC). The old
+ * 2026-12-06T09:21:16.476Z / 2026-12-06T03:03:36Z expiries belonged
+ * to the superseded agent qor1rs0tn0…, whose key was lost — never
+ * cite them as this agent's proof. This flow is therefore defensive
+ * by design: a refusal is a human message, the rest of the dashboard
  * keeps working, and the install section is labelled LIVE with the
  * live grant expiry — the install works, proven by a live grant tx.
  *
  * NO feegrant: the install grants MsgRevoke ONLY. It never grants
- * MsgRevokeAllowance — feegrant grant/revoke is UNKNOWN until probe D
- * passes and is suspended (see agent.ts).
+ * MsgRevokeAllowance — probe D passed 29 Nov 2026 (grant 084B728B… /
+ * revoke A65CFF0A…), but feegrant revokes are still not re-enabled in
+ * Clawback code (see agent.ts).
  *
  * Shield: QoreX reports a `shield` field on signAndBroadcast results
  * (shielded / downgraded / pending / classical). A `downgraded`

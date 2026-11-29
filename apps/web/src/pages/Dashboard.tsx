@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EXPLORER_TX, SNAPSHOT, fetchConnectedGrants, fetchGrants, fetchLiveStats, fetchTxByHash, findAgentRevokeTx, formatUqor, formatCaptured, formatClockSeconds, getLiveFetchedAt, grantRowToInput, verifySpendRefusal, type AiStats, type AuthzGrantRow, type ConnectedGrants, type FeegrantRow } from '../lib/data';
 import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput, type OwnerPolicy, type RuleOutcome } from '../lib/rules';
-import { AGENT_ADDRESS, AGENT_GRANT_MSG, AGENT_PROOF_HEIGHT, AGENT_PROOF_TX, INSTALL_EXPIRY_DAYS, LAB_GRANT_LIMIT_UQOR, LAB_STRANGER_ADDRESS } from '../lib/agent';
+import { AGENT_ADDRESS, AGENT_ALLOWANCE_GRANT_EXPIRY, AGENT_GRANT_EXPIRY, AGENT_GRANT_GRANTER, AGENT_GRANT_MSG, AGENT_PROOF_HEIGHT, AGENT_PROOF_HEIGHT_2, AGENT_PROOF_TX, AGENT_PROOF_TX_2, INSTALL_EXPIRY_DAYS, LAB_GRANT_LIMIT_UQOR, LAB_STRANGER_ADDRESS, PROBE_D_GRANT_TX, PROBE_D_REVOKE_TX } from '../lib/agent';
 import { InstallError, requestInstallInQorex, requestLabGrantInQorex, verifyAgentGrantLive } from '../lib/install';
 import { clearReconnectPreference, collectEip6963Providers, connectWallet, getNativeLane, pickWalletSource, refreshNativeAddress, silentReconnect, WalletError, type QorexWindow, type WalletConnection, type WalletSource } from '../lib/wallet';
 import { PauseError, requestPauseInQorex } from '../lib/pause';
@@ -93,7 +93,7 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
         />
         <FactRow label="Agent grant" value="Keep while live — pre-allow-listed; Pause removes it" />
         <FactRow label="Other grantees" value="Unknown until allow-listed — no allow-list is set on this page" />
-        <FactRow label="Feegrants" value="On hold — read-only until probe D passes; never revoked here" />
+        <FactRow label="Feegrants" value="On hold — read-only; probe D passed 29 Nov 2026, auto-revoke not re-enabled yet, never revoked here" />
         <FactRow label="Agent signs" value="Never from this page" />
       </div>
       <ul className="mt-3 space-y-3">
@@ -114,8 +114,11 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
           );
         })}
         {data.feegrants.map((g: FeegrantRow, i: number) => {
-          // Feegrants are SUSPENDED pending probe D: no verdict is
-          // computed, no revoke is proposed — read-only, on hold.
+          // Feegrants are GATED, not unknown: probe D passed 29 Nov
+          // 2026 (grant 084B728B… / revoke A65CFF0A…), but Clawback
+          // still does not submit feegrant revokes — code
+          // re-enablement is pending. No verdict is computed, no
+          // revoke is proposed — read-only, on hold.
           return (
             <li key={`f-${i}`} className="rounded-[12px] border border-hairline bg-surface p-4">
               <div className="text-[15px]">
@@ -128,7 +131,7 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
               <FactRow
                 label="Verdict"
                 status={<StatusChip tone="hold">On hold</StatusChip>}
-                detail="Feegrant revokes are suspended until probe D passes; shown read-only, never revoked by Clawback."
+                detail="Feegrant revokes are not re-enabled yet — probe D passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…), but Clawback still does not submit feegrant revokes. Shown read-only."
               />
             </li>
           );
@@ -179,7 +182,10 @@ export default function Dashboard() {
   const [pauseError, setPauseError] = useState<string | null>(null);
   const [pauseBusy, setPauseBusy] = useState(false);
   // Install ("Protect me") — Pattern B, verified live 29 Nov 2026 (probe C passed:
-  // QoreX MsgGrant from the page, grant on chain, expiring 2026-12-06T09:21:16.476Z).
+  // QoreX MsgGrant from the page, grant on chain; the CURRENT agent's live grant
+  // from the live-unblock owner expires 2026-12-06T16:05:28Z — see
+  // AGENT_GRANT_EXPIRY in lib/agent.ts. The old 2026-12-06T09:21:16.476Z
+  // expiry belonged to the superseded agent, whose key was lost.)
   const [installAgent, setInstallAgent] = useState(AGENT_ADDRESS);
   const [installed, setInstalled] = useState(false);
   const [installTx, setInstallTx] = useState<string | null>(null);
@@ -188,6 +194,37 @@ export default function Dashboard() {
   const [installExpiry, setInstallExpiry] = useState<string | undefined>(undefined);
   const [installError, setInstallError] = useState<string | null>(null);
   const [installBusy, setInstallBusy] = useState(false);
+  // Proof-owner grants, re-read live on every visit (D4): the install
+  // card used to show hardcoded expiries labelled "read live" that
+  // went stale when a newer install superseded them. Now the card
+  // reads the live-unblock owner's grants itself; the recorded
+  // 29 Nov 2026 values (lib/agent.ts) are shown only when the live
+  // read fails, labelled as recorded.
+  const [proofGrants, setProofGrants] = useState<{ revoke?: string; allowance?: string; fetchedAt: number | null } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchGrants(AGENT_GRANT_GRANTER)
+      .then((rows) => {
+        if (!alive) return;
+        const revoke = rows.find((g) => g.grantee === AGENT_ADDRESS && g.msgTypeUrl === AGENT_GRANT_MSG)?.expiration;
+        const allowance = rows.find(
+          (g) => g.grantee === AGENT_ADDRESS && g.msgTypeUrl === '/cosmos.feegrant.v1beta1.MsgRevokeAllowance',
+        )?.expiration;
+        setProofGrants({ revoke, allowance, fetchedAt: Date.now() });
+      })
+      .catch(() => {
+        // Recorded fallback below — the card says so instead of
+        // claiming a live read that never happened.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const liveRevokeExpiry = proofGrants?.revoke ?? AGENT_GRANT_EXPIRY;
+  const liveAllowanceExpiry = proofGrants?.allowance ?? AGENT_ALLOWANCE_GRANT_EXPIRY;
+  const proofLiveNote = proofGrants
+    ? `Read live from the authz grants endpoint on this visit${proofGrants.fetchedAt ? `, as of ${formatClockSeconds(proofGrants.fetchedAt)}` : ''}.`
+    : 'Recorded 29 Nov 2026 — the live read did not land on this visit.';
   // Live lab: risky test grant → watcher revoke → TEAM spend refusal.
   const [labPhase, setLabPhase] = useState<'idle' | 'granting' | 'waiting' | 'revoked' | 'not-revoked' | 'error'>('idle');
   const [labGrantTx, setLabGrantTx] = useState<string | null>(null);
@@ -199,7 +236,7 @@ export default function Dashboard() {
   const [labError, setLabError] = useState<string | null>(null);
   const [labBusy, setLabBusy] = useState(false);
   const [labSpendTx, setLabSpendTx] = useState('');
-  const [labSpendResult, setLabSpendResult] = useState<{ refused: boolean; code: number; height: number; rawLog: string } | null>(null);
+  const [labSpendResult, setLabSpendResult] = useState<{ refused: boolean; code: number; height: number; rawLog: string; mismatch?: string } | null>(null);
   const [labSpendError, setLabSpendError] = useState<string | null>(null);
   const [labSpendBusy, setLabSpendBusy] = useState(false);
   const labCancelled = useRef(false);
@@ -408,8 +445,9 @@ export default function Dashboard() {
    * GenericAuthorization(MsgRevoke) only, 7-day expiry — then verify
    * live that the grant is on chain. VERIFIED LIVE 29 Nov 2026 (probe C
    * passed): MsgGrant from a page via QoreX was signed in the browser
-   * and the grant read back on chain (expiring 2026-12-06T09:21:16.476Z),
-   * so a refusal is a human message and the dashboard keeps working. */
+   * and the grant read back on chain — the current agent's live grant
+   * expires 2026-12-06T16:05:28Z (AGENT_GRANT_EXPIRY) — so a refusal
+   * is a human message and the dashboard keeps working. */
   const runInstall = async () => {
     const owner = wallet.connection?.nativeAddress;
     const agent = installAgent.trim();
@@ -518,21 +556,38 @@ export default function Dashboard() {
 
   /** TEAM step: verify the stranger's spend attempt was refused on
    * chain. The team runs the attempt from the stranger key and pastes
-   * its tx hash here; this page only reads the chain's verdict. */
+   * its tx hash here; this page only reads the chain's verdict — and
+   * binds it to THIS lab grant (owner → TEAM stranger, MsgSend, at
+   * most the lab limit). A historical refusal from another owner
+   * does not count: verifySpendRefusal rejects it with a mismatch
+   * reason instead of a green "Refused". */
   const runLabSpendVerify = async () => {
     const hash = labSpendTx.trim();
     if (!hash) {
       setLabSpendError('Paste the refusal transaction hash (the TEAM spend attempt).');
       return;
     }
+    const owner = wallet.connection?.nativeAddress;
+    if (!owner) {
+      setLabSpendError('Connect QoreX first — the refusal is checked against the lab grant this address created, so the owner must be known.');
+      return;
+    }
     setLabSpendBusy(true);
     setLabSpendError(null);
     setLabSpendResult(null);
     try {
-      const out = await verifySpendRefusal(hash);
+      const out = await verifySpendRefusal(hash, {
+        granter: owner,
+        grantee: LAB_STRANGER_ADDRESS,
+        msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend',
+        maxAmountUqor: LAB_GRANT_LIMIT_UQOR,
+      });
       setLabSpendResult(out);
       if (!out.refused) {
-        setLabSpendError('That transaction was not refused with “authorization not found”. Check the hash — a successful spend means the grant is still live.');
+        setLabSpendError(
+          out.mismatch ??
+            'That transaction was not refused with “authorization not found”. Check the hash — a successful spend means the grant is still live.',
+        );
       }
     } catch (e) {
       setLabSpendError(e instanceof Error ? e.message : 'Could not read that transaction.');
@@ -641,6 +696,26 @@ export default function Dashboard() {
   };
 
   const s = stats.data;
+
+  /** The agent status this page can honestly claim. It NEVER shows a
+   * green "Watching" dot to a visitor with no watcher: this page
+   * cannot see whether a watcher process is running for anyone, and
+   * the demo watcher watches no owner by default. The only live fact
+   * it can check is whether the agent's grant is on chain for the
+   * connected address — "Installed" means exactly that, and says the
+   * watcher is not confirmed. No state here ever renders a green dot:
+   * "watching" is not verifiable from this page. */
+  const agentStatus: { label: string; dot: string } = paused
+    ? { label: 'Paused', dot: 'bg-claw' }
+    : wallet.state !== 'connected'
+      ? { label: 'Not watching this address', dot: 'bg-inksoft' }
+      : connectedGrants.state === 'loading'
+        ? { label: 'Checking whether the agent is installed…', dot: 'bg-inksoft' }
+        : connectedGrants.state === 'error'
+          ? { label: 'Unknown — live grants lookup failed', dot: 'bg-inksoft' }
+          : installed
+            ? { label: 'Installed for this address — watcher not confirmed', dot: 'bg-inksoft' }
+            : { label: 'Not installed for this address', dot: 'bg-inksoft' };
   return (
     <div className="min-h-screen bg-paper text-ink" data-testid="dashboard">
       <a href="#main" className="cb-skip">Skip to content</a>
@@ -659,20 +734,27 @@ export default function Dashboard() {
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1200px] px-[var(--cb-gut)] py-10">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="font-display text-[clamp(34px,5vw,56px)] font-black leading-[1.02] tracking-tight">Your grants, watched.</h1>
+            <h1 className="font-display text-[clamp(34px,5vw,56px)] font-black leading-[1.02] tracking-tight">Your grants, checked live.</h1>
             {/* Agent status, visible at first glance — the one state that
-                matters before anything else on this page. */}
+                matters before anything else on this page. It shows the
+                real state only: never a green "Watching" for a visitor
+                no watcher is watching (see agentStatus above). */}
             <p className="mt-3 flex items-center gap-2 text-[15px] font-semibold" role="status" data-testid="agent-status">
-              <span className={`inline-block h-2.5 w-2.5 rounded-full ${paused ? 'bg-claw' : 'bg-kept'}`} aria-hidden />
-              Agent status: {paused ? 'Paused' : 'Watching'}
+              <span className={`inline-block h-2.5 w-2.5 rounded-full ${agentStatus.dot}`} aria-hidden />
+              Agent status: {agentStatus.label}
             </p>
             <p className="mt-3 max-w-[620px] text-[17px] text-inksoft">
-              The agent watches grants where you are the granter and revokes the ones that break
-              your rules. It holds one authorisation only — revoke — and it can never spend.
+              When the agent is installed for you and a watcher is running for your address, it
+              watches grants where you are the granter and revokes the ones that break
+              your rules. The install grants it exactly one authorisation — revoke. The live
+              agent also holds a second grant, MsgRevokeAllowance, from the live-unblock
+              owner (see the install card below); the watcher never uses it, and the agent
+              can never spend.
             </p>
             <p className="mt-3 max-w-[620px] text-[14px] text-inksoft">
-              Scope: revokes authz grants only. Feegrant revokes are suspended until probe D
-              passes. It cannot close EVM windows or remove EIP-7702 delegations — those need
+              Scope: revokes authz grants only. Probe D passed 29 Nov 2026, but feegrant
+              revokes are still not re-enabled — Clawback does not submit them yet.
+              It cannot close EVM windows or remove EIP-7702 delegations — those need
               your own signature.{' '}
               <a href="#install-agent" className="text-claw underline">Protect me — install the agent</a>
             </p>
@@ -803,9 +885,10 @@ export default function Dashboard() {
             <Card size="inner" className="mt-2" role="status" data-testid="install-live-verified">
               <div className="text-[14px]">
                 <FactRow label="Status" value="Verified 29 Nov 2026 — the install works from this page" status={<StatusChip tone="live">LIVE</StatusChip>} />
-                <FactRow label="Grant" value="GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)" mono />
-                <FactRow label="Expires" value="2026-12-06T09:21:16.476Z" mono />
-                <FactRow label="Allowance grant expires" value="2026-12-06T03:03:36Z" mono />
+                <FactRow label="Install grants" value="GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)" mono detail="The install grants MsgRevoke only — never MsgRevokeAllowance." />
+                <FactRow label="Granted by" value={AGENT_GRANT_GRANTER} mono detail="Live-unblock owner — the expiries below are re-read live from the chain on this visit when the API answers." />
+                <FactRow label="Expires" value={liveRevokeExpiry} mono detail={proofLiveNote} />
+                <FactRow label="Second grant held" value="GenericAuthorization(/cosmos.feegrant.v1beta1.MsgRevokeAllowance)" mono detail={`Also from the live-unblock owner — granted separately, not by the install flow — expiring ${liveAllowanceExpiry}. The watcher never submits a feegrant revoke, so this grant is never used. ${proofLiveNote}`} />
                 <FactRow label="Check" value="A fresh install is verified the same way right after you sign it. If QoreX refuses, nothing changes." />
               </div>
             </Card>
@@ -816,7 +899,7 @@ export default function Dashboard() {
               <FactRow label="Expiry" value={`${INSTALL_EXPIRY_DAYS} days — then the agent stops until you grant it again`} />
               <FactRow
                 label="Proof the agent works"
-                value={<><a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">P0.1 {AGENT_PROOF_TX.slice(0, 8)}…</a> · code 0 · height {AGENT_PROOF_HEIGHT}</>}
+                value={<>Live-unblock run 1, 29 Nov 2026 — the watcher revoked a real 10-QOR grant: <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX.slice(0, 8)}…</a> · code 0 · height {AGENT_PROOF_HEIGHT}; run 2: <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX_2)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX_2.slice(0, 8)}…</a> · code 0 · height {AGENT_PROOF_HEIGHT_2}</>}
               />
             </div>
             <div className="mt-4">
@@ -832,7 +915,8 @@ export default function Dashboard() {
               />
               <p className="mt-1 text-[13px] text-inksoft">
                 Prefilled with the verified agent ({AGENT_ADDRESS.slice(0, 9)}…{AGENT_ADDRESS.slice(-5)}),
-                proven on chain in P0.1. Change it only if you run your own agent under another address.
+                proven on chain in the live-unblock runs ({AGENT_PROOF_TX.slice(0, 8)}… / {AGENT_PROOF_TX_2.slice(0, 8)}…).
+                Change it only if you run your own agent under another address.
               </p>
             </div>
             <details className="mt-4 rounded-[12px] border border-hairline p-3">
@@ -909,8 +993,10 @@ export default function Dashboard() {
             </div>
             <p className="mt-3 text-[13px] text-inksoft">
               Uninstall is the same owner-signed flow as Pause: it revokes the agent’s own grant
-              in QoreX (the pause sheet above, prefilled with the agent’s address). No feegrant
-              is granted here — feegrant grant/revoke is suspended until probe D passes.
+              in QoreX (the Pause sheet — opened from the Pause the agent button at the top of
+              this page — prefilled with the agent’s address). No feegrant
+              is granted here — feegrant revokes are not re-enabled yet (probe D passed
+              29 Nov 2026; the code gate is still in place).
             </p>
           </div>
 
@@ -1079,7 +1165,7 @@ export default function Dashboard() {
             <div className="text-[14px]">
               <FactRow label="Status" value="Proven — the MsgGrant-from-this-page mechanism works" status={<StatusChip tone="live">LIVE</StatusChip>} />
               <FactRow label="Verified" value="29 Nov 2026 — QoreX MsgGrant from the page, grant on chain" />
-              <FactRow label="Expires" value="2026-12-06T09:21:16.476Z" mono />
+              <FactRow label="Agent grant expires" value={`${liveRevokeExpiry} — the current agent’s live MsgRevoke grant (owner ${AGENT_GRANT_GRANTER})`} mono detail={proofLiveNote} />
               <FactRow label="If QoreX refuses" value="Nothing changes" />
             </div>
           </Card>
@@ -1128,7 +1214,7 @@ export default function Dashboard() {
               {labPhase === 'not-revoked' && (
                 <p className="mt-1 text-[15px]" role="status">
                   {labGrantTx
-                    ? 'No revoke happened within 2 minutes, or the agent’s revoke transaction was not found in the recent search. The test grant may still be live — check your live grants above and remove it from QoreX if the agent is not watching this address.'
+                    ? 'No revoke happened within 2 minutes, or the agent’s revoke transaction was not found in the last 250 agent transactions. The test grant may still be live — check your live grants above and remove it from QoreX if the agent is not watching this address.'
                     : 'The test grant never appeared in the live list. It may still be propagating — re-check your live grants above.'}
                 </p>
               )}
@@ -1172,12 +1258,13 @@ export default function Dashboard() {
               {labSpendResult && labSpendResult.refused && (
                 <p className="mt-3 rounded-[12px] border border-kept bg-[#e7f2ea] p-3 text-[15px]" role="status" data-testid="lab-spend-refused">
                   Refused on chain — code {labSpendResult.code}, height {labSpendResult.height}: “authorization not found”.
-                  The revoked grant cannot be used.
+                  The revoked grant cannot be used — this refusal is bound to this lab grant (owner → TEAM stranger, MsgSend, within the lab limit).
                 </p>
               )}
               {labSpendResult && !labSpendResult.refused && (
                 <p className="mt-3 text-[15px]" role="status">
-                  That transaction returned code {labSpendResult.code} — not the expected refusal.
+                  That transaction returned code {labSpendResult.code} — not the expected refusal
+                  {labSpendResult.mismatch ? ` (${labSpendResult.mismatch})` : ''}.
                 </p>
               )}
             </li>
@@ -1256,7 +1343,7 @@ export default function Dashboard() {
               id="granter"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="qore1… (public address only)"
+              placeholder="qor1… (public address only)"
               className="cb-mono min-h-[48px] min-w-[280px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
               autoComplete="off"
               data-testid="granter-input"
@@ -1407,12 +1494,15 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             </a>
           </div>
           <p className="mt-3 text-[14px] text-inksoft">
-            First real revoke on testnet:{' '}
+            First real revoke on testnet (probe run, 29 Nov 2026):{' '}
             <a className="cb-mono text-claw underline" href={EXPLORER_TX('ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE')} target="_blank" rel="noreferrer">
               P0.1 ED4B77B7…
             </a>{' '}
-            (height 10941003) — the grant is gone, 1 → 0. Feegrant revokes are suspended until
-            probe D passes — the P0.2 revoke (linked in the adversarial report on the landing
+            (height 10941003) — the grant is gone, 1 → 0. Probe D passed 29 Nov 2026
+            (grant <a className="cb-mono text-claw underline" href={EXPLORER_TX(PROBE_D_GRANT_TX)} target="_blank" rel="noreferrer">{PROBE_D_GRANT_TX.slice(0, 8)}…</a>
+            {' '}· revoke <a className="cb-mono text-claw underline" href={EXPLORER_TX(PROBE_D_REVOKE_TX)} target="_blank" rel="noreferrer">{PROBE_D_REVOKE_TX.slice(0, 8)}…</a>)
+            — the feegrant path works from QoreX, but Clawback still does not submit
+            feegrant revokes itself; the P0.2 revoke (linked in the adversarial report on the landing
             page) is the one historical agent-side proof, not a live feature.
           </p>
         </section>

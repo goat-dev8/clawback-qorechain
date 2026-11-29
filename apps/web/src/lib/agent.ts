@@ -43,11 +43,22 @@
  *
  * The install flow grants this address exactly one authorization —
  * GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke), 7-day expiry.
- * It NEVER grants MsgRevokeAllowance (feegrant): feegrant grant/revoke
- * is UNKNOWN until probe D passes (probes/day1-probe.html) and is
- * suspended — see docs/AGENT.md. (The live-unblock owner ALSO granted
- * MsgRevokeAllowance so the agent holds the authority for the day the
- * suspension lifts; the watcher still never submits a feegrant revoke.)
+ * It NEVER grants MsgRevokeAllowance (feegrant): probe D PASSED
+ * 29 Nov 2026 (feegrant grant tx
+ * 084B728BD31A86C6E4185F75C4BD3E1A986BBA5252D8AF22FC5D4E5D332B66C8,
+ * height 10957482, code 0, set_feegrant; revoke tx
+ * A65CFF0AD6F2483370663C98DE1D3F0A54C7E4EE0B1DBFEEDEB3A3202FEADEA6,
+ * height 10957486, code 0, revoke_feegrant — both read live from the
+ * chain), so the feegrant grant/revoke path itself works from QoreX,
+ * but Clawback still does NOT submit feegrant revokes: the code
+ * re-enablement (agentRevokeFeegrant + the rules/watch gates) is
+ * still pending — see docs/AGENT.md. (The live-unblock owner ALSO
+ * granted MsgRevokeAllowance so the agent holds the authority for the
+ * day the suspension lifts; the watcher still never submits a
+ * feegrant revoke. That second grant was granted by the owner
+ * directly, OUTSIDE the install flow — the install flow itself
+ * grants MsgRevoke only. The live agent therefore holds TWO grants;
+ * the dashboard install card discloses both, with expiries.)
  */
 
 /** The agent account. Public address — never a key. */
@@ -62,9 +73,42 @@ export const AGENT_GRANT_MSG = '/cosmos.authz.v1beta1.MsgRevoke';
 /** Install expiry, days from the grant (same 7 days as the probe run). */
 export const INSTALL_EXPIRY_DAYS = 7;
 
-/** The watcher's own live MsgExec{MsgRevoke} on chain (live-unblock run, 29 Nov 2026). */
+/** The watcher's own live MsgExec{MsgRevoke} on chain (live-unblock run 1, 29 Nov 2026). */
 export const AGENT_PROOF_TX = '8EB60B6545EDD62BB38A5CC99F4EB878F5679247420205F9401DDD1AF83CCE2B';
 export const AGENT_PROOF_HEIGHT = 10978102;
+
+/** Live-unblock run 2, same agent, 29 Nov 2026 (docs/EVIDENCE.md §8b):
+ * the watcher revoked a second stranger's 10-QOR grant itself. */
+export const AGENT_PROOF_TX_2 = 'A153118C9F291B86348E8C2283EE3A99D0DCD076781A2EA9A69FD1F3D66630F5';
+export const AGENT_PROOF_HEIGHT_2 = 10982398;
+
+/**
+ * Probe D — feegrant grant + revoke from QoreX in the browser, PASSED
+ * 29 Nov 2026 morning. Both txs code 0, read live from the chain:
+ * grant of a 1-QOR BasicAllowance (set_feegrant event), then revoke
+ * (revoke_feegrant event; the allowance query afterwards returns
+ * "fee-grant not found"). The path works; Clawback still does not
+ * submit feegrant revokes itself — code re-enablement is pending.
+ */
+export const PROBE_D_GRANT_TX = '084B728BD31A86C6E4185F75C4BD3E1A986BBA5252D8AF22FC5D4E5D332B66C8';
+export const PROBE_D_GRANT_HEIGHT = 10957482;
+export const PROBE_D_REVOKE_TX = 'A65CFF0AD6F2483370663C98DE1D3F0A54C7E4EE0B1DBFEEDEB3A3202FEADEA6';
+export const PROBE_D_REVOKE_HEIGHT = 10957486;
+
+/**
+ * The current agent's live grants from the live-unblock owner, read
+ * live from /cosmos/authz/v1beta1/grants/granter/<owner> 29 Nov 2026
+ * (~18:10 UTC) — re-verified live 29 Nov 2026 ~20:40 UTC (same two
+ * grants, same expiries). These constants are the RECORDED fallback:
+ * the dashboard re-reads the live grants on every visit and shows
+ * the live values when the chain API answers (D4). The old
+ * 2026-12-06T09:21:16.476Z / 2026-12-06T03:03:36Z expiries belonged
+ * to the SUPERSEDED agent qor1rs0tn0… (grants from qor1h8zf7…), whose
+ * key was lost; they must never be cited as this agent's proof again.
+ */
+export const AGENT_GRANT_GRANTER = 'qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp';
+export const AGENT_GRANT_EXPIRY = '2026-12-06T16:05:28Z';
+export const AGENT_ALLOWANCE_GRANT_EXPIRY = '2026-12-06T16:05:32Z';
 
 /**
  * The live lab's stranger: the probe run's unknown grantee, funded and
