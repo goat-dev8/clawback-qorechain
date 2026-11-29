@@ -162,22 +162,16 @@ export function Lattice({
  * ByteField: the real bytes of `/cosmos.authz.v1beta1.MsgRevoke` as a grid
  * of tappable cells, with the claw drawn as a strip ABOVE the grid and the
  * probe text BELOW it — all three in normal flow, so nothing can ever
- * cover anything else. (The old version overlaid the grid on the claw SVG:
- * the 6×44px grid was taller than the SVG box, so the last row of cells
- * covered the caption, and the caption sat under the nav on wide screens.)
- * Hover inspects one byte's hex; scroll scatters the cells.
+ * cover anything else. The grid NEVER scatters: it is an artefact to
+ * inspect (hover a cell to read one byte), and a scattered grid is
+ * unreadable exactly when the visitor arrives to inspect it. The
+ * dispersal motif already lives in the Shatter section; this grid stays
+ * legible. (The old scroll-scatter was a hero effect; the hero no longer
+ * contains this field, so the scatter was removed, not moved.)
+ * Hover inspects one byte's hex.
  */
 export function ByteField({ bytes }: { bytes: number[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const [scattered, setScattered] = useState(false);
-
-  useEffect(() => {
-    // Scatter ONLY once the hero has actually been scrolled past.
-    const onScroll = () => setScattered(window.scrollY > 300);
-    addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => removeEventListener('scroll', onScroll);
-  }, []);
 
   const cols = 6;
   return (
@@ -201,23 +195,26 @@ export function ByteField({ bytes }: { bytes: number[] }) {
             onMouseLeave={() => setHover(null)}
             onFocus={() => setHover(i)}
             onBlur={() => setHover(null)}
-            className="cb-mono flex aspect-square min-h-[44px] w-full items-center justify-center rounded-[6px] border text-[12px] font-bold transition-transform duration-500"
+            className="cb-mono flex aspect-square min-h-[44px] w-full items-center justify-center rounded-[6px] border text-[12px] font-bold transition-colors duration-200"
             style={{
-              background: hover === i ? '#b3271e' : '#fcfaf5',
-              color: hover === i ? '#fcfaf5' : '#17130c',
-              borderColor: '#d8d0bf',
-              transform: scattered
-                ? `translate(${(Math.sin(i * 2.7) * 26).toFixed(1)}px, ${(Math.cos(i * 1.9) * 18).toFixed(1)}px) rotate(${(Math.sin(i) * 24).toFixed(0)}deg)`
-                : 'translate(0,0) rotate(0deg)',
-              transitionTimingFunction: 'cubic-bezier(0.16,1,0.3,1)',
+              background: hover === i ? 'var(--cb-claw)' : 'var(--cb-surface)',
+              color: hover === i ? 'var(--cb-surface)' : 'var(--cb-ink)',
+              borderColor: 'var(--cb-hairline)',
             }}
           >
             {String.fromCharCode(b)}
           </button>
         ))}
       </div>
-      {/* relative + z-10: the caption always paints above any scattered cell. */}
-      <p className="cb-mono relative z-10 mt-4 min-h-[40px] text-center text-[13px] leading-relaxed text-inksoft" data-testid="byte-probe" aria-live="polite">
+      {/* relative + z-10: the caption always paints above the grid.
+          break-normal: .cb-mono breaks words anywhere; the caption must
+          wrap between words only ("one byte" was splitting as "on / e"). */}
+      <p
+        className="cb-mono relative z-10 mt-4 min-h-[40px] text-center text-[13px] leading-relaxed text-inksoft"
+        style={{ wordBreak: 'normal', overflowWrap: 'normal' }}
+        data-testid="byte-probe"
+        aria-live="polite"
+      >
         {hover !== null ? (
           <>byte {hover} · 0x{bytes[hover].toString(16).padStart(2, '0').toUpperCase()} · “{String.fromCharCode(bytes[hover])}”</>
         ) : (

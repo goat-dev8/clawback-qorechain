@@ -5,11 +5,42 @@
 :root {
   --cb-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --cb-gut: clamp(20px, 4vw, 56px);
+  /* Semantic color tokens (same values as tailwind.config). Inline SVG /
+     canvas code reads them via var() instead of scattering raw hex. */
+  --cb-paper: #f5f0e6;
+  --cb-surface: #fcfaf5;
+  --cb-ink: #17130c;
+  --cb-inksoft: #4a4234;
+  --cb-claw: #b3271e;
+  --cb-kept: #1f6b3c;
+  --cb-hairline: #d8d0bf;
+  --cb-dark: #16130f;
 }
 
-html {
-  scroll-behavior: smooth;
+/* Z-index scale: 10 content overlays (probe caption, shatter label),
+   50 fixed nav, 60 mobile menu, 70 pause sheet, 100 skip link. */
+.cb-skip {
+  position: fixed;
+  left: 16px;
+  top: -100px;
+  z-index: 100;
+  background: var(--cb-ink);
+  color: var(--cb-surface);
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: none;
+  transition: top 0.2s var(--cb-ease);
 }
+.cb-skip:focus { top: 12px; }
+
+/* No `scroll-behavior: smooth` here on purpose: Lenis owns smooth
+   scrolling (its `anchors` option animates nav jumps). A CSS smooth rule
+   also smooths every programmatic scrollTo — including the test harness's
+   throttled scroll, where each new target restarts the animation and the
+   page fights itself frame after frame. Without Lenis (tests, reduced
+   motion) scrolling is instant, which is what those cases want. */
 body {
   background: #f5f0e6;
   color: #17130c;
@@ -107,6 +138,9 @@ body {
 .cb-btn--dark { background: #17130c; color: #fcfaf5; }
 .cb-btn--dark::before { background: #000000; }
 .cb-btn--dark:hover { color: #fcfaf5; }
+/* Pressed feedback (subtle scale, transform-only) + disabled clarity. */
+.cb-btn:active { transform: scale(0.98); }
+.cb-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Visible focus state on every interactive element (keyboard users). */
 .cb-btn:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
   outline: 2px solid #b3271e;
@@ -119,40 +153,26 @@ body {
 .cb-rise-mask { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: 0.08em; margin-bottom: -0.08em; }
 .cb-rise-mask + .cb-rise-mask { margin-left: 0.28em; }
 
-/* ---- Nav ---- */
+/* ---- Nav: a NORMAL top bar ---- */
+/* It scrolls away with the page. There is NO sticky header anywhere on
+   this site: no fixed positioning, no transform, no z-index, nothing that
+   can ever cover a heading, a caption or a button. The bar is a plain
+   in-flow flex row, centred on the 1200px content width. */
 .cb-nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 50;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px var(--cb-gut);
-  transition: all 0.35s var(--cb-ease);
+  max-width: 1200px;
+  margin: 0 auto;
+  /* Safe area: the bar must clear notches / the Dynamic Island. */
+  padding: max(20px, env(safe-area-inset-top, 0px)) var(--cb-gut) 20px;
 }
-.cb-nav.is-pill {
-  top: 12px;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  /* Width that can never overflow: content-sized, capped by the viewport.
-     The old 920px cap was narrower than the pill's own content (brand +
-     4 links + net label + CTA), so the CTA spilled past the right edge. */
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  padding: 10px 12px 10px 20px;
-  border-radius: 999px;
-  background: rgba(252, 250, 245, 0.92);
-  border: 1px solid #d8d0bf;
-  box-shadow: 0 8px 30px rgba(23, 19, 12, 0.12);
-}
-/* Inside the tight pill the net label is the first thing to go; it returns
-   only when the viewport is wide enough for the full pill. */
-.cb-nav.is-pill .cb-nav__net { display: none; }
-@media (min-width: 1100px) {
-  .cb-nav.is-pill .cb-nav__net { display: flex; }
-}
+/* Flex guards: brand + CTA never squash; the links absorb any squeeze
+   (they vanish entirely below 900px). */
+.cb-nav > a, .cb-nav .cb-btn { flex-shrink: 0; }
+.cb-nav__links { min-width: 0; }
 .cb-nav__links { display: flex; gap: 24px; }
 .cb-nav__links a { color: #17130c; text-decoration: none; font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; }
 .cb-nav > a { min-height: 44px; display: inline-flex; align-items: center; }
@@ -164,17 +184,26 @@ body {
 /* ---- Lattice canvas ---- */
 .cb-lattice { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-/* ---- Story ---- */
-.cb-story { height: 320vh; }
-/* The pin sits BELOW the fixed nav (nav ≈ 68px + 12px gap + margin), so the
-   "Live preview" header is never hidden under it. */
-.cb-story__pin { position: sticky; top: 96px; min-height: calc(100vh - 96px); display: flex; align-items: center; }
+/* ---- Flow: horizontal scroll section ---- */
+/* The outer section is tall so vertical scroll has room to drive the
+   sideways travel; the pin holds the flow in view while it traverses.
+   The pin is the section's own content, not a header — it can never
+   cover another section's heading. On narrow screens (and under reduced
+   motion, handled in JS) the section is a plain vertical stack. */
+.cb-flow { height: 340vh; }
+.cb-flow__pin { position: sticky; top: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; overflow: hidden; padding: 72px 0; }
 @media (max-width: 720px) {
-  .cb-story { height: auto; }
-  .cb-story__pin { position: static; min-height: 0; padding: 72px 0; }
+  .cb-flow { height: auto; content-visibility: auto; contain-intrinsic-size: auto 2200px; }
+  .cb-flow__pin { position: static; min-height: 0; padding: 72px 0; overflow: visible; }
 }
 
-/* ---- Check ring ---- */
+/* Focus: no sticky nav exists any more, so the scroll margin is a small
+   24px breathing room. Programmatic focus on <main> shows no outline. */
+:focus-visible { scroll-margin-top: 24px; }
+main:focus { outline: none; }
+
+/* Interactive elements: pointer cursor, no 300ms tap delay. */
+a, button, summary { cursor: pointer; touch-action: manipulation; }
 .cb-check__track { fill: none; stroke: #d8d0bf; stroke-width: 2; }
 .cb-check__ring { fill: none; stroke: #1f6b3c; stroke-width: 2.5; stroke-linecap: round; }
 .cb-check__tick { fill: none; stroke: #1f6b3c; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -184,9 +213,10 @@ body {
    section); only stitched full-page screenshots show them blank, which is
    a capture artefact, not a page bug. Without this, the 4x-CPU mobile
    scroll test drops under its FPS gate. Never apply to scroll-linked
-   sections (Story, Shatter, ExpandingCta) — their transforms need real
-   layout at all times — and never to #log: its diagram is scroll-anchored
-   and content-visibility makes scrollIntoView land at the wrong offset. ---- */
+   sections (Flow, Shatter, ExpandingCta) — their transforms need real
+   layout at all times — and never to #log: its line-by-line reveal is
+   scroll-anchored and content-visibility makes scrollIntoView land at the
+   wrong offset. ---- */
 .cb-cv {
   content-visibility: auto;
   contain-intrinsic-size: auto 800px;
