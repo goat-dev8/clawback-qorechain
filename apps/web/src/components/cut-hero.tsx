@@ -39,7 +39,7 @@ export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 's
           text="Take a permission back."
         />
         <p className="mx-auto mt-6 max-w-[560px] text-[18px] leading-relaxed text-inksoft">
-          Clawback is a revoke-only agent for QoreChain testnet. You grant it exactly one
+          Clawback is a revoke-only agent for QoreChain testnet. The install grants it exactly one
           authorisation — revoke — and it watches your grants and takes back the ones you
           did not mean to give.
         </p>
@@ -91,7 +91,7 @@ export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 's
             <p className="cb-mono mt-3 whitespace-pre-wrap text-[15px] leading-relaxed">{`granter:  you
 grantee:  qore1unknown…`}</p>
             <p className="cb-mono mt-1 text-[15px] leading-relaxed">
-              limit: <strong className="text-claw">no limit</strong>
+              limit: <strong className="text-claw">0.1 QOR</strong>
             </p>
           </motion.div>
           <motion.div
@@ -103,7 +103,7 @@ grantee:  qore1unknown…`}</p>
             transition={{ delay: 0.5, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           >
             <p className="cb-mono whitespace-pre-wrap text-[15px] leading-relaxed">{`msg:     /cosmos.bank.v1beta1.MsgSend
-expires: never`}</p>
+expires: 2026-12-06`}</p>
             <p className="cb-mono mt-1 text-[15px] leading-relaxed">
               status: <strong className="text-claw">REVOKED</strong>
             </p>
@@ -137,8 +137,8 @@ expires: never`}</p>
           </motion.div>
         </div>
         <p className="mx-auto mt-5 max-w-[560px] text-[14px] leading-relaxed text-inksoft">
-          Was live. The claw sweeps, the grant tears, the stamp lands — now revoked. The agent
-          can only revoke — it can never spend.
+          That grant was live — a SendAuthorization capped at 0.1 QOR to an unknown grantee,
+          expiring 6 Dec 2026. The agent revoked it on testnet (P0.1, probe run, 29 Nov 2026).
         </p>
 
         {/* Live preview: the real product inside the hero — the reference
@@ -157,18 +157,17 @@ expires: never`}</p>
           </div>
           <ul className="mt-4 space-y-3">
             <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-white/10 pb-3">
-              <p className="text-[15px]"><strong className="cb-mono">P0.1</strong> · Revoked a SendAuthorization — grant gone, 1 → 0</p>
+              <p className="text-[15px]"><strong className="cb-mono">P0.1 (probe run)</strong> · Revoked a SendAuthorization — grant gone, 1 → 0</p>
               <a className="cb-mono inline-flex min-h-[44px] items-center text-[13px] text-white underline" href={EXPLORER_TX('ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE')} target="_blank" rel="noreferrer">ED4B77B7… · height 10941003 ↗</a>
             </li>
             <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <p className="text-[15px]"><strong className="cb-mono">P0.2</strong> · Revoked a feegrant allowance — allowance gone · suspended now, pending probe D</p>
+              <p className="text-[15px]"><strong className="cb-mono">P0.2</strong> · Revoked a feegrant allowance — allowance gone · probe D passed 29 Nov 2026; auto-revoke not re-enabled yet</p>
               <a className="cb-mono inline-flex min-h-[44px] items-center text-[13px] text-white underline" href={EXPLORER_TX('DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4')} target="_blank" rel="noreferrer">DACEE91B… · height 10941007 ↗</a>
             </li>
           </ul>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-4">
             <p className="flex items-center gap-2 text-[14px]">
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-kept" aria-hidden />
-              Agent status: Watching · qorechain-diana testnet
+              Agent: revoke-only · proven on chain (P0.1) · qorechain-diana testnet
             </p>
             <Link to="/app" className="inline-flex min-h-[44px] items-center text-[14px] font-bold text-white underline">Open the app →</Link>
           </div>

@@ -12,16 +12,16 @@ const FLOW_STEPS: FlowStep[] = [
   {
     title: 'A grant appears',
     body: 'You granted a dApp permission to spend from your account — or someone else did, with your signature. The watcher reads new blocks and lists every grant where you are the granter.',
-    panel: 'grants(granter: you)\n→ SendAuthorization · 0.05 QOR\n  grantee: qor1h3y6a…k9prn\n→ SendAuthorization · no limit\n  grantee: qor1xstz3…kzh2s',
+    panel: 'grants(granter: you)\n→ SendAuthorization · 0.05 QOR\n  grantee: qor1h3y6a…k9prn\n→ SendAuthorization · 0.1 QOR\n  grantee: qor1xstz3…kzh2s',
   },
   {
     title: 'The watcher flags it',
-    body: 'Rules run first: unknown grantee, send to an address you never listed. The chain AI flag count is shown for context — the chain reports flags but takes no action on them.',
-    panel: 'rule hit: unknown-grantee\nrule hit: send-to-unknown\nsummary: “This grant lets an\naddress you never listed\nspend without a limit.”',
+    body: 'Rules run first: unknown grantee, send to an address you never listed. The chain AI flag count is shown for context only.',
+    panel: 'rule hit: unknown-grantee\nrule hit: send-to-unknown\nsummary: “This grant lets an\naddress you never listed\nspend up to 0.1 QOR.”',
   },
   {
     title: 'The agent revokes it',
-    body: 'The agent submits MsgExec{MsgRevoke} with its own hybrid-signed transaction. It holds exactly one authorisation, so it can do nothing else.',
+    body: 'The agent submits MsgExec{MsgRevoke} with its own hybrid-signed transaction. The install grants it exactly one authorisation — revoke — so it can do nothing else.',
     panel: 'MsgExec {\n  grantee: agent\n  msgs: [MsgRevoke {\n    granter: you\n    grantee: qor1xstz3…kzh2s\n    msg_type_url: MsgSend\n  }]\n}',
   },
   {
@@ -34,7 +34,7 @@ const FLOW_STEPS: FlowStep[] = [
 const CHECKS = [
   {
     title: 'Read the scope table first',
-    body: 'Authz grants: revocable. Feegrants: suspended until probe D passes. EVM windows and EIP-7702 delegations: not revocable through authz. The limit is on this page, not buried in a doc.',
+    body: 'Authz grants: revocable. Feegrants: probe D passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…), but Clawback still does not revoke feegrants — the code re-enablement is pending. EVM windows and EIP-7702 delegations: not revocable through authz. The limit is on this page, not buried in a doc.',
   },
   {
     title: 'Check the chain numbers yourself',
@@ -249,8 +249,9 @@ export default function Landing() {
           Real recent transactions from qorechain-diana testnet, captured 29 Nov 2026. These are
           ordinary chain transactions — not Clawback revocations. The first probe revocations
           are real and linked in the adversarial report below (P0.1, P0.2). The full live
-          end-to-end (fresh accounts, grant → detect → revoke → verify) is still blocked on
-          funding — three throwaway addresses need 100 QOR each from the dashboard faucet.
+          end-to-end (fresh accounts, grant → detect → revoke → verify) was run live on
+          29 Nov 2026 with a fresh agent identity — the watcher itself revoked a dangerous
+          grant (tx 8EB60B65…, height 10978102); see docs/EVIDENCE.md §8.
         </p>
         <ul className="mt-10 border-t border-hairline" aria-label="Recent chain transactions">
           {SNAPSHOT.recent_txs.map((t) => (

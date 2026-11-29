@@ -47,14 +47,14 @@ const SCOPE_ROWS: {
     note: 'This is the product.',
     evidence: (
       <>
-        P0.1 · <TxLink hash="ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE" /> · code 0 · height 10941003 · grant gone, 1 → 0
+        P0.1 (probe run) · <TxLink hash="ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE" /> · code 0 · height 10941003 · grant gone, 1 → 0
       </>
     ),
   },
   {
     permission: 'Feegrant allowance (MsgRevokeAllowance via MsgExec)',
     can: 'suspended',
-    note: 'Suspended until probe D passes: the feegrant grant/revoke path is UNKNOWN, so the install grants MsgRevoke only and the watcher never revokes a feegrant.',
+    note: 'Probe D passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…): the feegrant grant/revoke path works from QoreX, but Clawback still never revokes a feegrant — code re-enablement is pending, so the install grants MsgRevoke only. The live agent also holds a MsgRevokeAllowance grant from the live-unblock owner (expires 2026-12-06T16:05:32Z); the watcher never uses it — see the dashboard install card.',
     evidence: (
       <>
         P0.2 · <TxLink hash="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4" /> · code 0 · height 10941007 · allowance gone — the one historical agent-side proof, not a live feature
@@ -266,7 +266,7 @@ const ADVERSARIAL_ROWS: {
     attack: 'Agent revokes a third party’s grant',
     evidence: (
       <>
-        <TxLink hash="ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE" label="ED4B77B7…" /> · code 0 · h 10941003 · grant gone, 1 → 0
+        <TxLink hash="ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE" label="ED4B77B7…" /> · code 0 · h 10941003 · probe run, 29 Nov 2026 · grant gone, 1 → 0
       </>
     ),
   },
@@ -304,7 +304,7 @@ const ADVERSARIAL_ROWS: {
     attack: 'AI stats + flagged transaction read',
     evidence: (
       <>
-        <TxLink hash="21545D64585BAB9623F24E664D095BEBE1377491AC921B2858CA28F5E64FDB0E" label="21545D64…" /> · anomaly_score 1 · [“unusual_amount”] · stats 87,592 routed / 847 flagged / 0 rejected
+        <TxLink hash="21545D64585BAB9623F24E664D095BEBE1377491AC921B2858CA28F5E64FDB0E" label="21545D64…" /> · anomaly_score 1 · [“unusual_amount”] · stats 87,592 routed / 847 flagged / 0 rejected (probe run, 29 Nov 2026)
       </>
     ),
   },
@@ -369,9 +369,14 @@ export function AdversarialProof() {
         <a className="text-claw underline" href={PROBE_REPORT_URL} target="_blank" rel="noreferrer">
           Full probe report
         </a>
-        . The full live end-to-end (fresh accounts, grant → detect → revoke → verify) is still
-        blocked on funding — three throwaway addresses need 100 QOR each from the dashboard
-        faucet, and there is no public faucet endpoint. That gap is stated here, not hidden.
+        . The grant → detect → revoke → verify loop has since run live twice end to end
+        with the production agent (live-unblock runs 1 and 2, 29 Nov 2026 — revokes{' '}
+        <TxLink hash="8EB60B6545EDD62BB38A5CC99F4EB878F5679247420205F9401DDD1AF83CCE2B" label="8EB60B65…" />{' '}
+        h 10978102 and{' '}
+        <TxLink hash="A153118C9F291B86348E8C2283EE3A99D0DCD076781A2EA9A69FD1F3D66630F5" label="A153118C…" />{' '}
+        h 10982398; see docs/EVIDENCE.md §8 and §8b). The original three-throwaway-accounts
+        setup (100 QOR each) was never funded — test funds are nearly exhausted — so that
+        exact setup remains unrun.
       </p>
     </section>
   );
@@ -397,7 +402,7 @@ const RUN_STEPS: {
   {
     n: '02',
     title: 'Create the agent key, grant it revoke-only',
-    body: 'The owner signs with their own key. The grant is revoke-only, expiring in 7 days — the agent can hold nothing else.',
+    body: 'The owner signs with their own key. The install grant is revoke-only, expiring in 7 days.',
     commands: [
       'npx tsx src/cli.ts init',
       'npx tsx src/cli.ts grant-agent --owner-key <owner key file> --owner <qor1...>',

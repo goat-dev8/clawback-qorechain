@@ -117,9 +117,6 @@ export function Flow({ steps }: { steps: FlowStep[] }) {
         <h2 className="text-balance font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
           Watch. Detect. Revoke. Refused.
         </h2>
-        <p className="mt-4 max-w-[560px] text-[17px] text-inksoft">
-          Four steps, in order. Nothing slides off-screen; every step is fully visible.
-        </p>
         <div className="mt-10 grid min-w-0 gap-6 md:grid-cols-2">
           {steps.map((s, i) => (
             <motion.article
@@ -163,7 +160,7 @@ export function Shatter() {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'center center'] });
   const scatter = useTransform(scrollYProgress, [0, 1], [0, 1]);
-  const words = 'SendAuthorization · no limit · unknown grantee · still live'.split(' ');
+  const words = 'SendAuthorization · 0.1 QOR · unknown grantee · still live'.split(' ');
   return (
     <section ref={ref} className="mx-auto max-w-[1200px] scroll-mt-6 px-[var(--cb-gut)] py-24">
       <h2 className="text-balance font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
@@ -189,7 +186,7 @@ export function Shatter() {
             The agent can only revoke. It can never spend.
           </p>
           <p className="mt-4 text-inksoft">
-            One authorisation: <span className="cb-mono text-[14px] text-ink">GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)</span>, expiring in 7 days. A compromised agent key can cause griefing — revoking a grant you wanted — not theft.
+            One authorisation from the install: <span className="cb-mono text-[14px] text-ink">GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)</span>, expiring in 7 days. A compromised agent key can cause griefing — revoking a grant you wanted — not theft.
           </p>
         </div>
       </div>
@@ -231,7 +228,7 @@ export function ExpandingCta({ appHref }: { appHref: string }) {
         </div>
         <div>
           <p className="font-bold">Scope</p>
-          <p className="mt-2 text-inksoft">Revokes Cosmos authz grants. Feegrant revokes are suspended until probe D passes. Cannot close EVM windows or remove EIP-7702 delegations.</p>
+          <p className="mt-2 text-inksoft">Revokes Cosmos authz grants. Probe D passed 29 Nov 2026, but feegrant revokes are still not re-enabled. Cannot close EVM windows or remove EIP-7702 delegations.</p>
         </div>
         <div>
           <p className="font-bold">Links</p>
