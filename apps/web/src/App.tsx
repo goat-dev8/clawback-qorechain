@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import Lenis from 'lenis';
 import Landing from './pages/Landing';
-import Dashboard from './pages/Dashboard';
+
+// Route-split: the dashboard (and its grants/data code) is only fetched when
+// the user opens /app, so the landing bundle stays lean.
+const Dashboard = lazy(() => import('./pages/Dashboard'));
 
 export default function App() {
   useEffect(() => {
@@ -13,7 +16,7 @@ export default function App() {
     ) {
       return;
     }
-    const lenis = new Lenis({ lerp: 0.1, anchors: { offset: -80 } });
+    const lenis = new Lenis({ lerp: 0.1, anchors: { offset: -96 } });
     let r = 0;
     const raf = (t: number) => {
       lenis.raf(t);
@@ -29,12 +32,14 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/about" element={<Navigate to="/" replace />} />
-          <Route path="/app" element={<Dashboard />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/about" element={<Navigate to="/" replace />} />
+            <Route path="/app" element={<Dashboard />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </MotionConfig>
   );

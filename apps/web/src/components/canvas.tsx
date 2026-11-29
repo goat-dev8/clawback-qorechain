@@ -155,21 +155,21 @@ export function Lattice({
 }
 
 /**
- * ByteField: the real bytes of `/cosmos.authz.v1beta1.MsgRevoke` packed into
- * a claw-shaped grid. Hover inspects one byte's hex; scroll scatters cells.
+ * ByteField: the real bytes of `/cosmos.authz.v1beta1.MsgRevoke` as a grid
+ * of tappable cells, with the claw drawn as a strip ABOVE the grid and the
+ * probe text BELOW it — all three in normal flow, so nothing can ever
+ * cover anything else. (The old version overlaid the grid on the claw SVG:
+ * the 6×44px grid was taller than the SVG box, so the last row of cells
+ * covered the caption, and the caption sat under the nav on wide screens.)
+ * Hover inspects one byte's hex; scroll scatters the cells.
  */
 export function ByteField({ bytes }: { bytes: number[] }) {
   const [hover, setHover] = useState<number | null>(null);
   const [scattered, setScattered] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const onScroll = () => {
-      const r = el.getBoundingClientRect();
-      setScattered(r.top < window.innerHeight * 0.35);
-    };
+    // Scatter ONLY once the hero has actually been scrolled past.
+    const onScroll = () => setScattered(window.scrollY > 300);
     addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => removeEventListener('scroll', onScroll);
@@ -177,16 +177,16 @@ export function ByteField({ bytes }: { bytes: number[] }) {
 
   const cols = 6;
   return (
-    <div ref={ref} className="relative" role="img" aria-label={`Byte field of the MsgRevoke type URL: ${bytes.length} bytes`}>
-      <svg viewBox="0 0 300 220" className="w-full max-w-[420px]" aria-hidden>
-        {/* Claw: three curved talons drawn from the grant's own bytes */}
-        <path d="M60 190 C40 130 70 70 130 45" fill="none" stroke="#b3271e" strokeWidth="10" strokeLinecap="round" />
-        <path d="M150 195 C140 130 165 75 225 55" fill="none" stroke="#17130c" strokeWidth="10" strokeLinecap="round" />
-        <path d="M235 185 C240 140 260 110 285 100" fill="none" stroke="#b3271e" strokeWidth="10" strokeLinecap="round" opacity="0.55" />
+    <div role="img" aria-label={`Byte field of the MsgRevoke type URL: ${bytes.length} bytes`}>
+      {/* Claw strip: three talons sweeping horizontally across the card top. */}
+      <svg viewBox="0 0 600 110" className="mx-auto w-full max-w-[360px]" aria-hidden>
+        <path d="M20 85 C 180 20, 420 20, 580 75" fill="none" stroke="#b3271e" strokeWidth="9" strokeLinecap="round" />
+        <path d="M20 102 C 200 45, 400 45, 580 95" fill="none" stroke="#17130c" strokeWidth="9" strokeLinecap="round" />
+        <path d="M40 58 C 220 8, 380 8, 560 52" fill="none" stroke="#b3271e" strokeWidth="9" strokeLinecap="round" opacity="0.45" />
       </svg>
       <div
-        className="absolute inset-0 grid place-content-center"
-        style={{ gridTemplateColumns: `repeat(${cols}, 44px)`, gap: 6 }}
+        className="mx-auto mt-4 grid w-full max-w-[360px] place-content-center"
+        style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 6 }}
       >
         {bytes.map((b, i) => (
           <button
@@ -197,7 +197,7 @@ export function ByteField({ bytes }: { bytes: number[] }) {
             onMouseLeave={() => setHover(null)}
             onFocus={() => setHover(i)}
             onBlur={() => setHover(null)}
-            className="cb-mono flex h-[44px] w-[44px] items-center justify-center rounded-[6px] border text-[12px] font-bold transition-transform duration-500"
+            className="cb-mono flex aspect-square min-h-[44px] w-full items-center justify-center rounded-[6px] border text-[12px] font-bold transition-transform duration-500"
             style={{
               background: hover === i ? '#b3271e' : '#fcfaf5',
               color: hover === i ? '#fcfaf5' : '#17130c',
@@ -212,10 +212,16 @@ export function ByteField({ bytes }: { bytes: number[] }) {
           </button>
         ))}
       </div>
-      <p className="cb-mono mt-3 min-h-[20px] text-center text-[13px] text-inksoft" data-testid="byte-probe" aria-live="polite">
-        {hover !== null
-          ? `byte ${hover} · 0x${bytes[hover].toString(16).padStart(2, '0').toUpperCase()} · “${String.fromCharCode(bytes[hover])}”`
-          : `${bytes.length} bytes · /cosmos.authz.v1beta1.MsgRevoke · hover a cell to inspect one byte`}
+      {/* relative + z-10: the caption always paints above any scattered cell. */}
+      <p className="cb-mono relative z-10 mt-4 min-h-[40px] text-center text-[13px] leading-relaxed text-inksoft" data-testid="byte-probe" aria-live="polite">
+        {hover !== null ? (
+          <>byte {hover} · 0x{bytes[hover].toString(16).padStart(2, '0').toUpperCase()} · “{String.fromCharCode(bytes[hover])}”</>
+        ) : (
+          <>
+            <span className="block">31 bytes · hover a cell to inspect one byte</span>
+            <span className="block">/cosmos.authz.v1beta1.MsgRevoke</span>
+          </>
+        )}
       </p>
     </div>
   );
