@@ -1,14 +1,22 @@
 {
-  "network": "qorechain-diana",
-  "evmChainId": 9800,
+  "address": "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90",
+  "addressExplorer": "https://explore.qore.network/address/0xdd957eBb73FDE0697b1fAad938b777A3dab56b90?network=testnet",
+  "blockNumber": "10952634",
+  "codeBytes": 1679,
+  "codeSha256": "1cec59740ef9265bba1c301225c6b5e50a74b306f11f52fa1cce7bacc357eff0",
   "contract": "DecisionLog",
-  "address": "0xc092e988f05e5edafc7b8daac95034b61805179f",
-  "deployTx": "0xf5b851775fae3efae8b510ca145fa54be8c7b3004dfa801ca3c2324bc19df1e0",
-  "blockNumber": "10946015",
-  "gasUsed": "363234",
-  "gasLimit": "435880",
-  "codeBytes": 1437,
+  "deployTx": "0x13e5e15dc2c62e42bf971ac7e7b178b6235d87666c94793e3596284c2ccbec2b",
   "deployer": "0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48",
-  "explorer": "https://explore.qore.network/tx/0xf5b851775fae3efae8b510ca145fa54be8c7b3004dfa801ca3c2324bc19df1e0",
-  "addressExplorer": "https://explore.qore.network/address/0xc092e988f05e5edafc7b8daac95034b61805179f?network=testnet"
+  "evmChainId": 9800,
+  "explorer": "https://explore.qore.network/tx/0x13e5e15dc2c62e42bf971ac7e7b178b6235d87666c94793e3596284c2ccbec2b",
+  "gasLimit": "540150",
+  "gasUsed": "415500",
+  "network": "qorechain-diana",
+  "previousDeployment": {
+    "address": "0xc092e988f05e5edafc7b8daac95034b61805179f",
+    "blockNumber": "10946015",
+    "codeBytes": 1437,
+    "deployTx": "0xf5b851775fae3efae8b510ca145fa54be8c7b3004dfa801ca3c2324bc19df1e0",
+    "note": "Pre-audit source (commit 4bbadc5, without anchoredBy). Superseded by this redeploy; its anchors remain valid history on that address."
+  }
 }
