@@ -73,6 +73,22 @@ test.describe('mobile 390px', () => {
     await cell.focus();
     await expect(page.getByTestId('byte-probe')).toContainText('byte 0 · 0x2F');
   });
+
+  test('dark stage draws the revoke diagram when scrolled into view', async ({ page }) => {
+    await page.goto('/?nolenis');
+    await page.evaluate(() => document.getElementById('log')?.scrollIntoView());
+    await expect(page.getByTestId('revoke-diagram')).toBeVisible();
+    await expect(page.getByText('REVOKED')).toBeVisible();
+    await expect(page.getByText('revoke · MsgRevoke')).toBeVisible();
+  });
+
+  test('sample address fills a real testnet address and runs the live lookup', async ({ page }) => {
+    await page.goto('/app?nolenis');
+    await page.getByTestId('sample-address').click();
+    await expect(page.getByTestId('granter-input')).toHaveValue('qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m');
+    await page.getByTestId('lookup-grants').click();
+    await expect(page.getByTestId('live-grants')).toBeVisible({ timeout: 20_000 });
+  });
 });
 
 test.describe('reduced motion', () => {

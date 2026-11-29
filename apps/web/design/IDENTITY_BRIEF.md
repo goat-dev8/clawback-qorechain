@@ -37,6 +37,45 @@
 - No key or mnemonic ever enters this web app. The pause-agent control
   explains the owner-signed revoke; it does not sign anything in the browser.
 
+## What each inspiration source contributed (read 29 Nov 2026, re-implemented — no raw code copied)
+
+- **Hallmark (MIT, rules adapted):** the Floor gates run as the ship checklist —
+  contrast ≥4.5:1, visible focus, reduced-motion clean, zero invented facts,
+  phone layout at 390px verified in Playwright. Reflex gates: no tracked-caps
+  eyebrow above any heading, no single accent-coloured word per headline, hero
+  fills the first viewport. Brand-truth protocol: every number is LIVE /
+  RECORDED / ILLUSTRATION with its source attached.
+- **Taste Skill (MIT, rules adapted):** category posture `software` — one
+  section per screen at desktop, equal left/right content edges (max-w 1200px
+  + one gutter), real product UI in the Story preview instead of stock imagery,
+  hero entrance + two dealt moments (threat shatter, revoke scene), verb+object
+  CTAs only ("Open the app", "Watch my grants", "Read live grants"), copy lint
+  run 29 Nov 2026: zero hype words, zero emoji in the UI.
+- **Imagegen Skills (MIT, rules adapted):** composition variety + materiality
+  locking for backdrops only. One generated texture, `public/stage-bg.webp`
+  (1600×1067, 148 KB, palette locked to #16130f/#221d16/#b3271e, inspected by
+  eye: zero text, zero garbled artefacts), used as the dark-stage and closing
+  CTA backdrop only. Never an AI UI screenshot, never a hero image.
+- **React Bits (MIT + Commons Clause — ideas only, re-implemented):** Split
+  Text → the word-by-word `Rise` headline; Count Up → the `Count` counters;
+  Scroll Reveal / Scroll Float → `whileInView` reveals and the linear
+  scroll-scrubbed sections; Stroke Text → the REVOKED stamp that draws its
+  outline, then floods with fill. Every pointer-dependent idea on the page
+  (Tech Text, Warp Text, Depth Text, Variable Proximity, Text Cursor) was
+  explicitly excluded by the no-cursor rule.
+- **Pixel Perfect SVG (no licence found — technique only, re-implemented):**
+  the page itself carried no usable detail; the normalised stroke-draw
+  technique (`pathLength=1` + `strokeDashoffset`) is implemented from the
+  skill's own spec in `SvgCheck`, the claw swipe, the tear line, the stamp
+  outline and the hash-chain links.
+- **Cursify (no licence found — springs only, cursors banned):** every
+  cursor component on the page (follower, magnetic, trail, bubble, spotlight
+  and the rest) is banned by rule and none is used. Taken only: the spring
+  easing notion behind the scroll-scrubbed tear — the grant halves settle
+  with the skill's own spring values (stiffness 300, damping 34) on the nav
+  pill and the stamp flood. If a future Cursify idea follows the mouse, it
+  stays out.
+
 ## Distinct identity (own colours, own motion, own drawings — 29 Nov 2026)
 
 Clawback shares no animation or visual device with the other projects in
@@ -66,6 +105,34 @@ What is Clawback's own, built from its real data:
   SHA-256 of a decision-log entry that anyone can recompute.
 - **The pinned story:** four steps (grant appears → flagged → revoked →
   spend refused) with a live grant-list preview keyed to the scroll step.
+## The landing arc (8 sections, never the same composition twice)
+
+1. **Artefact hero** — asymmetric editorial split (headline left, ByteField
+   right), huge bold headline, 2 CTAs max.
+2. **Live big-number strip** — calm full-width hairline strip, tabular-nums
+   counters, one honesty note.
+3. **Pinned scroll story** — ~300vh sticky track, steps advance left, live
+   grant preview right, scaleY progress bar.
+4. **Before/after shatter** — 50/50 contrast: dark brittle legacy card whose
+   words disperse on scroll vs the steady revoke-only rule card.
+5. **Full-bleed dark contrast stage** — dark basalt texture backdrop, the
+   revoke SVG diagram (claw swipe → torn grant → REVOKED stamp → hash chain,
+   drawn once on entry) beside the live decision-log panel.
+6. **Proof wall / dual marquee** — two opposing marquees of real clickable
+   tx hashes + editorial test-count sentence.
+7. **Checklist + CLI receipt** — self-drawing SVG checkmarks left, monospace
+   verification receipt right.
+8. **Expanding inset CTA → minimal footer** — accent card that scales in
+   from an inset on scroll, then a 3-column footer with the scope disclaimer.
+
+No two centred-heading grids, no two dark bands, no two heavy tables in a
+row. The revoke drawing lives ONLY in section 5 — there is no second pinned
+scroll scene anywhere on the page.
+
+- **The revoke diagram (`src/components/revoke-motion.tsx`):** claw swipe,
+  torn grant card, REVOKED stamp that draws then floods, three-link
+  decision-log hash chain from real recorded hashes. Plays once on entry;
+  reduced motion shows the finished state.
 - **The proof wall:** dual marquees of real testnet transaction hashes,
   each linking to the explorer — not decorative, clickable records.
 
