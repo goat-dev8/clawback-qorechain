@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useLazyBackground } from './lazy-bg';
 import { Rise } from './primitives';
 import { Lattice } from './canvas';
 
@@ -20,11 +21,10 @@ export function Nav({ links, appHref }: { links: readonly [string, string][]; ap
   useMotionValueEvent(scrollY, 'change', (y) => setPill(y > 40));
   return (
     <>
-      <motion.header
-        className={`cb-nav ${pill ? 'is-pill' : ''}`}
-        layout
-        transition={{ type: 'spring', stiffness: 300, damping: 34 }}
-      >
+      {/* Plain header: the pill morph is a CSS transition. Do NOT use
+          framer-motion `layout` here — it writes its own transform and
+          breaks the translateX(-50%) centring of the pill. */}
+      <header className={`cb-nav ${pill ? 'is-pill' : ''}`}>
         <Link to="/" className="flex items-center gap-2 font-display text-[20px] font-black tracking-tight text-ink no-underline" data-testid="brand-home">
           <ClawMark />
           Clawback
@@ -40,7 +40,7 @@ export function Nav({ links, appHref }: { links: readonly [string, string][]; ap
           <span className="cb-nav__net hidden items-center gap-2 text-[13px] font-semibold text-inksoft md:flex">
             <i className="cb-dot" aria-hidden /> qorechain-diana testnet
           </span>
-          <Link className="cb-btn cb-btn--primary !min-h-[44px] !px-5 !py-2.5 !text-[15px]" to={appHref}>
+          <Link className="cb-btn cb-btn--primary whitespace-nowrap !min-h-[44px] !px-5 !py-2.5 !text-[15px]" to={appHref}>
             <span>Open the app</span>
             <span className="cb-btn__arrow" aria-hidden>→</span>
           </Link>
@@ -53,7 +53,7 @@ export function Nav({ links, appHref }: { links: readonly [string, string][]; ap
             <span aria-hidden className="text-[20px] leading-none">{open ? '×' : '≡'}</span>
           </button>
         </div>
-      </motion.header>
+      </header>
       <AnimatePresence>
         {open && (
           <motion.div
@@ -155,8 +155,9 @@ export function Story({ steps }: { steps: StoryStep[] }) {
 
 function ShatterWord({ word, i, scatter }: { word: string; i: number; scatter: ReturnType<typeof useTransform<number, number>> }) {
   const x = useTransform(scatter, (v) => Math.sin(i * 3.1) * v * 60);
-  const y = useTransform(scatter, (v) => (i % 2 ? 1 : -1) * v * 46);
-  const opacity = useTransform(scatter, [0, 0.9], [1, 0.15]);
+  // Small vertical travel: the chips must never reach the label row above.
+  const y = useTransform(scatter, (v) => (i % 2 ? 1 : -1) * v * 28);
+  const opacity = useTransform(scatter, [0, 0.9], [1, 0.25]);
   const rotate = useTransform(scatter, (v) => v * (i % 2 ? 18 : -18));
   return (
     <motion.span style={{ x, y, opacity, rotate }} className="cb-mono rounded-md border border-white/25 px-3 py-2 text-[14px]">
@@ -170,14 +171,16 @@ export function Shatter() {
   const scatter = useTransform(scrollYProgress, [0, 1], [0, 1]);
   const words = 'SendAuthorization · no limit · unknown grantee · still live'.split(' ');
   return (
-    <section ref={ref} id="scope" className="cb-cv mx-auto max-w-[1200px] px-[var(--cb-gut)] py-24">
+    <section ref={ref} id="scope" className="mx-auto max-w-[1200px] px-[var(--cb-gut)] py-24">
       <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
         Before: a grant that stays live. After: taken back.
       </h2>
       <div className="mt-10 grid gap-6 md:grid-cols-2">
         <div className="rounded-[20px] bg-dark p-8 text-white" data-dark>
-          <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">Before · what you gave away</p>
-          <div className="mt-6 flex flex-wrap gap-2" aria-hidden>
+          {/* Solid pill, full contrast, above the scatter field: the label
+              must never be covered by a faded tile or sit on weak contrast. */}
+          <p className="cb-mono relative z-10 inline-flex rounded-full bg-paper px-3 py-1 text-[12px] font-bold uppercase tracking-wide text-ink">Before · what you gave away</p>
+          <div className="mt-8 flex flex-wrap gap-2" aria-hidden>
             {words.map((w, i) => (
               <ShatterWord key={w} word={w} i={i} scatter={scatter} />
             ))}
@@ -211,12 +214,18 @@ export function Shatter() {
 export function ExpandingCta({ appHref }: { appHref: string }) {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'start start'] });
-  // transform-only expansion: margin animation would shift layout and count toward CLS.
+  // Transform-only expansion (scaleX). Border-radius is NOT animated:
+  // only transform/opacity animate per frame.
   const scaleX = useTransform(scrollYProgress, [0, 0.85], [0.9, 1]);
-  const radius = useTransform(scrollYProgress, [0, 0.85], [40, 0]);
+  const ctaBg = useLazyBackground('/stage-bg.webp');
   return (
     <section ref={ref} className="pb-0 pt-10">
-      <motion.div className="relative overflow-hidden bg-dark text-white" style={{ scaleX, borderRadius: radius }} data-dark>
+      <motion.div
+        ref={ctaBg.ref as never}
+        className="relative overflow-hidden bg-dark text-white"
+        style={{ scaleX, backgroundImage: ctaBg.style.backgroundImage, backgroundSize: 'cover', backgroundPosition: 'center' }}
+        data-dark
+      >
         <Lattice variant="dark" spacing={30} intensity={0.9} scrollFollow={false} />
         <div className="relative mx-auto max-w-[900px] px-[var(--cb-gut)] py-24 text-center">
           <Rise as="h2" className="font-display text-[clamp(36px,6vw,64px)] font-black leading-[1.02] tracking-tight" text="Watch your grants." />

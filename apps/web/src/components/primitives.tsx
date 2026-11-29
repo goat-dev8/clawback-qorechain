@@ -1,5 +1,4 @@
-import { animate, motion, useInView, useReducedMotion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 
 export type TagKind = 'LIVE' | 'RECORDED' | 'ILLUSTRATION' | 'SNAPSHOT';
 
@@ -12,6 +11,13 @@ export function Tag({ kind, title }: { kind: TagKind; title?: string }) {
   );
 }
 
+/**
+ * Count renders the exact value, immediately — never a count-up.
+ * The old version animated 0 → value over 1.6s (and restarted from 0 on
+ * every live update), so the stats strip showed a different number from
+ * the hero line, which reads the same value instantly. One number, one
+ * source: every rendering of a value must agree at every instant.
+ */
 export function Count({
   to,
   className,
@@ -21,24 +27,7 @@ export function Count({
   className?: string;
   format?: (n: number) => string;
 }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const seen = useInView(ref, { once: true, amount: 0.6 });
-  const still = useReducedMotion();
-  const [val, setVal] = useState(still ? to : 0);
-  useEffect(() => {
-    if (!seen) return;
-    if (still) {
-      setVal(to);
-      return;
-    }
-    const controls = animate(0, to, { duration: 1.6, ease: [0.16, 1, 0.3, 1], onUpdate: setVal });
-    return () => controls.stop();
-  }, [seen, to, still]);
-  return (
-    <span ref={ref} className={className}>
-      {format(val)}
-    </span>
-  );
+  return <span className={className}>{format(to)}</span>;
 }
 
 /** Word-by-word masked headline rise; full phrase stays in aria-label. */
