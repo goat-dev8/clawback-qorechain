@@ -9,9 +9,9 @@ import { EXPLORER_TX } from '../lib/data';
  * step 4 is done because the proof is on chain, not because the
  * visitor did anything.
  *
- * Clawback's flow identity: a claw slash — the connector between steps
- * fills claw-red as steps complete; the current step pulses (live only,
- * never when reduced motion is on).
+ * Each step links to the TAB that holds it now (Nov 2026: the dashboard
+ * is tabbed, one flow per tab) — the hash is the tab, so a step link
+ * opens that tab exactly instead of scrolling a long page.
  */
 
 export type FlowStepState = 'done' | 'current' | 'next';
@@ -41,7 +41,7 @@ export function computeFlowSteps({ connected, installed, labRevoked }: FlowInput
       title: 'Connect',
       sub: connected ? 'QoreX connected' : 'QoreX — your wallet, your keys',
       state: connected ? 'done' : 'current',
-      href: '#wallet-section',
+      href: '#install-agent',
     },
     {
       id: 'install',
@@ -62,7 +62,7 @@ export function computeFlowSteps({ connected, installed, labRevoked }: FlowInput
       title: 'Proof on chain',
       sub: '3 revokes · 3 anchors',
       state: 'done',
-      href: '#proof-band',
+      href: '#overview',
     },
   ];
 }

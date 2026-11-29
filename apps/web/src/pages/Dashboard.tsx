@@ -9,6 +9,7 @@ import { PauseError, requestPauseInQorex } from '../lib/pause';
 import { clearStoredIdentity, decryptMnemonic, deriveAddresses, encryptMnemonic, generateReadOnlyIdentity, hasStoredIdentity, loadStoredIdentity, MIN_PASSWORD_LENGTH, parseIdentityBackupFile, saveEncryptedIdentity, type ReadOnlyIdentity } from '../lib/browserWallet';
 import { Card, Count, FactRow, StatusChip, Tag } from '../components/primitives';
 import { FlowStepper, TxChip, computeFlowSteps } from '../components/flow';
+import { DASHBOARD_TABS, tabIdFromHash, type TabId } from '../lib/tabs';
 import { ClawMark } from '../components/sections';
 
 /** The two REAL grants from the probe run (29 Nov 2026, heights
@@ -721,6 +722,57 @@ export default function Dashboard() {
 
   const s = stats.data;
 
+  // ---- Tabs: one flow per tab, deep-linkable by #hash (Nov 2026). ----
+  // The dashboard used to be one long scrolling page; reaching a flow
+  // meant scrolling. The hash IS the tab, so #install-agent opens the
+  // install flow exactly — never the top of the page, never another tab.
+  const [activeTab, setActiveTab] = useState<TabId>(() => tabIdFromHash(window.location.hash));
+  const tabBarRef = useRef<HTMLDivElement>(null);
+
+  /** Switch tabs and push the hash, so back/forward moves between tabs. */
+  const selectTab = (id: TabId) => {
+    setActiveTab(id);
+    if (window.location.hash !== `#${id}`) {
+      window.history.pushState(null, '', `#${id}`);
+    }
+  };
+
+  /** Arrow keys move between tabs (automatic activation); Home/End jump. */
+  const onTabListKeyDown = (e: React.KeyboardEvent) => {
+    const idx = DASHBOARD_TABS.findIndex((t) => t.id === activeTab);
+    let next: number | null = null;
+    if (e.key === 'ArrowRight') next = (idx + 1) % DASHBOARD_TABS.length;
+    else if (e.key === 'ArrowLeft') next = (idx - 1 + DASHBOARD_TABS.length) % DASHBOARD_TABS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = DASHBOARD_TABS.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    const id = DASHBOARD_TABS[next].id;
+    selectTab(id);
+    document.getElementById(`tab-${id}`)?.focus();
+  };
+
+  // Sync the tab with the URL hash: deep links, flow-stepper links, and
+  // browser back/forward all land on the right tab. The panel only
+  // exists once the tab renders, so scroll after paint — a deep link
+  // must land on the tab bar, not wherever the browser's anchor scroll
+  // stopped. '#main' (the skip link) never switches tabs.
+  useEffect(() => {
+    const applyHash = (scroll: boolean) => {
+      if (window.location.hash === '#main') return;
+      setActiveTab(tabIdFromHash(window.location.hash));
+      if (scroll && window.location.hash && window.location.hash !== '#main') {
+        requestAnimationFrame(() => {
+          tabBarRef.current?.scrollIntoView({ block: 'start' });
+        });
+      }
+    };
+    applyHash(true);
+    const onHash = () => applyHash(true);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
   /** The visible flow's real states — computed from live page state,
    * never hardcoded (see components/flow.tsx). */
   const flowSteps = computeFlowSteps({
@@ -764,6 +816,44 @@ export default function Dashboard() {
       </header>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1200px] px-[var(--cb-gut)] py-10">
+        {/* Tab bar: one flow per tab — reaching a flow is one tap, never
+            a long scroll. Sticky, so it stays visible from every tab;
+            the hash is the tab, so #install-agent opens the install flow. */}
+        <div
+          ref={tabBarRef}
+          role="tablist"
+          aria-label="Dashboard sections"
+          data-testid="dashboard-tabs"
+          onKeyDown={onTabListKeyDown}
+          className="sticky top-0 z-40 -mx-[var(--cb-gut)] overflow-x-auto border-b border-hairline bg-paper/95 px-[var(--cb-gut)] backdrop-blur"
+        >
+          <div className="flex gap-1 py-2">
+            {DASHBOARD_TABS.map((t) => {
+              const selected = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${t.id}`}
+                  aria-selected={selected}
+                  aria-controls={`panel-${t.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  data-testid={`tab-${t.id}`}
+                  onClick={() => selectTab(t.id)}
+                  className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 text-[15px] font-bold ${
+                    selected ? 'bg-claw text-white' : 'text-inksoft hover:bg-surface hover:text-ink'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {activeTab === 'overview' && (
+          <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" data-testid="panel-overview">
         {/* Hero: one claim, one line, the live status. The two dense
             paragraphs that used to live here are gone — what they said
             now lives where it is acted on: the install card (one grant,
@@ -854,10 +944,14 @@ export default function Dashboard() {
             <a className="cb-mono text-white underline" href={EXPLORER_ADDRESS(DECISION_LOG_ADDRESS)} target="_blank" rel="noreferrer" title={DECISION_LOG_ADDRESS}>
               DecisionLog
             </a>{' '}
-            (block {DECISION_LOG_DEPLOY_BLOCK}) — the three anchors are listed in the log below, read live on this visit.
+            (block {DECISION_LOG_DEPLOY_BLOCK}) — the three anchors are listed in the Proof log tab, read live on this visit.
           </p>
         </section>
+          </div>
+        )}
 
+        {activeTab === 'install-agent' && (
+          <div role="tabpanel" id="panel-install-agent" aria-labelledby="tab-install-agent" data-testid="panel-install-agent">
         {/* Action row: connect on the left, install on the right. One
             card each — the wallet section no longer swallows the install
             card and the browser identity as nested sub-cards. */}
@@ -873,7 +967,7 @@ export default function Dashboard() {
                 <li>Read the keep / revoke verdicts, computed by the rules engine (feegrants included — the watcher revokes rule-breaking allowances live).</li>
               </ol>
               <p className="mt-2 text-[14px] text-inksoft">
-                No wallet is needed for the product itself: the watcher and the signed log below
+                No wallet is needed for the product itself: the watcher and the signed log (Proof log tab)
                 work without one. Connecting only reads your own live grants.
               </p>
             </div>
@@ -921,7 +1015,7 @@ export default function Dashboard() {
                     <FactRow label="Native address" value={wallet.connection.nativeAddress} mono />
                   )}
                   {!wallet.connection.nativeAddress && (
-                    <FactRow label="Native address" value="Not shared by this account — use the manual lookup below for live grants" />
+                    <FactRow label="Native address" value="Not shared by this account — use the manual lookup in the Grants tab for live grants" />
                   )}
                   <FactRow
                     label="Chain"
@@ -947,7 +1041,7 @@ export default function Dashboard() {
                   {connectedGrants.state === 'error' && (
                     <p className="mt-2 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
                       Live grants lookup failed: {connectedGrants.error}. The chain API may be
-                      unreachable from this browser. The manual lookup below uses the same path.
+                      unreachable from this browser. The manual lookup in the Grants tab uses the same path.
                     </p>
                   )}
                   {connectedGrants.state === 'done' && connectedGrants.data && (
@@ -1079,159 +1173,6 @@ export default function Dashboard() {
             </p>
           </div>
         </div>
-
-        {/* Live lab: make a risky grant, watch the agent revoke it, prove the refusal.
-            Same three steps as before, now as a visible mini-flow — each step
-            carries its live state (Next / Signing… / Waiting… / Done) and its
-            transaction hash the moment it exists. */}
-        <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Live lab" data-testid="live-lab">
-          <h2 className="text-[24px] font-black">Live lab: make a risky grant, watch it get revoked</h2>
-          <Card size="inner" className="mt-3" role="status" data-testid="lab-live-verified">
-            <div className="text-[14px]">
-              <FactRow label="Status" value="Proven — the MsgGrant-from-this-page mechanism works" status={<StatusChip tone="live">LIVE</StatusChip>} />
-              <FactRow label="Verified" value="29 Nov 2026 — QoreX MsgGrant from the page, grant on chain" />
-              <FactRow label="Recorded proof" value={<>The loop ran live twice end to end — the watcher revoked a real 10-QOR grant: <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX.slice(0, 8)}…</a> · height {AGENT_PROOF_HEIGHT} and <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX_2)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX_2.slice(0, 8)}…</a> · height {AGENT_PROOF_HEIGHT_2} (29 Nov 2026; docs/EVIDENCE.md §8/§8b)</>} />
-              <FactRow label="Agent grant expires" value={`${liveRevokeExpiry} — the current agent’s live MsgRevoke grant (owner ${AGENT_GRANT_GRANTER})`} mono detail={proofLiveNote} />
-              <FactRow label="If QoreX refuses" value="Nothing changes" />
-            </div>
-          </Card>
-          <div className="mt-3 text-[15px]">
-            <FactRow label="Grantee" value={<>TEAM stranger — <span className="cb-mono break-all">{LAB_STRANGER_ADDRESS}</span></>} />
-            <FactRow label="Grant" value={`SendAuthorization, capped at ${formatUqor(LAB_GRANT_LIMIT_UQOR)}`} />
-            <FactRow label="Watcher" value={<>Run <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the agent key (see the lab runbook in the repo, docs/LAB.md). The demo watcher watches no owner by default, so a lab grant from this page waits for a watcher — the two recorded runs in the card above are the proof the loop works end to end.</>} />
-            <FactRow label="Wait" value="Up to 2 minutes. If nothing revokes the grant, it says so and the grant stays live — remove it yourself from QoreX (MsgRevoke)." />
-          </div>
-          <ol className="mt-4 space-y-3">
-            <li className="rounded-[12px] border border-hairline bg-paper p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-bold">1. Create the risky test grant</p>
-                <StatusChip tone={labGrantTx ? 'kept' : labPhase === 'granting' ? 'hold' : 'muted'}>
-                  {labGrantTx ? 'Done' : labPhase === 'granting' ? 'Signing…' : 'Next'}
-                </StatusChip>
-              </div>
-              <p className="mt-1 text-[14px] text-inksoft">
-                QoreX signs the MsgGrant above — SendAuthorization, limit {formatUqor(LAB_GRANT_LIMIT_UQOR)}, to the TEAM stranger.
-              </p>
-              {labGrantTx && (
-                <p className="mt-2 text-[15px]" role="status">
-                  Grant transaction:{' '}
-                  <a className="cb-mono text-claw underline" href={EXPLORER_TX(labGrantTx)} target="_blank" rel="noreferrer">{labGrantTx.slice(0, 8)}…</a>
-                  {labGrantHeight ? ` · height ${labGrantHeight}` : ''}
-                </p>
-              )}
-              {labPhase === 'waiting' && (
-                <p className="mt-2 text-[15px]" role="status">
-                  Grant is live on chain — waiting for the agent to see it and revoke it…
-                </p>
-              )}
-            </li>
-            <li className="rounded-[12px] border border-hairline bg-paper p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-bold">2. The agent revokes it</p>
-                <StatusChip tone={labPhase === 'revoked' ? 'kept' : labPhase === 'waiting' ? 'hold' : 'muted'}>
-                  {labPhase === 'revoked' ? 'Done' : labPhase === 'waiting' ? 'Waiting…' : 'Next'}
-                </StatusChip>
-              </div>
-              {labPhase === 'revoked' && labRevokeTx && (
-                <div role="status">
-                  <p className="mt-1 text-[15px] font-bold text-kept">Revoked.</p>
-                  {labReason && <p className="mt-1 text-[15px] text-inksoft">{labReason}</p>}
-                  <p className="mt-2 text-[15px]">
-                    Revoke transaction:{' '}
-                    <a className="cb-mono text-claw underline" href={EXPLORER_TX(labRevokeTx)} target="_blank" rel="noreferrer">{labRevokeTx.slice(0, 8)}…</a>
-                    {labRevokeHeight ? ` · height ${labRevokeHeight}` : ''}
-                  </p>
-                  {labRevokeMemo && (
-                    <p className="cb-mono mt-1 text-[13px] text-inksoft">memo: {labRevokeMemo} — the decision-log hash, anchored on chain.</p>
-                  )}
-                </div>
-              )}
-              {labPhase === 'not-revoked' && (
-                <p className="mt-1 text-[15px]" role="status">
-                  {labGrantTx
-                    ? 'No revoke happened within 2 minutes, or the agent’s revoke transaction was not found in the last 250 agent transactions. The test grant may still be live — check your live grants above and remove it from QoreX if the agent is not watching this address.'
-                    : 'The test grant never appeared in the live list. It may still be propagating — re-check your live grants above.'}
-                </p>
-              )}
-              {labPhase !== 'revoked' && labPhase !== 'not-revoked' && (
-                <p className="mt-1 text-[14px] text-inksoft">Waiting for step 1.</p>
-              )}
-            </li>
-            <li className="rounded-[12px] border border-hairline bg-paper p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-bold">3. The stranger tries to use it — and the chain refuses the spend</p>
-                <StatusChip tone={labSpendResult?.refused ? 'kept' : 'muted'}>
-                  {labSpendResult?.refused ? 'Done' : 'Next'}
-                </StatusChip>
-              </div>
-              <p className="mt-1 text-[14px] text-inksoft">
-                The team — playing the stranger — spends 0.01 QOR under the (now revoked) grant from the
-                stranger key. Paste that attempt&rsquo;s transaction hash — this page only reads
-                the chain&rsquo;s verdict, which must be &ldquo;authorization not found&rdquo;.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-3">
-                <label className="sr-only" htmlFor="lab-spend-tx">Refusal transaction hash</label>
-                <input
-                  id="lab-spend-tx"
-                  value={labSpendTx}
-                  onChange={(e) => setLabSpendTx(e.target.value)}
-                  placeholder="Refusal tx hash (TEAM attempt)"
-                  className="cb-mono min-h-[48px] min-w-[280px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
-                  autoComplete="off"
-                  data-testid="lab-spend-tx"
-                />
-                <button
-                  type="button"
-                  className="cb-btn cb-btn--primary"
-                  data-testid="lab-verify-refusal"
-                  disabled={labSpendBusy}
-                  onClick={() => void runLabSpendVerify()}
-                >
-                  {labSpendBusy ? 'Reading…' : 'Verify the refusal'}
-                </button>
-              </div>
-              {labSpendError && (
-                <p className="mt-3 rounded-[12px] border border-claw bg-[#fbeae8] p-3 text-[15px]" role="alert" data-testid="lab-spend-error">
-                  {labSpendError}
-                </p>
-              )}
-              {labSpendResult && labSpendResult.refused && (
-                <p className="mt-3 rounded-[12px] border border-kept bg-[#e7f2ea] p-3 text-[15px]" role="status" data-testid="lab-spend-refused">
-                  Refused on chain — code {labSpendResult.code}, height {labSpendResult.height}: “authorization not found”.
-                  The revoked grant cannot be used — this refusal is bound to this lab grant (owner → TEAM stranger, MsgSend, within the lab limit).
-                </p>
-              )}
-              {labSpendResult && !labSpendResult.refused && (
-                <p className="mt-3 text-[15px]" role="status">
-                  That transaction returned code {labSpendResult.code} — not the expected refusal
-                  {labSpendResult.mismatch ? ` (${labSpendResult.mismatch})` : ''}.
-                </p>
-              )}
-            </li>
-          </ol>
-          {labError && (
-            <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert" data-testid="lab-error">
-              {labError}
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-3">
-            {wallet.state !== 'connected' ? (
-              <button type="button" className="cb-btn cb-btn--primary" data-testid="lab-connect-wallet" onClick={() => void runConnect()}>
-                Connect QoreX to run the lab
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="cb-btn cb-btn--primary"
-                data-testid="lab-create-grant"
-                disabled={labBusy || labPhase === 'waiting'}
-                onClick={() => void runLab()}
-              >
-                {labBusy ? 'Waiting for QoreX…' : labPhase === 'waiting' ? 'Waiting for the agent…' : 'Create a risky test grant'}
-              </button>
-            )}
-          </div>
-        </section>
 
         {/* Read-only browser identity: an address to read grants for, not a wallet. */}
         <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" data-testid="browser-identity">
@@ -1387,7 +1328,168 @@ export default function Dashboard() {
             </div>
           )}
         </section>
+          </div>
+        )}
 
+        {activeTab === 'live-lab' && (
+          <div role="tabpanel" id="panel-live-lab" aria-labelledby="tab-live-lab" data-testid="panel-live-lab">
+        {/* Live lab: make a risky grant, watch the agent revoke it, prove the refusal.
+            Same three steps as before, now as a visible mini-flow — each step
+            carries its live state (Next / Signing… / Waiting… / Done) and its
+            transaction hash the moment it exists. */}
+        <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Live lab" data-testid="live-lab">
+          <h2 className="text-[24px] font-black">Live lab: make a risky grant, watch it get revoked</h2>
+          <Card size="inner" className="mt-3" role="status" data-testid="lab-live-verified">
+            <div className="text-[14px]">
+              <FactRow label="Status" value="Proven — the MsgGrant-from-this-page mechanism works" status={<StatusChip tone="live">LIVE</StatusChip>} />
+              <FactRow label="Verified" value="29 Nov 2026 — QoreX MsgGrant from the page, grant on chain" />
+              <FactRow label="Recorded proof" value={<>The loop ran live twice end to end — the watcher revoked a real 10-QOR grant: <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX.slice(0, 8)}…</a> · height {AGENT_PROOF_HEIGHT} and <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX_2)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX_2.slice(0, 8)}…</a> · height {AGENT_PROOF_HEIGHT_2} (29 Nov 2026; docs/EVIDENCE.md §8/§8b)</>} />
+              <FactRow label="Agent grant expires" value={`${liveRevokeExpiry} — the current agent’s live MsgRevoke grant (owner ${AGENT_GRANT_GRANTER})`} mono detail={proofLiveNote} />
+              <FactRow label="If QoreX refuses" value="Nothing changes" />
+            </div>
+          </Card>
+          <div className="mt-3 text-[15px]">
+            <FactRow label="Grantee" value={<>TEAM stranger — <span className="cb-mono break-all">{LAB_STRANGER_ADDRESS}</span></>} />
+            <FactRow label="Grant" value={`SendAuthorization, capped at ${formatUqor(LAB_GRANT_LIMIT_UQOR)}`} />
+            <FactRow label="Watcher" value={<>Run <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the agent key (see the lab runbook in the repo, docs/LAB.md). The demo watcher watches no owner by default, so a lab grant from this page waits for a watcher — the two recorded runs in the card above are the proof the loop works end to end.</>} />
+            <FactRow label="Wait" value="Up to 2 minutes. If nothing revokes the grant, it says so and the grant stays live — remove it yourself from QoreX (MsgRevoke)." />
+          </div>
+          <ol className="mt-4 space-y-3">
+            <li className="rounded-[12px] border border-hairline bg-paper p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold">1. Create the risky test grant</p>
+                <StatusChip tone={labGrantTx ? 'kept' : labPhase === 'granting' ? 'hold' : 'muted'}>
+                  {labGrantTx ? 'Done' : labPhase === 'granting' ? 'Signing…' : 'Next'}
+                </StatusChip>
+              </div>
+              <p className="mt-1 text-[14px] text-inksoft">
+                QoreX signs the MsgGrant above — SendAuthorization, limit {formatUqor(LAB_GRANT_LIMIT_UQOR)}, to the TEAM stranger.
+              </p>
+              {labGrantTx && (
+                <p className="mt-2 text-[15px]" role="status">
+                  Grant transaction:{' '}
+                  <a className="cb-mono text-claw underline" href={EXPLORER_TX(labGrantTx)} target="_blank" rel="noreferrer">{labGrantTx.slice(0, 8)}…</a>
+                  {labGrantHeight ? ` · height ${labGrantHeight}` : ''}
+                </p>
+              )}
+              {labPhase === 'waiting' && (
+                <p className="mt-2 text-[15px]" role="status">
+                  Grant is live on chain — waiting for the agent to see it and revoke it…
+                </p>
+              )}
+            </li>
+            <li className="rounded-[12px] border border-hairline bg-paper p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold">2. The agent revokes it</p>
+                <StatusChip tone={labPhase === 'revoked' ? 'kept' : labPhase === 'waiting' ? 'hold' : 'muted'}>
+                  {labPhase === 'revoked' ? 'Done' : labPhase === 'waiting' ? 'Waiting…' : 'Next'}
+                </StatusChip>
+              </div>
+              {labPhase === 'revoked' && labRevokeTx && (
+                <div role="status">
+                  <p className="mt-1 text-[15px] font-bold text-kept">Revoked.</p>
+                  {labReason && <p className="mt-1 text-[15px] text-inksoft">{labReason}</p>}
+                  <p className="mt-2 text-[15px]">
+                    Revoke transaction:{' '}
+                    <a className="cb-mono text-claw underline" href={EXPLORER_TX(labRevokeTx)} target="_blank" rel="noreferrer">{labRevokeTx.slice(0, 8)}…</a>
+                    {labRevokeHeight ? ` · height ${labRevokeHeight}` : ''}
+                  </p>
+                  {labRevokeMemo && (
+                    <p className="cb-mono mt-1 text-[13px] text-inksoft">memo: {labRevokeMemo} — the decision-log hash, anchored on chain.</p>
+                  )}
+                </div>
+              )}
+              {labPhase === 'not-revoked' && (
+                <p className="mt-1 text-[15px]" role="status">
+                  {labGrantTx
+                    ? 'No revoke happened within 2 minutes, or the agent’s revoke transaction was not found in the last 250 agent transactions. The test grant may still be live — check your live grants in the Install the agent tab and remove it from QoreX if the agent is not watching this address.'
+                    : 'The test grant never appeared in the live list. It may still be propagating — re-check your live grants in the Install the agent tab.'}
+                </p>
+              )}
+              {labPhase !== 'revoked' && labPhase !== 'not-revoked' && (
+                <p className="mt-1 text-[14px] text-inksoft">Waiting for step 1.</p>
+              )}
+            </li>
+            <li className="rounded-[12px] border border-hairline bg-paper p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold">3. The stranger tries to use it — and the chain refuses the spend</p>
+                <StatusChip tone={labSpendResult?.refused ? 'kept' : 'muted'}>
+                  {labSpendResult?.refused ? 'Done' : 'Next'}
+                </StatusChip>
+              </div>
+              <p className="mt-1 text-[14px] text-inksoft">
+                The team — playing the stranger — spends 0.01 QOR under the (now revoked) grant from the
+                stranger key. Paste that attempt&rsquo;s transaction hash — this page only reads
+                the chain&rsquo;s verdict, which must be &ldquo;authorization not found&rdquo;.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <label className="sr-only" htmlFor="lab-spend-tx">Refusal transaction hash</label>
+                <input
+                  id="lab-spend-tx"
+                  value={labSpendTx}
+                  onChange={(e) => setLabSpendTx(e.target.value)}
+                  placeholder="Refusal tx hash (TEAM attempt)"
+                  className="cb-mono min-h-[48px] min-w-[280px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                  autoComplete="off"
+                  data-testid="lab-spend-tx"
+                />
+                <button
+                  type="button"
+                  className="cb-btn cb-btn--primary"
+                  data-testid="lab-verify-refusal"
+                  disabled={labSpendBusy}
+                  onClick={() => void runLabSpendVerify()}
+                >
+                  {labSpendBusy ? 'Reading…' : 'Verify the refusal'}
+                </button>
+              </div>
+              {labSpendError && (
+                <p className="mt-3 rounded-[12px] border border-claw bg-[#fbeae8] p-3 text-[15px]" role="alert" data-testid="lab-spend-error">
+                  {labSpendError}
+                </p>
+              )}
+              {labSpendResult && labSpendResult.refused && (
+                <p className="mt-3 rounded-[12px] border border-kept bg-[#e7f2ea] p-3 text-[15px]" role="status" data-testid="lab-spend-refused">
+                  Refused on chain — code {labSpendResult.code}, height {labSpendResult.height}: “authorization not found”.
+                  The revoked grant cannot be used — this refusal is bound to this lab grant (owner → TEAM stranger, MsgSend, within the lab limit).
+                </p>
+              )}
+              {labSpendResult && !labSpendResult.refused && (
+                <p className="mt-3 text-[15px]" role="status">
+                  That transaction returned code {labSpendResult.code} — not the expected refusal
+                  {labSpendResult.mismatch ? ` (${labSpendResult.mismatch})` : ''}.
+                </p>
+              )}
+            </li>
+          </ol>
+          {labError && (
+            <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert" data-testid="lab-error">
+              {labError}
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-3">
+            {wallet.state !== 'connected' ? (
+              <button type="button" className="cb-btn cb-btn--primary" data-testid="lab-connect-wallet" onClick={() => void runConnect()}>
+                Connect QoreX to run the lab
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="cb-btn cb-btn--primary"
+                data-testid="lab-create-grant"
+                disabled={labBusy || labPhase === 'waiting'}
+                onClick={() => void runLab()}
+              >
+                {labBusy ? 'Waiting for QoreX…' : labPhase === 'waiting' ? 'Waiting for the agent…' : 'Create a risky test grant'}
+              </button>
+            )}
+          </div>
+        </section>
+          </div>
+        )}
+
+        {activeTab === 'grants' && (
+          <div role="tabpanel" id="panel-grants" aria-labelledby="tab-grants" data-testid="panel-grants">
         {/* Grants lookup + walkthrough + decisions: check any address, then
             see how the rules read two real probe-run grants. */}
         <section className="mt-10" aria-label="Grants">
@@ -1539,7 +1641,11 @@ export default function Dashboard() {
             </div>
           </div>
         </section>
+          </div>
+        )}
 
+        {activeTab === 'proof-log' && (
+          <div role="tabpanel" id="panel-proof-log" aria-labelledby="tab-proof-log" data-testid="panel-proof-log">
         {/* Log */}
         <section className="mt-10" aria-label="Decision log">
           <h2 className="text-[24px] font-black">Decision log</h2>
@@ -1643,6 +1749,8 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             allowance live (<a className="cb-mono text-claw underline" href={EXPLORER_TX('C184A33EA70867B828DCD3856261FF56D6EF2D74AF25E8F92599F06DF24130CB')} target="_blank" rel="noreferrer">C184A33E…</a> height 10986637, code 0).
           </p>
         </section>
+          </div>
+        )}
       </main>
 
       {/* Pause-agent confirm sheet */}
@@ -1703,7 +1811,7 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             )}
             {wallet.state !== 'connected' && (
               <p className="mt-4 rounded-[12px] border border-hairline bg-paper p-4 text-[15px]" role="status">
-                QoreX is not connected — connect it from the wallet section above to sign the pause.
+                QoreX is not connected — connect it from the Install the agent tab to sign the pause.
               </p>
             )}
             <div className="mt-6 flex flex-wrap gap-3">

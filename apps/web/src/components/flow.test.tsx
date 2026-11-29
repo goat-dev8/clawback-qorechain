@@ -6,7 +6,7 @@ describe('computeFlowSteps', () => {
   it('fresh visitor: connect is current, install and lab are next, proof is done', () => {
     const steps = computeFlowSteps({ connected: false, installed: false, labRevoked: false });
     expect(steps.map((s) => s.state)).toEqual(['current', 'next', 'next', 'done']);
-    expect(steps[0].href).toBe('#wallet-section');
+    expect(steps[0].href).toBe('#install-agent');
     expect(steps[3].sub).toContain('3 revokes');
   });
 
@@ -33,7 +33,7 @@ describe('FlowStepper', () => {
     expect(container.textContent).toContain('Step 2 of 4 — Install the agent. 2 of 4 done.');
     expect(screen.getByTestId('flow-step-install').getAttribute('href')).toBe('#install-agent');
     expect(screen.getByTestId('flow-step-install').getAttribute('aria-current')).toBe('step');
-    expect(screen.getByTestId('flow-step-proof').getAttribute('href')).toBe('#proof-band');
+    expect(screen.getByTestId('flow-step-proof').getAttribute('href')).toBe('#overview');
   });
 });
 

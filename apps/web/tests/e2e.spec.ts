@@ -29,6 +29,11 @@ async function stubQorex(page: Page) {
   });
 }
 
+/** Open a dashboard tab by its accessible name. */
+async function openTab(page: Page, name: string) {
+  await page.getByRole('tab', { name }).click();
+}
+
 test.describe('routing', () => {
   test('landing renders at / with the headline and both CTAs', async ({ page }) => {
     const errors: string[] = [];
@@ -59,13 +64,19 @@ test.describe('routing', () => {
     await expect(preview.getByText('Agent: revoke-only')).toBeVisible();
   });
 
-  test('/app renders the dashboard with grants, decisions, log and pause', async ({ page }) => {
+  test('/app renders the tabbed dashboard: overview proof, grants, log and pause', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
     await expect(page.getByRole('heading', { name: 'Your grants, checked live.' })).toBeVisible();
     await expect(page.getByTestId('pause-agent')).toBeVisible();
+    // Default tab is Overview: the proof band is visible, the other
+    // flows are one tap away — not stacked below in a long scroll.
+    await expect(page.getByTestId('proof-band')).toBeVisible();
+    await expect(page.getByTestId('install-agent')).toHaveCount(0);
+    await openTab(page, 'Grants');
     await expect(page.getByTestId('granter-input')).toBeVisible();
+    await openTab(page, 'Proof log');
     await expect(page.getByText('Decision log')).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -126,12 +137,15 @@ test.describe('routing', () => {
       route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
     );
     await page.goto('/app?nolenis');
+    await openTab(page, 'Install the agent');
     await page.getByTestId('connect-wallet').click();
     await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
+    await openTab(page, 'Overview');
     await page.getByTestId('pause-agent').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByTestId('pause-agent-address').fill('qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9');
     await page.getByTestId('confirm-pause').click();
+    await openTab(page, 'Overview');
     await expect(page.getByTestId('paused-banner')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('paused-banner')).toContainText('AB12CD34');
     await expect(page.getByTestId('paused-banner')).toContainText('Verified live');
@@ -141,6 +155,7 @@ test.describe('routing', () => {
 
   test('live grant lookup with a nonsense address fails honestly (no crash, no spinner forever)', async ({ page }) => {
     await page.goto('/app?nolenis');
+    await openTab(page, 'Grants');
     await page.getByTestId('granter-input').fill('qore1notarealaddress000');
     await page.getByTestId('lookup-grants').click();
     await expect(page.getByRole('alert')).toBeVisible({ timeout: 20_000 });
@@ -270,6 +285,7 @@ test.describe('mobile 390px', () => {
 
   test('dashboard: walkthrough and decisions agree — good grant kept, unknown revoked', async ({ page }) => {
     await page.goto('/app?nolenis');
+    await openTab(page, 'Grants');
     // Both sections read the same two real probe-run grants — each
     // address appears twice (walkthrough + decisions), so assert the
     // first match is visible.
@@ -293,6 +309,7 @@ test.describe('mobile 390px', () => {
 
   test('sample address fills a real testnet address and runs the live lookup', async ({ page }) => {
     await page.goto('/app?nolenis');
+    await openTab(page, 'Grants');
     await page.getByTestId('sample-address').click();
     await expect(page.getByTestId('granter-input')).toHaveValue('qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m');
     await page.getByTestId('lookup-grants').click();
@@ -351,6 +368,7 @@ test.describe('wallet connect', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
+    await openTab(page, 'Install the agent');
     await expect(page.getByTestId('connect-wallet')).toBeVisible();
     await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
     await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T16:05:28Z');
@@ -419,6 +437,7 @@ test.describe('wallet connect', () => {
       route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
     );
     await page.goto('/app?nolenis');
+    await openTab(page, 'Install the agent');
     await page.getByTestId('connect-wallet').click();
     const connected = page.getByTestId('wallet-connected');
     await expect(connected).toBeVisible({ timeout: 10_000 });
@@ -456,6 +475,7 @@ test.describe('install (Protect me) + live lab', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
+    await openTab(page, 'Install the agent');
     const install = page.getByTestId('install-agent');
     await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
     await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T16:05:28Z');
@@ -474,6 +494,7 @@ test.describe('install (Protect me) + live lab', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
+    await openTab(page, 'Live lab');
     const lab = page.getByTestId('live-lab');
     await expect(page.getByTestId('lab-live-verified')).toContainText('LIVE');
     await expect(page.getByTestId('lab-live-verified')).toContainText('2026-12-06T16:05:28Z');
@@ -482,6 +503,7 @@ test.describe('install (Protect me) + live lab', () => {
     await expect(lab).toContainText('0.05 QOR');
     await expect(page.getByTestId('lab-connect-wallet')).toBeVisible();
     await page.getByTestId('lab-connect-wallet').click();
+    await openTab(page, 'Install the agent');
     await expect(page.getByTestId('wallet-error')).toContainText('No wallet detected', { timeout: 10_000 });
     expect(errors).toEqual([]);
   });
@@ -531,8 +553,11 @@ test.describe('install (Protect me) + live lab', () => {
       }),
     );
     await page.goto('/app?nolenis');
-    await page.getByTestId('connect-wallet').click();
+    await openTab(page, 'Live lab');
+    await page.getByTestId('lab-connect-wallet').click();
+    await openTab(page, 'Install the agent');
     await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
+    await openTab(page, 'Live lab');
     await page.getByTestId('lab-spend-tx').fill('SPENDHASH');
     await page.getByTestId('lab-verify-refusal').click();
     await expect(page.getByTestId('lab-spend-refused')).toContainText('Refused on chain', { timeout: 10_000 });
@@ -586,8 +611,11 @@ test.describe('install (Protect me) + live lab', () => {
       }),
     );
     await page.goto('/app?nolenis');
-    await page.getByTestId('connect-wallet').click();
+    await openTab(page, 'Live lab');
+    await page.getByTestId('lab-connect-wallet').click();
+    await openTab(page, 'Install the agent');
     await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
+    await openTab(page, 'Live lab');
     await page.getByTestId('lab-spend-tx').fill('OLDHASH');
     await page.getByTestId('lab-verify-refusal').click();
     await expect(page.getByTestId('lab-spend-error')).toContainText(/not the lab stranger|different grant/, { timeout: 10_000 });
@@ -644,6 +672,7 @@ test.describe('install (Protect me) + live lab', () => {
       route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
     );
     await page.goto('/app?nolenis');
+    await openTab(page, 'Install the agent');
     await page.getByTestId('connect-wallet').click();
     await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('install-already')).toContainText('already installed');
@@ -669,6 +698,7 @@ test.describe('read-only browser identity', () => {
       route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
     );
     await page.goto('/app?nolenis');
+    await openTab(page, 'Install the agent');
     await expect(page.getByTestId('browser-identity')).toContainText('read-only');
     await expect(page.getByTestId('browser-identity')).toContainText('cannot pause');
     await page.getByTestId('identity-password').fill('correct horse battery staple');
@@ -687,6 +717,7 @@ test.describe('read-only browser identity', () => {
     await expect(connected).toBeVisible();
 
     await page.reload();
+    await openTab(page, 'Install the agent');
     await expect(page.getByTestId('unlock-identity')).toBeVisible({ timeout: 10_000 });
     await page.getByTestId('identity-unlock-password').fill('wrong password');
     await page.getByTestId('unlock-identity').click();
@@ -736,8 +767,108 @@ test.describe('auto-reconnect', () => {
       route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
     );
     await page.goto('/app?nolenis');
+    await openTab(page, 'Install the agent');
     await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('wallet-connected')).toContainText('qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m');
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('dashboard tabs', () => {
+  test('five tabs; Overview is default with the proof band and 3 tx chips, install hidden', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/app?nolenis');
+    const tabs = page.getByRole('tab');
+    await expect(tabs).toHaveCount(5);
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Install the agent' })).toHaveAttribute('aria-selected', 'false');
+    await expect(page.getByTestId('proof-band')).toBeVisible();
+    await expect(page.getByTestId('tx-chip')).toHaveCount(3);
+    await expect(page.getByTestId('install-agent')).toHaveCount(0);
+    await expect(page.getByTestId('live-lab')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('clicking a tab shows only its flow and updates the URL hash', async ({ page }) => {
+    await page.goto('/app?nolenis');
+    await openTab(page, 'Install the agent');
+    await expect(page).toHaveURL(/#install-agent/);
+    await expect(page.getByTestId('install-agent')).toBeVisible();
+    await expect(page.getByTestId('connect-wallet')).toBeVisible();
+    await expect(page.getByTestId('proof-band')).toHaveCount(0);
+    await openTab(page, 'Live lab');
+    await expect(page).toHaveURL(/#live-lab/);
+    await expect(page.getByTestId('live-lab')).toBeVisible();
+    await expect(page.getByTestId('install-agent')).toHaveCount(0);
+    await openTab(page, 'Grants');
+    await expect(page).toHaveURL(/#grants/);
+    await expect(page.getByTestId('granter-input')).toBeVisible();
+    await openTab(page, 'Proof log');
+    await expect(page).toHaveURL(/#proof-log/);
+    await expect(page.getByTestId('decision-log-contract')).toBeVisible();
+    await openTab(page, 'Overview');
+    await expect(page).toHaveURL(/#overview/);
+    await expect(page.getByTestId('proof-band')).toBeVisible();
+  });
+
+  test('every deep link opens its tab on a fresh load — #install-agent lands on the install flow', async ({ page }) => {
+    await page.goto('/app?nolenis#install-agent');
+    await expect(page.getByRole('tab', { name: 'Install the agent' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('install-agent')).toBeVisible();
+    await expect(page.getByTestId('connect-wallet')).toBeVisible();
+    // The tab bar is stuck to the top of the viewport: the deep link
+    // lands on the install flow, not the top of a long page.
+    const box = await page.getByTestId('dashboard-tabs').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeLessThanOrEqual(2);
+    await page.goto('/app?nolenis#live-lab');
+    await expect(page.getByTestId('live-lab')).toBeVisible();
+    await page.goto('/app?nolenis#grants');
+    await expect(page.getByTestId('granter-input')).toBeVisible();
+    await page.goto('/app?nolenis#proof-log');
+    await expect(page.getByTestId('decision-log-contract')).toBeVisible();
+    await page.goto('/app?nolenis#overview');
+    await expect(page.getByTestId('proof-band')).toBeVisible();
+    // An unknown hash falls back to Overview instead of a blank page.
+    await page.goto('/app?nolenis#nope');
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('proof-band')).toBeVisible();
+  });
+
+  test('back and forward move between tabs', async ({ page }) => {
+    await page.goto('/app?nolenis#install-agent');
+    await expect(page.getByTestId('install-agent')).toBeVisible();
+    await openTab(page, 'Live lab');
+    await expect(page.getByTestId('live-lab')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId('install-agent')).toBeVisible();
+    await expect(page).toHaveURL(/#install-agent/);
+    await page.goForward();
+    await expect(page.getByTestId('live-lab')).toBeVisible();
+    await expect(page).toHaveURL(/#live-lab/);
+  });
+
+  test('keyboard: ArrowRight moves to the next tab, ArrowLeft back', async ({ page }) => {
+    await page.goto('/app?nolenis');
+    await page.getByRole('tab', { name: 'Overview' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Install the agent' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/#install-agent/);
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('End');
+    await expect(page.getByRole('tab', { name: 'Proof log' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Home');
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('no horizontal overflow on any tab', async ({ page }) => {
+    await page.goto('/app?nolenis');
+    for (const name of ['Overview', 'Install the agent', 'Live lab', 'Grants', 'Proof log']) {
+      await openTab(page, name);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBe(0);
+    }
   });
 });
