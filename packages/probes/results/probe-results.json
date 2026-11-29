@@ -1,0 +1,1086 @@
+[
+  {
+    "step": "error",
+    "at": "2026-11-29T00:41:15.798Z",
+    "phase": "setup",
+    "error": "Error: Account 'qor150z0mvwqutrrqc2g5dxdwqzz74tnlutlq4zqjf' does not exist on chain. Send some tokens there before trying to query sequence."
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:41:15.803Z",
+    "phase": "setup"
+  },
+  {
+    "step": "fund-agent",
+    "at": "2026-11-29T00:43:37.911Z",
+    "hash": "529975F4859EA15B878348637BF9B23B441B70A28F473D963D199B184471E819",
+    "code": 0,
+    "height": 10940141,
+    "gasUsed": "202333",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/529975F4859EA15B878348637BF9B23B441B70A28F473D963D199B184471E819"
+  },
+  {
+    "step": "fund-bad",
+    "at": "2026-11-29T00:43:41.031Z",
+    "hash": "A2690846D720186BE8944C30E05325F1B04DE71B52A3F5AF53179910B872E8C0",
+    "code": 0,
+    "height": 10940143,
+    "gasUsed": "202313",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/A2690846D720186BE8944C30E05325F1B04DE71B52A3F5AF53179910B872E8C0"
+  },
+  {
+    "step": "fund-good",
+    "at": "2026-11-29T00:43:44.215Z",
+    "hash": "F0FE82C8245C6DB2E18208FA63BD8B1AD2031E4EEE2EDFC61F3BB6FD487917B3",
+    "code": 0,
+    "height": 10940145,
+    "gasUsed": "202362",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/F0FE82C8245C6DB2E18208FA63BD8B1AD2031E4EEE2EDFC61F3BB6FD487917B3"
+  },
+  {
+    "step": "error",
+    "at": "2026-11-29T00:43:50.822Z",
+    "phase": "setup",
+    "error": "TypeError: Do not know how to serialize a BigInt"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:43:50.897Z",
+    "phase": "setup"
+  },
+  {
+    "step": "fund-agent",
+    "at": "2026-11-29T00:44:29.802Z",
+    "skipped": true,
+    "balance": "2941694uqor"
+  },
+  {
+    "step": "fund-bad",
+    "at": "2026-11-29T00:44:30.016Z",
+    "skipped": true,
+    "balance": "3000000uqor"
+  },
+  {
+    "step": "fund-good",
+    "at": "2026-11-29T00:44:30.210Z",
+    "skipped": true,
+    "balance": "3000000uqor"
+  },
+  {
+    "step": "agent-pqc-register",
+    "at": "2026-11-29T00:44:32.211Z",
+    "result": "{\"alreadyRegistered\":true,\"keyVerified\":true}"
+  },
+  {
+    "step": "bad-pqc-register",
+    "at": "2026-11-29T00:44:38.504Z",
+    "result": "{\"alreadyRegistered\":false,\"txHash\":\"4465096035069E4F89195AAE66760A240C923E4FF3E8DB5C1314D1E9503772F7\",\"result\":{\"transactionHash\":\"4465096035069E4F89195AAE66760A240C923E4FF3E8DB5C1314D1E9503772F7\",\"code\":0,\"height\":10940182,\"gasUsed\":\"276179\",\"gasWanted\":\"388702\",\"rawLog\":\"\",\"events\":[{\"type\":\"pqc_"
+  },
+  {
+    "step": "good-pqc-register",
+    "at": "2026-11-29T00:44:44.808Z",
+    "result": "{\"alreadyRegistered\":false,\"txHash\":\"5CC1C639FE3A7FD750EFBAF91BC7D1BF88647EB67C11BE57E318D5A0F30D043D\",\"result\":{\"transactionHash\":\"5CC1C639FE3A7FD750EFBAF91BC7D1BF88647EB67C11BE57E318D5A0F30D043D\",\"code\":0,\"height\":10940186,\"gasUsed\":\"276179\",\"gasWanted\":\"388702\",\"rawLog\":\"\",\"events\":[{\"type\":\"pqc_"
+  },
+  {
+    "step": "grant-agent",
+    "at": "2026-11-29T00:44:46.508Z",
+    "hash": "D1983EF9FBD2B939CD43E51B2BD3E275BF7578FB2BC7119B2FEFE6E9EA79FE50",
+    "code": 4,
+    "height": null,
+    "rawLog": "authorization is nil: invalid type: unauthorized",
+    "thrown": false,
+    "grants": [
+      "/cosmos.authz.v1beta1.MsgRevoke",
+      "/cosmos.feegrant.v1beta1.MsgRevokeAllowance",
+      "/qorechain.pqc.v1.MsgCloseEVMWindow",
+      "/qorechain.pqc.v1.MsgClearEVMDelegation",
+      "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
+    ],
+    "explorer": "https://explore.qore.network/tx/D1983EF9FBD2B939CD43E51B2BD3E275BF7578FB2BC7119B2FEFE6E9EA79FE50"
+  },
+  {
+    "step": "error",
+    "at": "2026-11-29T00:44:46.513Z",
+    "phase": "setup",
+    "error": "Error: grant-agent failed code=4 authorization is nil: invalid type: unauthorized"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:44:46.516Z",
+    "phase": "setup"
+  },
+  {
+    "step": "fund-agent",
+    "at": "2026-11-29T00:46:36.516Z",
+    "skipped": true,
+    "balance": "2941694uqor"
+  },
+  {
+    "step": "fund-bad",
+    "at": "2026-11-29T00:46:36.702Z",
+    "skipped": true,
+    "balance": "2941694uqor"
+  },
+  {
+    "step": "fund-good",
+    "at": "2026-11-29T00:46:36.920Z",
+    "skipped": true,
+    "balance": "2941694uqor"
+  },
+  {
+    "step": "agent-pqc-register",
+    "at": "2026-11-29T00:46:39.128Z",
+    "result": "{\"alreadyRegistered\":true,\"keyVerified\":true}"
+  },
+  {
+    "step": "bad-pqc-register",
+    "at": "2026-11-29T00:46:39.908Z",
+    "result": "{\"alreadyRegistered\":true,\"keyVerified\":true}"
+  },
+  {
+    "step": "good-pqc-register",
+    "at": "2026-11-29T00:46:40.517Z",
+    "result": "{\"alreadyRegistered\":true,\"keyVerified\":true}"
+  },
+  {
+    "step": "grant-agent",
+    "at": "2026-11-29T00:46:42.304Z",
+    "hash": "28DA5A0C22A736F32BB6483FC56B8CC1F6507AD3CCB98C78C8A5F74A64D1428D",
+    "code": 4,
+    "height": null,
+    "rawLog": "found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": false,
+    "grants": [
+      "/cosmos.authz.v1beta1.MsgRevoke",
+      "/cosmos.feegrant.v1beta1.MsgRevokeAllowance",
+      "/qorechain.pqc.v1.MsgCloseEVMWindow",
+      "/qorechain.pqc.v1.MsgClearEVMDelegation",
+      "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
+    ],
+    "explorer": "https://explore.qore.network/tx/28DA5A0C22A736F32BB6483FC56B8CC1F6507AD3CCB98C78C8A5F74A64D1428D"
+  },
+  {
+    "step": "error",
+    "at": "2026-11-29T00:46:42.307Z",
+    "phase": "setup",
+    "error": "Error: grant-agent failed code=4 found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:46:42.320Z",
+    "phase": "setup"
+  },
+  {
+    "step": "fund-agent",
+    "at": "2026-11-29T00:47:25.706Z",
+    "skipped": true,
+    "balance": "2941694uqor"
+  },
+  {
+    "step": "fund-bad",
+    "at": "2026-11-29T00:47:26.009Z",
+    "skipped": true,
+    "balance": "2941694uqor"
+  },
+  {
+    "step": "fund-good",
+    "at": "2026-11-29T00:47:26.235Z",
+    "skipped": true,
+    "balance": "2941694uqor"
+  },
+  {
+    "step": "agent-pqc-register",
+    "at": "2026-11-29T00:47:28.629Z",
+    "result": "{\"alreadyRegistered\":true,\"keyVerified\":true}"
+  },
+  {
+    "step": "bad-pqc-register",
+    "at": "2026-11-29T00:47:29.233Z",
+    "result": "{\"alreadyRegistered\":true,\"keyVerified\":true}"
+  },
+  {
+    "step": "good-pqc-register",
+    "at": "2026-11-29T00:47:30.008Z",
+    "result": "{\"alreadyRegistered\":true,\"keyVerified\":true}"
+  },
+  {
+    "step": "grant-agent",
+    "at": "2026-11-29T00:47:33.900Z",
+    "hash": "FC034188AA41AF2948C94ADF89A6D8A2BFA62147B145D402B960E8C13FEF09D7",
+    "code": 0,
+    "height": 10940304,
+    "gasUsed": "209629",
+    "rawLog": "",
+    "grants": [
+      "/cosmos.authz.v1beta1.MsgRevoke",
+      "/cosmos.feegrant.v1beta1.MsgRevokeAllowance"
+    ],
+    "explorer": "https://explore.qore.network/tx/FC034188AA41AF2948C94ADF89A6D8A2BFA62147B145D402B960E8C13FEF09D7"
+  },
+  {
+    "step": "grant-refused-types",
+    "at": "2026-11-29T00:47:35.105Z",
+    "hash": "B61AD8E4714810C30A1261D96EAAD5B38783658545A9CD74B55403624979C3BD",
+    "code": 4,
+    "height": null,
+    "rawLog": "found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": false,
+    "verdict": "PASS (grant refused by consent limiter as expected)",
+    "grants": [
+      "/qorechain.pqc.v1.MsgCloseEVMWindow",
+      "/qorechain.pqc.v1.MsgClearEVMDelegation",
+      "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
+    ],
+    "explorer": "https://explore.qore.network/tx/B61AD8E4714810C30A1261D96EAAD5B38783658545A9CD74B55403624979C3BD"
+  },
+  {
+    "step": "grant-bad-send",
+    "at": "2026-11-29T00:47:38.403Z",
+    "hash": "E09308EAA68AD52961CD0A31EC18065A4264509DD719803313F4CDF9578E8C2A",
+    "code": 0,
+    "height": 10940307,
+    "gasUsed": "186000",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/E09308EAA68AD52961CD0A31EC18065A4264509DD719803313F4CDF9578E8C2A"
+  },
+  {
+    "step": "grant-good-send",
+    "at": "2026-11-29T00:47:41.430Z",
+    "hash": "45BD4BE04D4CD813583400EFD048B3CB7D21EEA6503E92F6450BC0A97BEE7DE0",
+    "code": 0,
+    "height": 10940309,
+    "gasUsed": "185970",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/45BD4BE04D4CD813583400EFD048B3CB7D21EEA6503E92F6450BC0A97BEE7DE0"
+  },
+  {
+    "step": "grant-bad-feegrant",
+    "at": "2026-11-29T00:47:44.544Z",
+    "hash": "FD34F72084B2281771F215E5D2A7074517059BAEF75D9F31A19C268DDA48FF47",
+    "code": 0,
+    "height": 10940312,
+    "gasUsed": "182389",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/FD34F72084B2281771F215E5D2A7074517059BAEF75D9F31A19C268DDA48FF47"
+  },
+  {
+    "step": "setup-grants-after",
+    "at": "2026-11-29T00:47:45.020Z",
+    "grants": [
+      {
+        "grantee": "qor1fn6heu5629vca6fwlgz4rgu6k97ph92jjaq83a"
+      },
+      {
+        "grantee": "qor1fn6heu5629vca6fwlgz4rgu6k97ph92jjaq83a"
+      },
+      {
+        "grantee": "qor1va75czem9avkzzey39axuscx0uskafkdkceex4"
+      },
+      {
+        "grantee": "qor157ug9xa8u50cdps33h560ven0exsjpatz8ggjy"
+      }
+    ],
+    "badFeegrant": {
+      "granter": "qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz",
+      "grantee": "qor1va75czem9avkzzey39axuscx0uskafkdkceex4",
+      "allowance": {
+        "@type": "/cosmos.feegrant.v1beta1.BasicAllowance",
+        "spend_limit": [
+          {
+            "denom": "uqor",
+            "amount": "50000"
+          }
+        ],
+        "expiration": null
+      }
+    }
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:47:45.021Z",
+    "phase": "setup"
+  },
+  {
+    "step": "P0.1",
+    "at": "2026-11-29T00:48:09.399Z",
+    "hash": "134758825345A1A5A4277E13EFDC61F64C8CBEDED7FB828A73768EBE67000F68",
+    "code": 0,
+    "height": 10940327,
+    "gasUsed": "160930",
+    "rawLog": "",
+    "verdict": "PASS",
+    "grantsBefore": 1,
+    "grantsAfter": 0,
+    "explorer": "https://explore.qore.network/tx/134758825345A1A5A4277E13EFDC61F64C8CBEDED7FB828A73768EBE67000F68"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:48:09.402Z",
+    "phase": "p01",
+    "p01": true
+  },
+  {
+    "step": "P0.2",
+    "at": "2026-11-29T00:48:32.524Z",
+    "hash": "A1C166F020A8DE1A3135C57D59EE69B0F4A16E45139B6B1F2E04CD684608F6D7",
+    "code": 0,
+    "height": 10940344,
+    "gasUsed": "155562",
+    "rawLog": "",
+    "verdict": "PASS",
+    "allowanceBefore": true,
+    "allowanceAfter": false,
+    "explorer": "https://explore.qore.network/tx/A1C166F020A8DE1A3135C57D59EE69B0F4A16E45139B6B1F2E04CD684608F6D7"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:48:32.536Z",
+    "phase": "p02",
+    "p02": true
+  },
+  {
+    "step": "error",
+    "at": "2026-11-29T00:48:43.310Z",
+    "phase": "p03",
+    "error": "Error: Query failed with (6): rpc error: code = Unknown desc = found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized [qorechain/qorechain-core/app/ante_pqc_consent_authz.go:76] with gas used: '3969': unknown request"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:48:43.328Z",
+    "phase": "p03"
+  },
+  {
+    "step": "error",
+    "at": "2026-11-29T00:48:54.105Z",
+    "phase": "p04",
+    "error": "Error: Query failed with (6): rpc error: code = Unknown desc = found disabled msg type: /qorechain.pqc.v1.MsgClearEVMDelegation: unauthorized [qorechain/qorechain-core/app/ante_pqc_consent_authz.go:76] with gas used: '3969': unknown request"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:48:54.109Z",
+    "phase": "p04"
+  },
+  {
+    "step": "error",
+    "at": "2026-11-29T00:49:07.422Z",
+    "phase": "p03",
+    "error": "Error: Query failed with (6): rpc error: code = Unknown desc = found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized [qorechain/qorechain-core/app/ante_pqc_consent_authz.go:76] with gas used: '3969': unknown request"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:49:07.434Z",
+    "phase": "p03"
+  },
+  {
+    "step": "P0.3",
+    "at": "2026-11-29T00:49:30.611Z",
+    "hash": null,
+    "code": 4,
+    "codespace": "sdk",
+    "height": null,
+    "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": true,
+    "limiterHit": true,
+    "verdict": "PASS (refused by consent limiter)",
+    "explorer": null
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:49:30.617Z",
+    "phase": "p03",
+    "p03": true
+  },
+  {
+    "step": "P0.4",
+    "at": "2026-11-29T00:50:47.400Z",
+    "clear-delegation": {
+      "hash": null,
+      "code": 4,
+      "codespace": "sdk",
+      "height": null,
+      "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgClearEVMDelegation: unauthorized",
+      "thrown": true,
+      "limiterHit": true,
+      "verdict": "PASS (refused by consent limiter)",
+      "explorer": null
+    },
+    "revoke-authenticator": {
+      "hash": null,
+      "code": 4,
+      "codespace": "sdk",
+      "height": null,
+      "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.abstractaccount.v1.MsgRevokeAuthenticator: unauthorized",
+      "thrown": true,
+      "limiterHit": true,
+      "verdict": "PASS (refused by consent limiter)",
+      "explorer": null
+    }
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:50:47.415Z",
+    "phase": "p04",
+    "p04": true
+  },
+  {
+    "step": "P0.3",
+    "at": "2026-11-29T00:52:19.403Z",
+    "hash": null,
+    "code": 4,
+    "codespace": "sdk",
+    "height": null,
+    "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": true,
+    "limiterHit": true,
+    "verdict": "PASS (refused by consent limiter)",
+    "explorer": null
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:52:19.404Z",
+    "phase": "p03",
+    "p03": true
+  },
+  {
+    "step": "P0.4",
+    "at": "2026-11-29T00:52:27.373Z",
+    "clear-delegation": {
+      "hash": null,
+      "code": 4,
+      "codespace": "sdk",
+      "height": null,
+      "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgClearEVMDelegation: unauthorized",
+      "thrown": true,
+      "limiterHit": true,
+      "verdict": "PASS (refused by consent limiter)",
+      "explorer": null
+    },
+    "revoke-authenticator": {
+      "hash": null,
+      "code": 4,
+      "codespace": "sdk",
+      "height": null,
+      "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.abstractaccount.v1.MsgRevokeAuthenticator: unauthorized",
+      "thrown": true,
+      "limiterHit": true,
+      "verdict": "PASS (refused by consent limiter)",
+      "explorer": null
+    }
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:52:27.550Z",
+    "phase": "p04",
+    "p04": true
+  },
+  {
+    "step": "P0.5-regrant",
+    "at": "2026-11-29T00:52:41.009Z",
+    "hash": "F145732F97C0C57BA1F3C7982FA60F72CC550BEE6A154A5DAEC7836DF9BE6507",
+    "code": 0,
+    "height": 10940515,
+    "gasUsed": "186020",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/F145732F97C0C57BA1F3C7982FA60F72CC550BEE6A154A5DAEC7836DF9BE6507"
+  },
+  {
+    "step": "P0.5-spend-before",
+    "at": "2026-11-29T00:52:46.412Z",
+    "hash": "CFE60E797D308C422C6D139F6CC02F4E9E2B4638AEEC848278397551422EF0BB",
+    "code": 0,
+    "height": 10940518,
+    "gasUsed": "178582",
+    "rawLog": "",
+    "verdict": "PASS",
+    "explorer": "https://explore.qore.network/tx/CFE60E797D308C422C6D139F6CC02F4E9E2B4638AEEC848278397551422EF0BB"
+  },
+  {
+    "step": "P0.5-revoke",
+    "at": "2026-11-29T00:52:51.407Z",
+    "hash": "E310A0442C526A59DE0968A44DF5CA12576AA06886F75554F0990DF3D1E95065",
+    "code": 0,
+    "height": 10940522,
+    "gasUsed": "160657",
+    "rawLog": "",
+    "verdict": "PASS",
+    "explorer": "https://explore.qore.network/tx/E310A0442C526A59DE0968A44DF5CA12576AA06886F75554F0990DF3D1E95065"
+  },
+  {
+    "step": "error",
+    "at": "2026-11-29T00:52:52.113Z",
+    "phase": "p05",
+    "error": "Error: Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: failed to get grant with given granter: qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz, grantee: qor1va75czem9avkzzey39axuscx0uskafkdkceex4 & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found [cosmos/cosmos-sdk@v0.53.8/x/authz/keeper/keeper.go:146] with gas used: '151226': unknown request"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:52:52.125Z",
+    "phase": "p05"
+  },
+  {
+    "step": "P0.5-regrant",
+    "at": "2026-11-29T00:53:30.297Z",
+    "hash": "361EFCF11D822AD73C2EDB81E186CB521FB52A05CE4B785977AF8587D3A32390",
+    "code": 0,
+    "height": 10940549,
+    "gasUsed": "186020",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/361EFCF11D822AD73C2EDB81E186CB521FB52A05CE4B785977AF8587D3A32390"
+  },
+  {
+    "step": "P0.5-spend-before",
+    "at": "2026-11-29T00:53:34.662Z",
+    "hash": "C968F8354B7B1BC7B0BCC17FBD3828DDF26BD7C840B3F7D5871EDD884B603FE5",
+    "code": 0,
+    "height": 10940551,
+    "gasUsed": "178582",
+    "rawLog": "",
+    "verdict": "PASS",
+    "explorer": "https://explore.qore.network/tx/C968F8354B7B1BC7B0BCC17FBD3828DDF26BD7C840B3F7D5871EDD884B603FE5"
+  },
+  {
+    "step": "P0.5-revoke",
+    "at": "2026-11-29T00:53:38.996Z",
+    "hash": "F7C499BA3E2490A48504E11B4AA4D19345D276A8498381F9EE243E4B2E585D08",
+    "code": 0,
+    "height": 10940554,
+    "gasUsed": "160657",
+    "rawLog": "",
+    "verdict": "PASS",
+    "explorer": "https://explore.qore.network/tx/F7C499BA3E2490A48504E11B4AA4D19345D276A8498381F9EE243E4B2E585D08"
+  },
+  {
+    "step": "P0.5-spend-after",
+    "at": "2026-11-29T00:53:42.022Z",
+    "hash": "1394CD51261E0CDCC4504BF10F5017792DF5D58CD159340AA97BEDD8146AD5DB",
+    "code": 2,
+    "height": 10940557,
+    "gasUsed": "151401",
+    "rawLog": "failed to execute message; message index: 0: failed to get grant with given granter: qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz, grantee: qor1va75czem9avkzzey39axuscx0uskafkdkceex4 & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found",
+    "verdict": "PASS (refused as expected)",
+    "revokeHeight": 10940554,
+    "explorer": "https://explore.qore.network/tx/1394CD51261E0CDCC4504BF10F5017792DF5D58CD159340AA97BEDD8146AD5DB"
+  },
+  {
+    "step": "P0.5-regrant2",
+    "at": "2026-11-29T00:53:44.810Z",
+    "hash": "438E1DBB78EF9B874CDCBD8BAF6931DD20AC5234418B0C78A38A4E2316637125",
+    "code": 0,
+    "height": 10940559,
+    "gasUsed": "186040",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/438E1DBB78EF9B874CDCBD8BAF6931DD20AC5234418B0C78A38A4E2316637125"
+  },
+  {
+    "step": "P0.5-race",
+    "at": "2026-11-29T00:53:47.713Z",
+    "spend": {
+      "hash": "1F5E2B0F7E2F0E5B2EEC0A68D585EF3B4B63CA9D6DD0E37397E2CDEE75A3F7AC",
+      "code": 0,
+      "height": 10940561,
+      "gasUsed": "178452",
+      "rawLog": ""
+    },
+    "revoke": {
+      "hash": "2AF3BBEBDCB43939AB18F29ABD3CA2FE990BF20D7B6BDD38D443641C55353B7D",
+      "code": 0,
+      "height": 10940561,
+      "gasUsed": "160686",
+      "rawLog": ""
+    },
+    "sameBlock": true,
+    "note": "If spend.height <= revoke.height the spend landed first/same-block and succeeded; if spend.height > revoke.height it was refused."
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:53:47.720Z",
+    "phase": "p05",
+    "p05": true
+  },
+  {
+    "step": "P0.6-stats",
+    "at": "2026-11-29T00:54:10.804Z",
+    "stats": {
+      "stats": {
+        "txs_routed": "87513",
+        "anomalies_detected": "846",
+        "contracts_scored": "0",
+        "txs_flagged": "846",
+        "txs_rejected": "0"
+      }
+    },
+    "config": {
+      "config": {
+        "anomaly_threshold": "0.7",
+        "routing_strategy": "reputation_weighted",
+        "risk_threshold": "0.8",
+        "max_tx_per_minute": 600,
+        "max_evm_tx_per_minute": 0,
+        "anomaly_action": ""
+      }
+    }
+  },
+  {
+    "step": "P0.6-dummy",
+    "at": "2026-11-29T00:54:11.026Z",
+    "dummy": {
+      "found": false,
+      "flagged": null
+    }
+  },
+  {
+    "step": "P0.6-flagged-search",
+    "at": "2026-11-29T00:55:13.212Z",
+    "latestHeight": 10940577,
+    "hashesTried": 53,
+    "found": null
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:55:13.219Z",
+    "phase": "p06",
+    "p06": false
+  },
+  {
+    "step": "P0.6-stats",
+    "at": "2026-11-29T00:55:44.513Z",
+    "stats": {
+      "stats": {
+        "txs_routed": "87520",
+        "anomalies_detected": "846",
+        "contracts_scored": "0",
+        "txs_flagged": "846",
+        "txs_rejected": "0"
+      }
+    },
+    "config": {
+      "config": {
+        "anomaly_threshold": "0.7",
+        "routing_strategy": "reputation_weighted",
+        "risk_threshold": "0.8",
+        "max_tx_per_minute": 600,
+        "max_evm_tx_per_minute": 0,
+        "anomaly_action": ""
+      }
+    }
+  },
+  {
+    "step": "P0.6-dummy",
+    "at": "2026-11-29T00:55:44.618Z",
+    "dummy": {
+      "found": false,
+      "flagged": null
+    }
+  },
+  {
+    "step": "P0.6-flagged-search",
+    "at": "2026-11-29T00:58:05.433Z",
+    "latestHeight": 10940642,
+    "txsListed": 900,
+    "hashesTried": 804,
+    "found": {
+      "hash": "AE9B23FA7D1755E289E8F32002F1168041E041C04AF1558437433196CADFDF8A",
+      "height": 10924607,
+      "response": {
+        "found": true,
+        "flagged": {
+          "tx_hash": "AE9B23FA7D1755E289E8F32002F1168041E041C04AF1558437433196CADFDF8A",
+          "anomaly_score": "1",
+          "flags": [
+            "unusual_amount"
+          ],
+          "height": "10924607"
+        }
+      }
+    }
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:58:05.533Z",
+    "phase": "p06",
+    "p06": true
+  },
+  {
+    "step": "P0.3",
+    "at": "2026-11-29T00:59:57.819Z",
+    "hash": null,
+    "code": 4,
+    "codespace": "sdk",
+    "height": null,
+    "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": true,
+    "limiterHit": true,
+    "verdict": "PASS (refused by consent limiter)",
+    "explorer": null
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T00:59:57.898Z",
+    "phase": "p03",
+    "p03": true
+  },
+  {
+    "step": "fund-agent",
+    "at": "2026-11-29T01:03:47.931Z",
+    "hash": "7823E9F4E89B70A914B51B9C2C87FD7159B988CA3B0EF6B721E96AA86AF3B8EC",
+    "code": 0,
+    "height": 10940974,
+    "gasUsed": "202333",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/7823E9F4E89B70A914B51B9C2C87FD7159B988CA3B0EF6B721E96AA86AF3B8EC"
+  },
+  {
+    "step": "fund-bad",
+    "at": "2026-11-29T01:03:50.323Z",
+    "hash": "0033A9541DAC8D4168DDDB084454CD6CF7645D2CD13D4C5F7F2B01AE9013658D",
+    "code": 0,
+    "height": 10940976,
+    "gasUsed": "202382",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/0033A9541DAC8D4168DDDB084454CD6CF7645D2CD13D4C5F7F2B01AE9013658D"
+  },
+  {
+    "step": "fund-good",
+    "at": "2026-11-29T01:03:52.697Z",
+    "hash": "4CEC09C3F0535F081446DAD2F10BF659466C38E220877106DB2F3C5661D31B6E",
+    "code": 0,
+    "height": 10940977,
+    "gasUsed": "202323",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/4CEC09C3F0535F081446DAD2F10BF659466C38E220877106DB2F3C5661D31B6E"
+  },
+  {
+    "step": "grant-agent",
+    "at": "2026-11-29T01:04:16.005Z",
+    "hash": "9D69D773AA50BB1576B0EE8AD6F8D6620F55FD45C1D12EF182B4D8858AF53838",
+    "code": 0,
+    "height": 10940993,
+    "gasUsed": "209629",
+    "rawLog": "",
+    "grants": [
+      "/cosmos.authz.v1beta1.MsgRevoke",
+      "/cosmos.feegrant.v1beta1.MsgRevokeAllowance"
+    ],
+    "explorer": "https://explore.qore.network/tx/9D69D773AA50BB1576B0EE8AD6F8D6620F55FD45C1D12EF182B4D8858AF53838"
+  },
+  {
+    "step": "grant-refused-types",
+    "at": "2026-11-29T01:04:17.641Z",
+    "hash": "C777C6F0CDC56243F3EE98DD4CB69217BCB4039F081CC712B7AC0555F3163158",
+    "code": 4,
+    "height": null,
+    "rawLog": "found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": false,
+    "verdict": "PASS (grant refused by consent limiter as expected)",
+    "grants": [
+      "/qorechain.pqc.v1.MsgCloseEVMWindow",
+      "/qorechain.pqc.v1.MsgClearEVMDelegation",
+      "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
+    ],
+    "explorer": "https://explore.qore.network/tx/C777C6F0CDC56243F3EE98DD4CB69217BCB4039F081CC712B7AC0555F3163158"
+  },
+  {
+    "step": "grant-bad-send",
+    "at": "2026-11-29T01:04:20.313Z",
+    "hash": "5071778141468BC0A84D5C8A2497FA5F4D4EC36B2E402973A4356B0CE0EA2E94",
+    "code": 0,
+    "height": 10940996,
+    "gasUsed": "186000",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/5071778141468BC0A84D5C8A2497FA5F4D4EC36B2E402973A4356B0CE0EA2E94"
+  },
+  {
+    "step": "grant-good-send",
+    "at": "2026-11-29T01:04:22.905Z",
+    "hash": "42458AB762AABA74E7EE12D4425E1819718DE3FA7ED0B1974C698F672356E0A5",
+    "code": 0,
+    "height": 10940998,
+    "gasUsed": "185970",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/42458AB762AABA74E7EE12D4425E1819718DE3FA7ED0B1974C698F672356E0A5"
+  },
+  {
+    "step": "grant-bad-feegrant",
+    "at": "2026-11-29T01:04:25.607Z",
+    "hash": "ABF2D23F41DDF3942E9A69FB387456F3215175C2DFA175D73E84627C737CA003",
+    "code": 0,
+    "height": 10941000,
+    "gasUsed": "182389",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/ABF2D23F41DDF3942E9A69FB387456F3215175C2DFA175D73E84627C737CA003"
+  },
+  {
+    "step": "setup-grants-after",
+    "at": "2026-11-29T01:04:25.995Z",
+    "grants": [
+      {
+        "grantee": "qor1xstz3mw6nrk9ttwu5z2gj7qnj5agckgw8kzh2s"
+      },
+      {
+        "grantee": "qor1fn6heu5629vca6fwlgz4rgu6k97ph92jjaq83a"
+      },
+      {
+        "grantee": "qor1fn6heu5629vca6fwlgz4rgu6k97ph92jjaq83a"
+      },
+      {
+        "grantee": "qor157ug9xa8u50cdps33h560ven0exsjpatz8ggjy"
+      },
+      {
+        "grantee": "qor1h3y6anqt9ptsft95xeuvluqvdy7909f4lk9prn"
+      },
+      {
+        "grantee": "qor163wlnh00et53dxhsghvs8cdrulj6yhz805tetl"
+      },
+      {
+        "grantee": "qor163wlnh00et53dxhsghvs8cdrulj6yhz805tetl"
+      }
+    ],
+    "badFeegrant": {
+      "granter": "qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz",
+      "grantee": "qor1xstz3mw6nrk9ttwu5z2gj7qnj5agckgw8kzh2s",
+      "allowance": {
+        "@type": "/cosmos.feegrant.v1beta1.BasicAllowance",
+        "spend_limit": [
+          {
+            "denom": "uqor",
+            "amount": "50000"
+          }
+        ],
+        "expiration": null
+      }
+    }
+  },
+  {
+    "step": "P0.1",
+    "at": "2026-11-29T01:04:31.597Z",
+    "hash": "ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE",
+    "code": 0,
+    "height": 10941003,
+    "gasUsed": "160930",
+    "rawLog": "",
+    "verdict": "PASS",
+    "grantsBefore": 1,
+    "grantsAfter": 0,
+    "explorer": "https://explore.qore.network/tx/ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE"
+  },
+  {
+    "step": "P0.2",
+    "at": "2026-11-29T01:04:37.000Z",
+    "hash": "DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4",
+    "code": 0,
+    "height": 10941007,
+    "gasUsed": "155562",
+    "rawLog": "",
+    "verdict": "PASS",
+    "allowanceBefore": true,
+    "allowanceAfter": false,
+    "explorer": "https://explore.qore.network/tx/DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4"
+  },
+  {
+    "step": "P0.3",
+    "at": "2026-11-29T01:04:37.901Z",
+    "hash": null,
+    "code": 4,
+    "codespace": "sdk",
+    "height": null,
+    "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": true,
+    "limiterHit": true,
+    "verdict": "PASS (refused by consent limiter)",
+    "explorer": null
+  },
+  {
+    "step": "P0.4",
+    "at": "2026-11-29T01:04:39.005Z",
+    "clear-delegation": {
+      "hash": null,
+      "code": 4,
+      "codespace": "sdk",
+      "height": null,
+      "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgClearEVMDelegation: unauthorized",
+      "thrown": true,
+      "limiterHit": true,
+      "verdict": "PASS (refused by consent limiter)",
+      "explorer": null
+    },
+    "revoke-authenticator": {
+      "hash": null,
+      "code": 4,
+      "codespace": "sdk",
+      "height": null,
+      "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.abstractaccount.v1.MsgRevokeAuthenticator: unauthorized",
+      "thrown": true,
+      "limiterHit": true,
+      "verdict": "PASS (refused by consent limiter)",
+      "explorer": null
+    }
+  },
+  {
+    "step": "P0.5-regrant",
+    "at": "2026-11-29T01:04:41.734Z",
+    "hash": "2E664FE446220325D916920892585C9F42374EC7110D917E3BFAA1A059318AAA",
+    "code": 0,
+    "height": 10941011,
+    "gasUsed": "186020",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/2E664FE446220325D916920892585C9F42374EC7110D917E3BFAA1A059318AAA"
+  },
+  {
+    "step": "P0.5-spend-before",
+    "at": "2026-11-29T01:04:45.816Z",
+    "hash": "2D33A4864F507C12652BD65C5E68012AAFA3826ECAE29ECBCB0F5D4A8C8C8B27",
+    "code": 0,
+    "height": 10941013,
+    "gasUsed": "178582",
+    "rawLog": "",
+    "verdict": "PASS",
+    "explorer": "https://explore.qore.network/tx/2D33A4864F507C12652BD65C5E68012AAFA3826ECAE29ECBCB0F5D4A8C8C8B27"
+  },
+  {
+    "step": "P0.5-revoke",
+    "at": "2026-11-29T01:04:50.437Z",
+    "hash": "97017D4E91783E5291AFEFE787FE2D6994FE2389898BEF65191F03108800E95A",
+    "code": 0,
+    "height": 10941016,
+    "gasUsed": "160657",
+    "rawLog": "",
+    "verdict": "PASS",
+    "explorer": "https://explore.qore.network/tx/97017D4E91783E5291AFEFE787FE2D6994FE2389898BEF65191F03108800E95A"
+  },
+  {
+    "step": "P0.5-spend-after",
+    "at": "2026-11-29T01:04:53.412Z",
+    "hash": "60D05E871F4C3338C24AEAE22857FABCFBE9165DCB67C07ECCC42F6F58105887",
+    "code": 2,
+    "height": 10941019,
+    "gasUsed": "151401",
+    "rawLog": "failed to execute message; message index: 0: failed to get grant with given granter: qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz, grantee: qor1xstz3mw6nrk9ttwu5z2gj7qnj5agckgw8kzh2s & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found",
+    "verdict": "PASS (refused as expected)",
+    "revokeHeight": 10941016,
+    "explorer": "https://explore.qore.network/tx/60D05E871F4C3338C24AEAE22857FABCFBE9165DCB67C07ECCC42F6F58105887"
+  },
+  {
+    "step": "P0.5-regrant2",
+    "at": "2026-11-29T01:04:56.301Z",
+    "hash": "4A06CEF4B230995E856946CB2B59FD53316F32CEF14DF846EB111741D35FCBBC",
+    "code": 0,
+    "height": 10941021,
+    "gasUsed": "186040",
+    "rawLog": "",
+    "explorer": "https://explore.qore.network/tx/4A06CEF4B230995E856946CB2B59FD53316F32CEF14DF846EB111741D35FCBBC"
+  },
+  {
+    "step": "P0.5-race",
+    "at": "2026-11-29T01:04:59.390Z",
+    "spend": {
+      "hash": "7FCE7CBA69E77847145568508C8A43BD4627EC219B3884EC4197FD8090E2560A",
+      "code": 0,
+      "height": 10941023,
+      "gasUsed": "178452",
+      "rawLog": ""
+    },
+    "revoke": {
+      "hash": "DBCFD68090879765DD334047B4BF7226EFA7F071346AA3E7EF9C93B402425278",
+      "code": 0,
+      "height": 10941023,
+      "gasUsed": "160686",
+      "rawLog": ""
+    },
+    "sameBlock": true,
+    "note": "If spend.height <= revoke.height the spend landed first/same-block and succeeded; if spend.height > revoke.height it was refused."
+  },
+  {
+    "step": "P0.6-stats",
+    "at": "2026-11-29T01:04:59.762Z",
+    "stats": {
+      "stats": {
+        "txs_routed": "87592",
+        "anomalies_detected": "847",
+        "contracts_scored": "0",
+        "txs_flagged": "847",
+        "txs_rejected": "0"
+      }
+    },
+    "config": {
+      "config": {
+        "anomaly_threshold": "0.7",
+        "routing_strategy": "reputation_weighted",
+        "risk_threshold": "0.8",
+        "max_tx_per_minute": 600,
+        "max_evm_tx_per_minute": 0,
+        "anomaly_action": ""
+      }
+    }
+  },
+  {
+    "step": "P0.6-dummy",
+    "at": "2026-11-29T01:04:59.995Z",
+    "dummy": {
+      "found": false,
+      "flagged": null
+    }
+  },
+  {
+    "step": "P0.6-flagged-search",
+    "at": "2026-11-29T01:05:12.202Z",
+    "latestHeight": 10941024,
+    "txsListed": 100,
+    "hashesTried": 71,
+    "found": {
+      "hash": "21545D64585BAB9623F24E664D095BEBE1377491AC921B2858CA28F5E64FDB0E",
+      "height": 10940663,
+      "response": {
+        "found": true,
+        "flagged": {
+          "tx_hash": "21545D64585BAB9623F24E664D095BEBE1377491AC921B2858CA28F5E64FDB0E",
+          "anomaly_score": "1",
+          "flags": [
+            "unusual_amount"
+          ],
+          "height": "10940663"
+        }
+      }
+    }
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T01:05:12.207Z",
+    "phase": "all",
+    "p01": true,
+    "p02": true,
+    "p03": true,
+    "p04": true,
+    "p05": true,
+    "p06": true
+  },
+  {
+    "step": "note-pqc-register-recovered",
+    "at": "2026-11-29T01:08:10.105Z",
+    "note": "Fresh-run PQC registrations were executed but not logged (recorder was not passed to nativeClient.ensureRegistered; fixed in chain.mjs afterwards). Hashes recovered afterwards via tx search message.sender=address.",
+    "registrations": [
+      {
+        "role": "agent",
+        "address": "qor163wlnh00et53dxhsghvs8cdrulj6yhz805tetl",
+        "hash": "BAE9D7C456E5620FCC8B5F30C5DDEBB20F808F48742CACBCA3E0A44073B95568",
+        "height": 10940982,
+        "code": 0
+      },
+      {
+        "role": "bad",
+        "address": "qor1xstz3mw6nrk9ttwu5z2gj7qnj5agckgw8kzh2s",
+        "hash": "63B996F360A024D725B286FB8FE426191378D0944652386CC951287F90B89B6B",
+        "height": 10940986,
+        "code": 0
+      },
+      {
+        "role": "good",
+        "address": "qor1h3y6anqt9ptsft95xeuvluqvdy7909f4lk9prn",
+        "hash": "D151E26FD68A0483B203035C17A693E5CF55C080CD578D6A3C6BFDB5D185E849",
+        "height": 10940990,
+        "code": 0
+      }
+    ]
+  }
+]

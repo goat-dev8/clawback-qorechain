@@ -1,0 +1,25 @@
+{
+  "name": "probes",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "probe": "node src/probe-p0.mjs",
+    "probe:all": "node src/probe-p0.mjs all",
+    "probe:fresh": "node src/probe-p0.mjs all --fresh",
+    "adversarial": "node tests/adversarial.mjs",
+    "test": "vitest run"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@qorechain/sdk": "^0.14.0",
+    "cosmjs-types": "^0.11.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

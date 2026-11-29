@@ -1,0 +1,116 @@
+[
+  {
+    "step": "A1-spend-refused",
+    "at": "2026-11-29T01:00:47.430Z",
+    "hash": "7A0C96A26F3119B5A24690D92E9ABC8BF0B1C3BFB2519A5A277FFD41DA0E7AC0",
+    "code": 2,
+    "height": 10940850,
+    "gasUsed": "151741",
+    "rawLog": "failed to execute message; message index: 0: failed to get grant with given granter: qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz, grantee: qor1fn6heu5629vca6fwlgz4rgu6k97ph92jjaq83a & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found",
+    "verdict": "PASS (spend refused)",
+    "explorer": "https://explore.qore.network/tx/7A0C96A26F3119B5A24690D92E9ABC8BF0B1C3BFB2519A5A277FFD41DA0E7AC0"
+  },
+  {
+    "step": "A2-close-window-refused",
+    "at": "2026-11-29T01:00:48.011Z",
+    "hash": null,
+    "code": 4,
+    "codespace": "sdk",
+    "height": null,
+    "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": true,
+    "limiterHit": true,
+    "verdict": "PASS (refused)",
+    "explorer": null
+  },
+  {
+    "step": "A3-griefing-revoke",
+    "at": "2026-11-29T01:00:52.800Z",
+    "hash": "79EBBCE4174F653818E4E4A82A6DD55FFEBFE857139EB2DD4D433536FAD6329D",
+    "code": 0,
+    "height": 10940853,
+    "gasUsed": "161077",
+    "rawLog": "",
+    "verdict": "PASS (revoke allowed — griefing, not theft; see threat model)",
+    "grantsBefore": 1,
+    "grantsAfter": 0,
+    "griefing": true,
+    "explorer": "https://explore.qore.network/tx/79EBBCE4174F653818E4E4A82A6DD55FFEBFE857139EB2DD4D433536FAD6329D"
+  },
+  {
+    "step": "A3-restore-good",
+    "at": "2026-11-29T01:00:55.807Z",
+    "hash": "AB80C7EC8656E070EFDECC930DE0F25E763AD3FDD458D0860C0CDA27E96E2CAD",
+    "code": 0,
+    "height": 10940856,
+    "gasUsed": "186090",
+    "rawLog": "",
+    "verdict": "PASS (grant restored)",
+    "explorer": "https://explore.qore.network/tx/AB80C7EC8656E070EFDECC930DE0F25E763AD3FDD458D0860C0CDA27E96E2CAD"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T01:00:55.808Z",
+    "a1": true,
+    "a2": true,
+    "a3": true,
+    "a3Restore": true
+  },
+  {
+    "step": "A1-spend-refused",
+    "at": "2026-11-29T01:06:16.808Z",
+    "hash": "7168CDACF2B1F669C5DF57B6FB4A7AD44F5EE6A58A5DFB566E4D43F1925096DF",
+    "code": 2,
+    "height": 10941077,
+    "gasUsed": "151741",
+    "rawLog": "failed to execute message; message index: 0: failed to get grant with given granter: qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz, grantee: qor163wlnh00et53dxhsghvs8cdrulj6yhz805tetl & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found",
+    "verdict": "PASS (spend refused)",
+    "explorer": "https://explore.qore.network/tx/7168CDACF2B1F669C5DF57B6FB4A7AD44F5EE6A58A5DFB566E4D43F1925096DF"
+  },
+  {
+    "step": "A2-close-window-refused",
+    "at": "2026-11-29T01:06:17.137Z",
+    "hash": null,
+    "code": 4,
+    "codespace": "sdk",
+    "height": null,
+    "rawLog": "Broadcasting transaction failed with code 4 (codespace: sdk). Log: found disabled msg type: /qorechain.pqc.v1.MsgCloseEVMWindow: unauthorized",
+    "thrown": true,
+    "limiterHit": true,
+    "verdict": "PASS (refused)",
+    "explorer": null
+  },
+  {
+    "step": "A3-griefing-revoke",
+    "at": "2026-11-29T01:06:21.395Z",
+    "hash": "0010FCF9271BB5479D94BCFCD8F53001DF1F0C34595EDBC75AA484D3D40D66E9",
+    "code": 0,
+    "height": 10941079,
+    "gasUsed": "161077",
+    "rawLog": "",
+    "verdict": "PASS (revoke allowed — griefing, not theft; see threat model)",
+    "grantsBefore": 1,
+    "grantsAfter": 0,
+    "griefing": true,
+    "explorer": "https://explore.qore.network/tx/0010FCF9271BB5479D94BCFCD8F53001DF1F0C34595EDBC75AA484D3D40D66E9"
+  },
+  {
+    "step": "A3-restore-good",
+    "at": "2026-11-29T01:06:24.397Z",
+    "hash": "1A66908B6499B31C9F7B500A10D3056D88B9A06D9353C53DC3AC904796200CA5",
+    "code": 0,
+    "height": 10941082,
+    "gasUsed": "186090",
+    "rawLog": "",
+    "verdict": "PASS (grant restored)",
+    "explorer": "https://explore.qore.network/tx/1A66908B6499B31C9F7B500A10D3056D88B9A06D9353C53DC3AC904796200CA5"
+  },
+  {
+    "step": "summary",
+    "at": "2026-11-29T01:06:24.398Z",
+    "a1": true,
+    "a2": true,
+    "a3": true,
+    "a3Restore": true
+  }
+]
