@@ -138,11 +138,15 @@ export function Lattice({
       visible = e.isIntersecting;
     });
     io.observe(cv);
-    if (!still) {
+    if (!still && !touch) {
       raf = requestAnimationFrame(loop);
       addEventListener('pointerdown', click);
     } else {
-      addEventListener('scroll', () => draw(0), { passive: true });
+      // Reduced motion, or touch: one static draw, re-drawn on scroll
+      // (drift only) while the canvas is on screen. No rAF loop on
+      // phones — the loop was the main cost in the 4x-CPU scroll test.
+      draw(0);
+      addEventListener('scroll', () => { if (visible) draw(0); }, { passive: true });
     }
     return () => {
       cancelAnimationFrame(raf);

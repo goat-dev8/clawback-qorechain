@@ -124,7 +124,9 @@ export default function Dashboard() {
           ))}
         </section>
         <p className="mt-3 text-[14px] text-inksoft">
-          {stats.source === 'live' ? <Tag kind="LIVE" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}{' '}
+          <span className="mr-2 inline-block w-[144px] shrink-0 align-middle">
+            {stats.source === 'live' ? <Tag kind="LIVE" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}
+          </span>{' '}
           Chain-reported counters only. The chain flags transactions but takes no action on them
           (rejected is 0 by design). The flag count is not protection.
         </p>

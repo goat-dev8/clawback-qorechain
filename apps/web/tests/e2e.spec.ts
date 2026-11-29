@@ -76,9 +76,13 @@ test.describe('mobile 390px', () => {
 
   test('dark stage draws the revoke diagram when scrolled into view', async ({ page }) => {
     await page.goto('/?nolenis');
-    await page.evaluate(() => document.getElementById('log')?.scrollIntoView());
+    // The diagram is full-width below the log panel: scroll to the
+    // diagram itself, not just the section top.
+    await page.evaluate(() => document.querySelector('[data-testid="revoke-diagram"]')?.scrollIntoView({ block: 'center' }));
     await expect(page.getByTestId('revoke-diagram')).toBeVisible();
-    await expect(page.getByText('REVOKED')).toBeVisible();
+    // Scoped to the diagram: bare getByText('REVOKED') also matches the
+    // caption ("REVOKED stamp") and the Story heading ("Revoked").
+    await expect(page.getByTestId('revoke-diagram').getByText('REVOKED')).toBeVisible();
     await expect(page.getByText('revoke · MsgRevoke')).toBeVisible();
   });
 

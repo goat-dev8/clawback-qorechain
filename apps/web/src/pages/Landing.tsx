@@ -121,7 +121,12 @@ export default function Landing() {
               </Link>
             </div>
             <p className="mt-6 flex flex-wrap items-center gap-2 text-[14px] text-inksoft" data-testid="hero-status">
-              {stats.source === 'live' ? <Tag kind="LIVE" title="Fetched from the chain API on this visit" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}
+              {/* Fixed-width slot: the tag swaps LIVE <-> Recorded snapshot
+                  when the live fetch lands; without the slot the sentence
+                  after it would shift and count toward CLS. */}
+              <span className="inline-flex w-[144px] shrink-0">
+                {stats.source === 'live' ? <Tag kind="LIVE" title="Fetched from the chain API on this visit" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}
+              </span>
               <span className="cb-num">
                 {' '}Chain AI: <strong>{s.txs_routed.toLocaleString('en-US')}</strong> transactions routed,{' '}
                 <strong>{s.txs_flagged.toLocaleString('en-US')}</strong> flagged,{' '}
@@ -140,7 +145,7 @@ export default function Landing() {
       </header>
 
       {/* 2 — Proof first: one static list, each real hash exactly once */}
-      <section id="proof" className="scroll-mt-[96px] py-24">
+      <section id="proof" className="cb-cv scroll-mt-[96px] py-24">
         <div className="mx-auto max-w-[1200px] px-[var(--cb-gut)]">
           <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
             The chain is live. Here are its records.
@@ -223,11 +228,12 @@ export default function Landing() {
           always agree, because there is only one source. */}
       <section className="border-y border-hairline bg-surface" aria-label="Chain AI statistics">
         <p className="cb-num mx-auto max-w-[1200px] px-[var(--cb-gut)] py-6 text-[15px] leading-relaxed text-inksoft">
-          {stats.source === 'live' ? (
-            <><Tag kind="LIVE" title="Fetched from the chain API on this visit" /> Live from the QoreChain AI module.</>
-          ) : (
-            <><Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} /> Recorded snapshot captured {SNAPSHOT.captured}. The page retries the live API every minute.</>
-          )}{' '}
+          <span className="mr-2 inline-block w-[144px] shrink-0 align-middle">
+            {stats.source === 'live' ? <Tag kind="LIVE" title="Fetched from the chain API on this visit" /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} />}
+          </span>{' '}
+          {stats.source === 'live'
+            ? 'Live from the QoreChain AI module.'
+            : `Recorded snapshot captured ${SNAPSHOT.captured}. The page retries the live API every minute.`}{' '}
           Chain AI: <strong className="text-ink"><Count to={s.txs_routed} /></strong> transactions routed ·{' '}
           <strong className="text-ink"><Count to={s.txs_flagged} /></strong> flagged ·{' '}
           <strong className="text-ink"><Count to={s.txs_rejected} /></strong> rejected ·{' '}
@@ -242,7 +248,7 @@ export default function Landing() {
       <Story steps={STORY_STEPS} />
 
       {/* 7 — Checklist & receipt */}
-      <section id="verify" className="mx-auto grid max-w-[1200px] scroll-mt-[96px] gap-10 px-[var(--cb-gut)] pb-24 pt-24 md:grid-cols-2">
+      <section id="verify" className="cb-cv mx-auto grid max-w-[1200px] scroll-mt-[96px] gap-10 px-[var(--cb-gut)] pb-24 pt-24 md:grid-cols-2">
         <div>
           <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
             Verify it yourself.
