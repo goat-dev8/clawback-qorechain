@@ -140,6 +140,25 @@ endpoint (list-style routes return 501); the watcher walks txs itself.
 | Abstract-account authenticator (`MsgRevokeAuthenticator`) | **No** | P0.4, code 4 |
 | `MsgGrant`, `MsgUnlockEarly` via authz | **No** — refused inside authz | grant-refusal tx, code 4 |
 
+### Addendum — feegrant suspended, install + lab (29 Nov 2026, Part B)
+
+The feegrant row above records what P0.2 proved once; it is no
+longer a live feature. Per the approved wallet decision, the feegrant
+grant/revoke path is **UNKNOWN until probe D passes**
+(`probes/day1-probe.html`, NOT RUN), so the feature is **SUSPENDED**:
+
+- the install grants `MsgRevoke` only, never `MsgRevokeAllowance`;
+- the watcher reads allowances read-only and never submits
+  `MsgExec{MsgRevokeAllowance}` (rules `R-FEEGRANT-SUSPENDED`,
+  watch-loop guard, `agentRevokeFeegrant` fails closed);
+- the dashboard shows feegrants read-only, verdict "On hold".
+
+The install itself ("Protect me", `MsgGrant` from a page via QoreX)
+is **PROBE-GATED until probe C passes** — the flow is built
+defensively and labelled as such in the UI. `MsgExec{MsgRevoke}` is
+proven on chain (P0.1). Agent identity, key custody and the live-lab
+runbook: `docs/AGENT.md`, `docs/LAB.md`.
+
 Other honest limits: a grant and its spend can land in the same block
 (~1.43 s block time) — see the race note above. AI precompiles
 `0x0B01`/`0x0B02` are NOT active on testnet (active: 0901, 0A01, 0A02,
