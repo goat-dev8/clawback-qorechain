@@ -25,9 +25,9 @@
  * live grant expiry — the install works, proven by a live grant tx.
  *
  * NO feegrant: the install grants MsgRevoke ONLY. It never grants
- * MsgRevokeAllowance — probe D passed 29 Nov 2026 (grant 084B728B… /
- * revoke A65CFF0A…), but feegrant revokes are still not re-enabled in
- * Clawback code (see agent.ts).
+ * MsgRevokeAllowance — the watcher revokes feegrants since W-1
+ * (29 Nov 2026), but an owner adds the MsgRevokeAllowance authority
+ * separately (see agent.ts / docs/EVIDENCE.md §4).
  *
  * Shield: QoreX reports a `shield` field on signAndBroadcast results
  * (shielded / downgraded / pending / classical). A `downgraded`

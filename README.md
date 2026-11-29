@@ -61,10 +61,10 @@ The sample decision hash on the landing page (`79aeaae323e7e488732979986ac2a1450
 | `R-LARGE-LIMIT` | Spend limit above the owner's threshold (default 1 QOR = 1,000,000 uqor, `CLAWBACK_LIMIT_UQOR`) | `revoke` candidate |
 | `R-NEW-GRANT` | First seen less than 10 minutes ago | Informational — new grants to unknown grantees deserve a fast look |
 | `R-STALE` | First seen longer ago than `maxAgeMs` (off when unset) | `revoke` candidate |
-| `R-FEEGRANT-SUSPENDED` | Feegrant allowance seen by the watcher | `review` only — see below |
-| `review` | Allow-listed grantee with an AI flag | Logged, **not** auto-revoked — a human decides |
+| `R-FEEGRANT-LARGE` | Feegrant allowance above the owner's threshold | `revoke` candidate (with `R-UNKNOWN`) — see below |
+| `review` | Allow-listed grantee with an AI flag, or an allow-listed grantee's feegrant allowance | Logged, **not** auto-revoked — a human decides |
 
-**Feegrant, precisely:** `MsgExec{MsgRevokeAllowance}` is proven on chain twice (P0.2, `8DF45874…`, and the first fresh run, `FCC04761…`), and the install/watcher feegrant path passed probe D (grant `084B728B…`, revoke `A65CFF0A…`). But the *watcher* does not submit feegrant revokes: the install grants `MsgRevoke` only, never `MsgRevokeAllowance`; the watcher reads allowances read-only and fails closed (`agentRevokeFeegrant` refuses). The dashboard shows feegrants read-only, verdict "On hold". That is a deliberate suspension, gated on code re-enablement — not on the probe. The live agent still holds a `MsgRevokeAllowance` grant from the live-unblock owner because that owner granted it directly; the watcher does not use it.
+**Feegrant, precisely:** `MsgExec{MsgRevokeAllowance}` is proven on chain twice raw (P0.2, `8DF45874…`, and the first fresh run, `FCC04761…`), the install/watcher feegrant path passed probe D (grant `084B728B…`, revoke `A65CFF0A…`), and since W-1 (29 Nov 2026 evening) the *watcher* submits feegrant revokes itself: it revoked a stranger's 10-QOR allowance live (`C184A33E…`, height 10986637, code 0, `revoke_feegrant` event) under rules `R-UNKNOWN` + `R-LARGE-LIMIT` + `R-FEEGRANT-LARGE`, after the allowance was proven live by a fee-grant-funded spend (`8F9011E8…`, height 10986611, code 0) and the post-revoke spend was refused (code 38, fee-grant not found). An owner must grant the agent `GenericAuthorization(MsgRevokeAllowance)` for this path — the live-unblock owner did so directly (`qor1xcex7…`), and the W-1 owner `qor178777…` granted it in `C599DCA9…`. An allow-listed grantee's allowance still goes to human review, never auto-revoke. Full run: `docs/EVIDENCE.md` §4 addendum.
 
 ---
 
@@ -161,11 +161,11 @@ Re-run by hand on 29 Nov 2026 for this README. Commands are the ones to repeat.
 | Suite | Result | Command | When |
 |---|---|---|---|
 | Foundry (`DecisionLog`) | **17/17 pass** | `forge test` (repo root) | 29 Nov 2026 |
-| Watcher vitest | **42/42 pass** (5 files: rules 24, explainer 7, indexer 6, store 4, signer 1) | `npm test` in `packages/watcher` | 29 Nov 2026 |
-| Frontend vitest | **109/109 pass** (9 files) | `npx vitest run` in `apps/web` | 29 Nov 2026 |
+| Watcher vitest | **45/45 pass** (5 files: rules 25, explainer 8, indexer 6, store 4, signer 2) | `npm test` in `packages/watcher` | 29 Nov 2026 |
+| Frontend vitest | **114/114 pass** (9 files) | `npx vitest run` in `apps/web` | 29 Nov 2026 |
 | Playwright (desktop + mobile) | **62 passed, 10 failed** (72 total) — see note below | `npx playwright test` in `apps/web` | 29 Nov 2026 |
 
-Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5) to 109/109 — fix work since then added tests; the number above is the one this README run actually produced. The Foundry suite covers anchor event + marked, double-anchor revert, bad/keep/review decisions, same-hash/different-grantee and same-hash/different-decision reverts, different hashes both anchor, permissionless anchor by design, zero addresses, empty and long `msgTypeUrl`, fuzz over hash × decision (256 runs), plus the 2 `anchoredBy` attribution tests. The signer test is the regression test for the live-unblock encoding bug (§8 above).
+Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5) to 114/114 and the watcher from 42/42 to 45/45 — fix work since then added tests; the numbers above are the ones this README round actually produced (re-run 29 Nov 2026). The Foundry suite covers anchor event + marked, double-anchor revert, bad/keep/review decisions, same-hash/different-grantee and same-hash/different-decision reverts, different hashes both anchor, permissionless anchor by design, zero addresses, empty and long `msgTypeUrl`, fuzz over hash × decision (256 runs), plus the 2 `anchoredBy` attribution tests. The signer test is the regression test for the live-unblock encoding bug (§8 above).
 
 **Playwright triage — read this, the number alone misleads.** The full run (62/10) was against the 18:48 UTC `dist` snapshot on this VM, while a second suite ran concurrently and the box was loaded (load 8–14 on 1.5 CPU). Triage of the 10 failures, each checked:
 
@@ -173,7 +173,7 @@ Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5
 - **2 are false failures** — `/about redirects to /` (desktop + mobile): the test hardcodes the expected URL `http://127.0.0.1:5173/`; run on any other port it fails on the port, while the redirect itself works (received URL is `/`).
 - **5 are the known flaky load gate** — 4x-CPU-throttled scroll (desktop + mobile) and the judge-B mobile checks (routing, reduced motion, throttle): `networkidle` timeouts and long-frame budget misses under VM load. `docs/EVIDENCE.md` §5 records the same gate failing and then passing twice in a row on re-runs.
 
-The unit suites (17/42/109) are green. The Playwright figure is a snapshot of a loaded VM, not a verdict on the product — the coordinator's final verification round re-runs the suite on a quiet rig.
+The unit suites (17/45/114) are green. The Playwright figure is a snapshot of a loaded VM, not a verdict on the product — the coordinator's final verification round re-runs the suite on a quiet rig.
 
 ---
 
@@ -189,7 +189,11 @@ The unit suites (17/42/109) are green. The Playwright figure is a snapshot of a 
 | ETH-002 | LOW | "Missing Access Control for Anchor Function" — anyone can anchor | **By design.** The contract holds no funds and grants no permissions; spam costs the spammer gas; a junk anchor of an arbitrary hash is meaningless without the watcher's metadata, and it cannot affect legitimate anchors (different `decisionHash`). No change. |
 | ETH-003 | INFO | "No ERC Standard Compliance Required" | **No action.** The auditor itself says "No action required as compliance with ERC standards is not necessary for this use case." No change. |
 
-The deployed contract is the audited source (byte-identical, § Evidence), so the audit applies to what is actually deployed, and no code changed as a result of Stage 1 — no redeploy needed. **Stage 2** can run now on the same source with the same setting; it had started (from the user's Chrome) at the time of this README write and its result is not yet recorded here — it will be added, with its score and findings, in the same commit as the Stage 2 run.
+The deployed contract is the audited source (byte-identical, § Evidence), so the audit applies to what is actually deployed, and no code changed as a result of Stage 1 — no redeploy needed.
+
+**QCAI Stage 2 — DecisionLog: 85/100, MEDIUM (0 Critical, 0 High, 1 Medium, 1 Low, 1 Info).** Same score as Stage 1 on the **same unchanged source** — the findings are the same three themes, reworded. Report: <https://dashboard.qorechain.io/audits/QCAIA-1795980109070-75945E83> (profile short ID #5E83) · Created 2026-11-29T19:21:49Z, setting "Ethereum (EVM/Solidity)" · Cost: 150 QOR (testnet) · "Quantum Safe: Not scored" on the report (expected on the EVM/Solidity setting).
+
+**Verdict after first-hand code review: 0 real findings.** Full record: [`docs/AUDIT.md`](docs/AUDIT.md), raw report data [`docs/audit/stage-2-2026-11-29.json`](docs/audit/stage-2-2026-11-29.json), PDF [`docs/audit/stage-2-2026-11-29.pdf`](docs/audit/stage-2-2026-11-29.pdf) (generated locally from the dashboard's public API data — the dashboard-exported PDF from the user's Chrome is still pending upload).
 
 Note on re-verification: the report page itself is a JavaScript app and its audit API (`/api/proxy/user/audits`) requires authentication — unauthenticated requests return `Missing Authentication Token` / `Unauthorized`. That is why the findings are cited from the committed `docs/audit/` files (public API data) rather than a fresh page scrape, and why `scripts/verify-readme.mjs` checks the report URL is reachable instead of asserting the score.
 
@@ -200,7 +204,7 @@ Note on re-verification: the report page itself is a JavaScript app and its audi
 | Permission | Can Clawback revoke it? | Evidence |
 |---|---|---|
 | Cosmos authz grant (`MsgRevoke` via `MsgExec`) | **Yes** | P0.1 + both live revokes, code 0 |
-| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **Yes, raw path proven — watcher suspended** | P0.2 + probe D; watcher fails closed, see § Rules |
+| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **Yes — live in the watcher** | P0.2 + probe D + W-1 watcher revoke `C184A33E…` (height 10986637, code 0), see § Rules |
 | Open EVM window (`MsgCloseEVMWindow`) | **No** — chain refuses inside authz | P0.3, code 4 |
 | EIP-7702 delegation (`MsgClearEVMDelegation`) | **No** | P0.4, code 4 |
 | Abstract-account authenticator (`MsgRevokeAuthenticator`) | **No** | P0.4, code 4 |
@@ -253,7 +257,7 @@ Re-take them any time: `node apps/web/shot-live.mjs` (Playwright, live site, no 
 # Watcher / agent (runs on the OWNER's own machine; keys stay local)
 cd packages/watcher
 npm install
-npm test            # vitest: 42/42
+npm test            # vitest: 45/45
 npm run build
 npx tsx src/cli.ts init                              # agent key, local file chmod 600
 npx tsx src/cli.ts grant-agent --owner-key <owner key file> --owner <qor1...>
@@ -272,7 +276,7 @@ forge script contracts/script/Deploy.s.sol --broadcast   # Diana, chain 9800
 
 # Frontend
 cd apps/web
-npx vitest run       # 109/109
+npx vitest run       # 114/114
 npx playwright test  # desktop + mobile
 ```
 
@@ -304,7 +308,9 @@ Re-checks every on-chain claim and every live link in this README and fails if a
 | AI stats (98,133 routed / 878 flagged) | `SNAPSHOT` 29 Nov 2026 ~18:48 UTC | `GET /qorechain/ai/v1/stats` — counters move |
 | Sample decision hash on the landing page | `RECORDED` sample | `apps/web/public/snapshot.json` |
 | QCAI 85/100 MEDIUM, 0C/0H/1M/1L/1Info | `RECORDED` 29 Nov 2026 — score + findings in `docs/audit/stage-1-2026-11-29.json` (`overallScore 85`); verdicts (0 real findings) in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795976969192-422C4A55) |
-| Test counts (17 / 42 / 109 / Playwright) | `RECORDED` from runs on 29 Nov 2026 | Commands in § Tests |
+| QCAI Stage 2 85/100 MEDIUM, 0 real findings | `RECORDED` 29 Nov 2026 — same unchanged source; score + findings in `docs/audit/stage-2-2026-11-29.json`; verdicts in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795980109070-75945E83) |
+| Harsh QA defects, 29 Nov 2026 (VM) | `FIXED — 17/18, LIVE` | 17 of 18 defects fixed in the round and live on Vercel (fix commits `eca7df9`, `bd911e8`, `ed1760e`, `205cbbb`, `39aedf4`, `6a3599e`, `e238f27`). D6 is still open: the MetaMask warning text was never captured — that needs a healthy rig, not a code fix. Suites re-run 29 Nov 2026: forge 17/17, watcher 45/45, frontend 114/114. Full report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29-clawback.md` (outside this repo). |
+| Test counts (17 / 45 / 114 / Playwright) | `RECORDED` from runs on 29 Nov 2026 | Commands in § Tests |
 | Live site screenshots | `LIVE` capture 29 Nov 2026 | `docs/screenshots/`, no wallet |
 | Agent balances / funding state | `RECORDED` at end of round 2 | `docs/EVIDENCE.md` §8b |
 

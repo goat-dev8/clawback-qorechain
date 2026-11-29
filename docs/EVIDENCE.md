@@ -153,29 +153,58 @@ endpoint (list-style routes return 501); the watcher walks txs itself.
 | Permission | Can revoke? | Evidence |
 |---|---|---|
 | Cosmos authz grant (`MsgRevoke` via `MsgExec`) | **Yes** | P0.1, code 0 |
-| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **Yes** | P0.2, code 0 |
+| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **Yes** | P0.2, code 0; watcher itself revokes live since W-1 (`C184A33E…`, height 10986637, code 0) |
 | Open EVM window (`MsgCloseEVMWindow`) | **No** — chain refuses inside authz | P0.3, code 4 |
 | EIP-7702 delegation (`MsgClearEVMDelegation`) | **No** | P0.4, code 4 |
 | Abstract-account authenticator (`MsgRevokeAuthenticator`) | **No** | P0.4, code 4 |
 | `MsgGrant`, `MsgUnlockEarly` via authz | **No** — refused inside authz | grant-refusal tx, code 4 |
 
-### Addendum — feegrant suspended, install + lab (29 Nov 2026, Part B)
+### Addendum — feegrant LIVE in the watcher (W-1, 29 Nov 2026, Part B)
 
 The feegrant row above records what P0.2 proved — now twice: the first
 fresh run (`FCC04761…`, height 10945923) and the redeploy run
 (`8DF45874…`, height 10952704), both agent-side
-`MsgExec{MsgRevokeAllowance}` via the SDK. That is the RAW path only.
-The feegrant grant/revoke path through the install/watcher flow is
-now PROVEN by probe D, which PASSED 29 Nov 2026 morning
-(`probes/day1-probe.html` — grant `084B728B…`, height 10957482, code
-0; revoke `A65CFF0A…`, height 10957486, code 0), so the feature stays
-**GATED on code re-enablement**, not on the probe:
+`MsgExec{MsgRevokeAllowance}` via the SDK. The feegrant grant/revoke
+path through the install/watcher flow was PROVEN by probe D, which
+PASSED 29 Nov 2026 morning (`probes/day1-probe.html` — grant
+`084B728B…`, height 10957482, code 0; revoke `A65CFF0A…`, height
+10957486, code 0). **The suspension is now lifted: the watcher itself
+revokes feegrant allowances live (W-1, 29 Nov 2026 evening).**
 
-- the install grants `MsgRevoke` only, never `MsgRevokeAllowance`;
-- the watcher reads allowances read-only and never submits
-  `MsgExec{MsgRevokeAllowance}` (rules `R-FEEGRANT-SUSPENDED`,
-  watch-loop guard, `agentRevokeFeegrant` fails closed);
-- the dashboard shows feegrants read-only, verdict "On hold".
+Live W-1 run — owner `qor178777…` (team test account, 0.552440 QOR),
+agent `qor12gcm3…` (0.883947 QOR), stranger `qor1q5j6a…` (team
+throwaway, 2.0 QOR). The owner granted the agent
+`GenericAuthorization(MsgRevokeAllowance)` (`C599DCA9…`, height
+10986567, code 0), planted a 10-QOR `SendAuthorization` for the
+stranger (`24520BB3…`, height 10986570, code 0 — the watcher only
+checks feegrants for grantees that also hold an authz grant), and
+granted the stranger a 10-QOR `BasicAllowance` (`162C2594…`, height
+10986575, code 0). The allowance was proven live first: the stranger
+sent 0.01 QOR with the fee paid by the owner through the allowance
+(`8F9011E8…`, height 10986611, code 0; a first attempt failed
+out-of-gas on a 20-gas simulation shortfall and was retried with a 30%
+gas pad — the allowance itself was never the problem). The watcher
+(`watch --owner qor178777…`, height 10986631) then decided `revoke`
+on the allowance (rules `R-UNKNOWN`, `R-LARGE-LIMIT`,
+`R-FEEGRANT-LARGE`, `R-NEW-GRANT`) and submitted
+`MsgExec{MsgRevokeAllowance}` itself:
+
+- **feegrant revoke `C184A33EA70867B828DCD3856261FF56D6EF2D74AF25E8F92599F06DF24130CB`,
+  height 10986637, code 0** — `revoke_feegrant` event, hybrid-signed
+  (`pqc_hybrid_verify`). The stranger's `SendAuthorization` was revoked
+  in the same pass (`C48A12DF…`, height 10986635, code 0).
+- After the revoke the allowance query returns "fee-grant not found",
+  and the same fee-grant-funded send is refused on chain (code 38,
+  `fee-grant not found: not found`).
+- The agent's own grants from this owner were kept in the same pass
+  (`R-AGENT-GRANT`): `MsgRevoke` (exp 2026-12-06T17:52:04Z) and the
+  new `MsgRevokeAllowance` authority (exp 2026-12-06T19:36:10Z).
+- Rules since W-1: a feegrant is a revoke candidate on the same
+  conditions as an authz grant (unknown grantee / large limit); an
+  allow-listed grantee's allowance still goes to human review, never
+  auto-revoke. Full step log: `packages/watcher/data/feegrant-proof.json`
+  (local run record, not committed); code: commit `35bb0a0` and the
+  `feegrant-proof.ts` script.
 
 The install itself ("Protect me", `MsgGrant` from a page via QoreX)
 is **VERIFIED LIVE 29 Nov 2026 (probe C passed)** — QoreX signed the
@@ -211,11 +240,13 @@ Other honest limits: a grant and its spend can land in the same block
   contract is this exact source (see §1) — the old "deployed without
   `anchoredBy`" caveat is closed by the redeploy.
 - Watcher vitest (`npm test` in `packages/watcher`, 29 Nov 2026):
-  **42/42 pass** — rules 24, explainer 7, indexer 6, store 4, signer 1
+  **45/45 pass** — rules 25, explainer 8, indexer 6, store 4, signer 2
   (decision-log hashing included in store tests). The signer test is
   the regression test for the live-unblock encoding bug (§8): it
-  captures the broadcast and decodes the nested `MsgRevoke` back.
-- Frontend vitest (`npx vitest run` in `apps/web`, 29 Nov 2026): **103/103 pass** (9 files; was 100/100 before the dashboard FactRow rewrites added 3 tests).
+  captures the broadcast and decodes the nested `MsgRevoke` back. The
+  second signer test covers the W-1 `MsgRevokeAllowance` nesting the
+  same way. (Was 42/42 before W-1.)
+- Frontend vitest (`npx vitest run` in `apps/web`, 29 Nov 2026): **114/114 pass** (9 files; was 103/103 before the W-1 rules updates and the dashboard FactRow rewrites).
 - Playwright (`npx playwright test` in `apps/web`, 29 Nov 2026, re-verified
   in the round-2 run): **57 passed, 0 failed** (desktop + mobile, two
   consecutive exit-0 runs). The earlier 3 failures (67 passed, 3 failed)

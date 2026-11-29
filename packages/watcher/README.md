@@ -3,17 +3,18 @@
 **Testnet only: `qorechain-diana` (EVM chain 9800). No mainnet claim.**
 
 Clawback watches the permissions you granted to other addresses and takes
-them back when they look dangerous. The owner grants the agent **exactly one**
-authorization — `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)` — so
-the agent can only remove permissions. It can never spend, never move tokens,
-never grant anything.
+them back when they look dangerous. The owner grants the agent
+`GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)` — and, for the
+feegrant path, `GenericAuthorization(/cosmos.feegrant.v1beta1.
+MsgRevokeAllowance)` — so the agent can only remove permissions. It can
+never spend, never move tokens, never grant anything.
 
 ## Scope — what it can and cannot do
 
 | Permission | Clawback can revoke it? |
 |---|---|
 | Cosmos authz grant (`MsgRevoke` via `MsgExec`) | **Yes** — this is the product |
-| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **SUSPENDED** — P0.2 proved the agent-side revoke twice via the SDK (latest tx `8DF45874…`, height 10952704, redeploy run 29 Nov 2026), but the feegrant grant/revoke path is UNKNOWN until probe D passes (`probes/day1-probe.html`, NOT RUN). The watcher reads allowances read-only, never submits a revoke; the install grants `MsgRevoke` only. See `docs/AGENT.md`. |
+| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **Yes — live in the watcher since W-1 (29 Nov 2026)** — P0.2 proved the agent-side revoke twice via the SDK, probe D proved the QoreX flow, and the watcher itself revoked a stranger's 10-QOR allowance live (tx `C184A33E…`, height 10986637, code 0). The owner must also grant the agent `GenericAuthorization(MsgRevokeAllowance)`. See `docs/EVIDENCE.md` §4. |
 | Open EVM window (`MsgCloseEVMWindow`) | **No** — the chain refuses it inside authz |
 | EIP-7702 delegation (`MsgClearEVMDelegation`) | **No** — the chain refuses it inside authz |
 | Abstract-account authenticator (`MsgRevokeAuthenticator`) | **No** — the chain refuses it inside authz |

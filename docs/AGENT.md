@@ -113,7 +113,7 @@ watcher's live pass; the superseded agent's grants, exp
 2026-12-06T09:21:16Z / 2026-12-06T03:03:36Z, were the ones in the
 original C-1 finding.)
 
-## Feegrant — GATED (probe D passed, re-enablement pending)
+## Feegrant — LIVE in the watcher (W-1, 29 Nov 2026)
 
 Probe D PASSED 29 Nov 2026 morning: feegrant grant tx
 `084B728BD31A86C6E4185F75C4BD3E1A986BBA5252D8AF22FC5D4E5D332B66C8`
@@ -121,16 +121,22 @@ Probe D PASSED 29 Nov 2026 morning: feegrant grant tx
 revoke tx
 `A65CFF0AD6F2483370663C98DE1D3F0A54C7E4EE0B1DBFEEDEB3A3202FEADEA6`
 (height 10957486, code 0, `revoke_feegrant`) — both from QoreX in
-the browser, both read live from the chain. So the feegrant
-grant/revoke path itself works; what is still missing is the code
-re-enablement. Nothing in Clawback builds on it while gated:
+the browser, both read live from the chain. The code re-enablement
+landed the same evening (W-1): the watcher now submits feegrant
+revokes itself when the rules say revoke — it revoked a stranger's
+10-QOR allowance live (`C184A33E…`, height 10986637, code 0,
+`revoke_feegrant` event), rules `R-UNKNOWN` + `R-LARGE-LIMIT` +
+`R-FEEGRANT-LARGE`. An allow-listed grantee's allowance still goes to
+human review, never auto-revoke. The dashboard copy still says
+"On hold" in places — the rules mirror already returns `revoke` for
+unknown-grantee feegrants; the remaining dashboard wording is a
+follow-up for the dashboard pass, not a code gate. Full run:
+`docs/EVIDENCE.md` §4 addendum.
 
-- The install grants `MsgRevoke` ONLY — never `MsgRevokeAllowance`.
-- The watcher reads allowances read-only; its rules return `review`
-  with `R-FEEGRANT-SUSPENDED` for every feegrant, the watch loop has
-  a guard that never submits a feegrant revoke, and
-  `agentRevokeFeegrant` fails closed (throws).
-- The dashboard shows feegrants read-only, verdict "On hold".
+- The install grants `MsgRevoke` ONLY by default — an owner must
+  additionally grant `GenericAuthorization(MsgRevokeAllowance)` for
+  the watcher to revoke their allowances (the W-1 owner did so in
+  `C599DCA9…`, height 10986567, code 0).
 
 P0.2 proved the agent-side `MsgExec{MsgRevokeAllowance}` twice via the
 SDK — first run (tx `FCC04761D05B8DFA7179EC603FD343511F9956C90A70743CCE771D70630E79C2`,
