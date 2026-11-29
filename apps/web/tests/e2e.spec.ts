@@ -432,9 +432,13 @@ test.describe('wallet connect', () => {
     // FactRow renders the verdict chip after the detail text, so the
     // label and the chip are not adjacent: assert each in place.
     await expect(grants).toContainText('rules hit: unknown-grantee, send-to-unknown');
-    // Feegrants are gated (probe D passed, re-enablement pending): on hold, never a revoke.
-    await expect(grants).toContainText('Feegrant revokes are not re-enabled yet');
-    await expect(grants).toContainText('On hold');
+    // Feegrants are revocable by the watcher since W-1 (29 Nov 2026
+    // evening): proven live C184A33E… height 10986637, code 0 —
+    // Dashboard copy updated in 5877327; the pre-W-1 "gated / on hold"
+    // copy this test asserted is stale since that commit.
+    await expect(grants).toContainText('Revocable by the watcher — proven live 29 Nov 2026');
+    await expect(grants).toContainText('Revocable');
+    await expect(grants).toContainText('The watcher revokes feegrant allowances that break the rules');
     await expect(grants).toContainText('0.05 QOR');
     await expect(grants).toContainText('1 QOR');
     await page.getByTestId('disconnect-wallet').click();
