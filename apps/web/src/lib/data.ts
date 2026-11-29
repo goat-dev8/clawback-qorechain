@@ -47,6 +47,20 @@ export function formatClock(when: string | number): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
+/** Human clock time WITH seconds, e.g. "05:41:37" — for LIVE reads only.
+    Why seconds matter (nightly QA 29 Nov 2026, C-1): the hero read
+    89,969 routed "Live as of 08:52" and /app read 89,973 "Live as of
+    08:52" — two real live reads seconds apart inside one minute, but
+    the minute-precision label made them look contradictory. The chain
+    grows ~tens of transactions a minute, so a live number is only
+    unambiguous with its exact second. Never use the minute-only
+    formatClock for a live "as of" label. */
+export function formatClockSeconds(when: string | number): string {
+  const d = typeof when === 'number' ? new Date(when) : new Date(when);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+}
+
 /** Human date + time for a recorded capture, e.g. "29 Nov 2026, 05:41".
     FUTURE GUARD: a capture timestamp must never read as a future time.
     If the recorded time is ahead of the visitor's clock (clock skew
@@ -67,7 +81,11 @@ export function formatCaptured(iso: string): string {
     the same numbers from the same object, labelled with the same
     "live as of" time. The chain grows ~tens of transactions a minute,
     so numbers from different minutes legitimately differ — the timestamp
-    says which minute a number belongs to. */
+    says which minute a number belongs to. And across separate page
+    loads (a fresh load has a fresh cache) two reads seconds apart in
+    one minute still differ — so the label carries SECONDS
+    (formatClockSeconds), never minute-only, or the two pages again
+    look contradictory under one shared minute (nightly QA C-1). */
 let liveCache: { data: AiStats; fetchedAt: number } | null = null;
 
 export function getLiveFetchedAt(): number | null {

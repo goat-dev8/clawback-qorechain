@@ -99,7 +99,13 @@ export function ScopeTable() {
         The limit is not buried in a doc. It is a table, on the page, with the transaction
         that proves each row.
       </p>
-      <div className="mt-10 overflow-x-auto">
+      {/* The table is 640px wide by design (three columns with evidence
+          text) — on a 390px phone it scrolls INSIDE this container and
+          never pushes the page wider (nightly QA 29 Nov 2026, C-2:
+          page stayed 375/375). The region is keyboard-focusable so the
+          sideways scroll works without a mouse, and the hint below only
+          shows on small screens, where the scroll is actually needed. */}
+      <div className="mt-10 overflow-x-auto" tabIndex={0} role="region" aria-label="Permissions table — scroll sideways to see all columns">
         <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
           <caption className="sr-only">
             Permissions Clawback can and cannot revoke, with the probe evidence for each row
@@ -133,6 +139,9 @@ export function ScopeTable() {
           </tbody>
         </table>
       </div>
+      <p className="mt-3 text-[13px] text-inksoft sm:hidden" aria-hidden>
+        Swipe the table sideways → to see the evidence column.
+      </p>
       <p className="mt-6 max-w-[720px] text-[14px] leading-relaxed text-inksoft">
         <Tag kind="RECORDED" title="Verified live 29 Nov 2026, heights ~10,940,000; full report in packages/probes/PROBE_REPORT.md" />{' '}
         The refusal is chain-level: the consent limiter (<span className="cb-mono">pqc-consent-authz-limiter</span>) is

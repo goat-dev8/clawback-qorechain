@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT, formatCaptured, formatClock } from './data';
+import { MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT, formatCaptured, formatClock, formatClockSeconds } from './data';
 
 describe('snapshot.json — recorded data honesty', () => {
   it('carries the recorded AI stats from 29 Nov 2026', () => {
@@ -59,6 +59,19 @@ describe('formatCaptured — a timestamp must never read as a future time', () =
 
   it('shows a clock time in HH:MM form', () => {
     expect(formatClock('2026-11-29T05:41:39+02:00')).toMatch(/^\d{2}:\d{2}$/);
+  });
+});
+
+describe('formatClockSeconds — live "as of" labels carry seconds (nightly QA C-1)', () => {
+  it('shows HH:MM:SS, so two live reads in one minute get different labels', () => {
+    expect(formatClockSeconds('2026-11-29T08:52:05+02:00')).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+    expect(formatClockSeconds('2026-11-29T08:52:05+02:00')).not.toBe(
+      formatClockSeconds('2026-11-29T08:52:50+02:00'),
+    );
+  });
+
+  it('returns empty for an unparseable time', () => {
+    expect(formatClockSeconds('not-a-time')).toBe('');
   });
 });
 

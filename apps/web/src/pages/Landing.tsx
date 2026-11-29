@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchLiveStats, formatCaptured, formatClock, getLiveFetchedAt, type AiStats } from '../lib/data';
+import { EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchLiveStats, formatCaptured, formatClockSeconds, getLiveFetchedAt, type AiStats } from '../lib/data';
 import { Count, SvgCheck, Tag } from '../components/primitives';
 import { ByteField } from '../components/canvas';
 import { CutHero } from '../components/cut-hero';
@@ -225,10 +225,10 @@ export default function Landing() {
       <section className="border-y border-hairline bg-surface" aria-label="Chain AI statistics">
         <p className="cb-num mx-auto max-w-[1200px] px-[var(--cb-gut)] py-6 text-[15px] leading-relaxed text-inksoft">
           <span className="mr-2 inline-block w-[144px] shrink-0 align-middle">
-            {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClock(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
+            {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClockSeconds(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
           </span>{' '}
           {stats.source === 'live'
-            ? `Live from the QoreChain AI module${stats.fetchedAt ? `, as of ${formatClock(stats.fetchedAt)}` : ''}.`
+            ? `Live from the QoreChain AI module${stats.fetchedAt ? `, as of ${formatClockSeconds(stats.fetchedAt)}` : ''}.`
             : `Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}. The page retries the live API every minute.`}{' '}
           Chain AI: <strong className="text-ink"><Count to={s.txs_routed} /></strong> transactions routed ·{' '}
           <strong className="text-ink"><Count to={s.txs_flagged} /></strong> flagged ·{' '}

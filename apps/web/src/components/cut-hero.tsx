@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { Count, Rise, Tag } from './primitives';
 import { Lattice } from './canvas';
-import { EXPLORER_TX, SNAPSHOT, formatCaptured, formatClock, type AiStats } from '../lib/data';
+import { EXPLORER_TX, SNAPSHOT, formatCaptured, formatClockSeconds, type AiStats } from '../lib/data';
 
 import { ClawStrokes } from './claw-strokes';
 
@@ -60,7 +60,7 @@ export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 's
             {/* ONE label only, matching the data's real state: LIVE when
                 this visit fetched live numbers, Recorded snapshot when
                 it is showing the snapshot. Never both in one block. */}
-            {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClock(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
+            {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClockSeconds(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
           </span>
           {/* The sentence is capped at 560px so it wraps inside the quiet
               centre of the backdrop — the claw strokes arc down the right
@@ -69,7 +69,7 @@ export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 's
             {' '}Chain AI: <strong>{s.txs_routed.toLocaleString('en-US')}</strong> transactions routed,{' '}
             <strong>{s.txs_flagged.toLocaleString('en-US')}</strong> flagged,{' '}
             <strong>{s.txs_rejected}</strong> rejected — the chain reports flags; it does not act on them.
-            {stats.source === 'live' && stats.fetchedAt ? ` Live as of ${formatClock(stats.fetchedAt)}.` : ''}
+            {stats.source === 'live' && stats.fetchedAt ? ` Live as of ${formatClockSeconds(stats.fetchedAt)}.` : ''}
           </span>
         </p>
 
