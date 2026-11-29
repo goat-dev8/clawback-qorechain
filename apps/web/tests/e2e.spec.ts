@@ -47,7 +47,7 @@ test.describe('routing', () => {
     await expect(page.getByRole('heading', { name: 'Take a permission back.' })).toBeVisible();
   });
 
-  test('pause-agent opens a confirm sheet; Escape cancels, confirm pauses', async ({ page }) => {
+  test('pause-agent opens a confirm sheet; Escape cancels, and without QoreX it asks to connect', async ({ page }) => {
     await page.goto('/app?nolenis');
     await page.getByTestId('pause-agent').click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -55,8 +55,59 @@ test.describe('routing', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByTestId('pause-agent').click();
+    await expect(page.getByTestId('pause-connect-wallet')).toBeVisible();
+    await expect(page.getByText('QoreX is not connected')).toBeVisible();
+  });
+
+  test('pause-agent with stubbed QoreX signs the pause and verifies the grant is gone', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      const provider = {
+        request: async ({ method }: { method: string }) => {
+          if (method === 'eth_requestAccounts') return ['0xAbC1230000000000000000000000000000000001'];
+          if (method === 'eth_chainId') return '0x2648';
+          return null;
+        },
+      };
+      (window as unknown as { qorex: unknown }).qorex = {
+        evm: provider,
+        native: {
+          enable: async () => undefined,
+          getKey: async () => ({ bech32Address: 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m', algo: 'secp256k1' }),
+          signAndBroadcast: async () => ({ txHash: 'AB12CD34EF56', code: 0, height: 10941003 }),
+        },
+      };
+      window.addEventListener('eip6963:requestProvider', () => {
+        window.dispatchEvent(
+          new CustomEvent('eip6963:announceProvider', {
+            detail: { info: { uuid: 'qorex-stub', name: 'QoreX', icon: '', rdns: 'network.qore.qorex' }, provider },
+          }),
+        );
+      });
+    });
+    // No grants left for the owner after the pause: the agent grant is gone.
+    await page.route('**/api/qore/cosmos/authz/**', (route) =>
+      route.fulfill({ json: { grants: [] } }),
+    );
+    await page.route('**/api/qore/cosmos/feegrant/**', (route) =>
+      route.fulfill({ json: { allowances: [] } }),
+    );
+    await page.route('**/api/qore/qorechain/ai/v1/stats', (route) =>
+      route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
+    );
+    await page.goto('/app?nolenis');
+    await page.getByTestId('connect-wallet').click();
+    await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('pause-agent').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByTestId('pause-agent-address').fill('qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug');
     await page.getByTestId('confirm-pause').click();
-    await expect(page.getByText('Agent paused')).toBeVisible();
+    await expect(page.getByTestId('paused-banner')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('paused-banner')).toContainText('AB12CD34');
+    await expect(page.getByTestId('paused-banner')).toContainText('Verified live');
+    await expect(page.getByTestId('agent-status')).toContainText('Paused');
+    expect(errors).toEqual([]);
   });
 
   test('live grant lookup with a nonsense address fails honestly (no crash, no spinner forever)', async ({ page }) => {
@@ -265,5 +316,178 @@ test.describe('4x CPU-throttled mobile scroll', () => {
     });
     test.info().annotations.push({ type: 'perf', description: `fps=${perf.fps} longFrames=${perf.longFrames}` });
     expect(perf.fps).toBeGreaterThan(20);
+  });
+});
+
+test.describe('wallet connect', () => {
+  test('connect button is visible; with no wallet it fails honestly, no crash', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/app?nolenis');
+    await expect(page.getByTestId('connect-wallet')).toBeVisible();
+    await expect(page.getByTestId('grant-from-qorex')).toContainText('cannot happen from this site');
+    await page.getByTestId('connect-wallet').click();
+    await expect(page.getByTestId('wallet-error')).toContainText('No wallet detected', { timeout: 10_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test('stubbed QoreX connects via EIP-6963 and shows live grants with verdicts', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // Fake QoreX: EIP-6963 announcement + window.qorex.evm + native lane.
+    await page.addInitScript(() => {
+      const provider = {
+        request: async ({ method }: { method: string }) => {
+          if (method === 'eth_requestAccounts') return ['0xAbC1230000000000000000000000000000000001'];
+          if (method === 'eth_chainId') return '0x2648';
+          return null;
+        },
+      };
+      (window as unknown as { qorex: unknown }).qorex = {
+        evm: provider,
+        native: {
+          enable: async () => undefined,
+          getKey: async () => ({ bech32Address: 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m', algo: 'secp256k1' }),
+        },
+      };
+      window.addEventListener('eip6963:requestProvider', () => {
+        window.dispatchEvent(
+          new CustomEvent('eip6963:announceProvider', {
+            detail: { info: { uuid: 'qorex-stub', name: 'QoreX', icon: '', rdns: 'network.qore.qorex' }, provider },
+          }),
+        );
+      });
+    });
+    // Mock the chain reads (same proxy paths the app uses) so the test
+    // does not depend on the live API.
+    await page.route('**/api/qore/cosmos/authz/**', (route) =>
+      route.fulfill({
+        json: {
+          grants: [
+            {
+              granter: 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m',
+              grantee: 'qor1h3y6anqt9ptsft95xeuvluqvdy7909f4lk9prn',
+              authorization: { '@type': '/cosmos.bank.v1beta1.SendAuthorization', spend_limit: [{ denom: 'uqor', amount: '50000' }] },
+            },
+          ],
+        },
+      }),
+    );
+    await page.route('**/api/qore/cosmos/feegrant/**', (route) =>
+      route.fulfill({
+        json: {
+          allowances: [
+            {
+              granter: 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m',
+              grantee: 'qor1h3y6anqt9ptsft95xeuvluqvdy7909f4lk9prn',
+              allowance: { '@type': '/cosmos.feegrant.v1beta1.BasicAllowance', spend_limit: [{ denom: 'uqor', amount: '1000000' }] },
+            },
+          ],
+        },
+      }),
+    );
+    await page.route('**/api/qore/qorechain/ai/v1/stats', (route) =>
+      route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
+    );
+    await page.goto('/app?nolenis');
+    await page.getByTestId('connect-wallet').click();
+    const connected = page.getByTestId('wallet-connected');
+    await expect(connected).toBeVisible({ timeout: 10_000 });
+    await expect(connected).toContainText('0xAbC1230000000000000000000000000000000001');
+    await expect(connected).toContainText('qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m');
+    await expect(connected).toContainText('QoreX via EIP-6963');
+    await expect(connected).toContainText('Diana testnet (EVM 9800)');
+    const grants = page.getByTestId('connected-grants');
+    await expect(grants).toContainText('1 live authz grant', { timeout: 10_000 });
+    await expect(grants).toContainText('1 live feegrant');
+    await expect(grants).toContainText('Verdict: Revoke');
+    await expect(grants).toContainText('0.05 QOR');
+    await expect(grants).toContainText('1 QOR');
+    await page.getByTestId('disconnect-wallet').click();
+    await expect(page.getByTestId('connect-wallet')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('read-only browser identity', () => {
+  test('create shows the seed once, reload locks it, unlock restores the addresses', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/api/qore/cosmos/authz/**', (route) => route.fulfill({ json: { grants: [] } }));
+    await page.route('**/api/qore/cosmos/feegrant/**', (route) => route.fulfill({ json: { allowances: [] } }));
+    await page.route('**/api/qore/qorechain/ai/v1/stats', (route) =>
+      route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
+    );
+    await page.goto('/app?nolenis');
+    await expect(page.getByTestId('browser-identity')).toContainText('read-only');
+    await expect(page.getByTestId('browser-identity')).toContainText('cannot pause');
+    await page.getByTestId('identity-password').fill('correct horse battery staple');
+    await page.getByTestId('identity-password-confirm').fill('correct horse battery staple');
+    await page.getByTestId('create-identity').click();
+    const seed = page.getByTestId('identity-seed');
+    await expect(seed).toBeVisible({ timeout: 10_000 });
+    const words = (await seed.textContent())?.trim().split(/\s+/) ?? [];
+    expect(words).toHaveLength(12);
+    await expect(page.getByTestId('browser-identity')).toContainText('shown once');
+    const connected = page.getByTestId('identity-connected');
+    await expect(connected).toContainText(/qor1[0-9a-z]{38}/);
+    await expect(connected).toContainText(/0x[0-9a-fA-F]{40}/);
+    await page.getByTestId('hide-seed').click();
+    await expect(seed).toHaveCount(0);
+    await expect(connected).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId('unlock-identity')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('identity-unlock-password').fill('wrong password');
+    await page.getByTestId('unlock-identity').click();
+    await expect(page.getByTestId('browser-identity')).toContainText('Wrong password');
+    await page.getByTestId('identity-unlock-password').fill('correct horse battery staple');
+    await page.getByTestId('unlock-identity').click();
+    await expect(page.getByTestId('identity-connected')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('identity-connected')).toContainText(/qor1[0-9a-z]{38}/);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('auto-reconnect', () => {
+  test('a previous QoreX connection resumes on load without a click or prompt', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      localStorage.setItem('clawback.wallet.reconnect.v1', JSON.stringify({ source: 'eip6963' }));
+      const provider = {
+        request: async ({ method }: { method: string }) => {
+          if (method === 'eth_accounts') return ['0xAbC1230000000000000000000000000000000001'];
+          if (method === 'eth_requestAccounts') throw new Error('must not prompt on reconnect');
+          if (method === 'eth_chainId') return '0x2648';
+          return null;
+        },
+      };
+      (window as unknown as { qorex: unknown }).qorex = {
+        evm: provider,
+        native: {
+          enable: async () => {
+            throw new Error('must not enable on reconnect');
+          },
+          getKey: async () => ({ bech32Address: 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m', algo: 'secp256k1' }),
+        },
+      };
+      window.addEventListener('eip6963:requestProvider', () => {
+        window.dispatchEvent(
+          new CustomEvent('eip6963:announceProvider', {
+            detail: { info: { uuid: 'qorex-stub', name: 'QoreX', icon: '', rdns: 'network.qore.qorex' }, provider },
+          }),
+        );
+      });
+    });
+    await page.route('**/api/qore/cosmos/authz/**', (route) => route.fulfill({ json: { grants: [] } }));
+    await page.route('**/api/qore/cosmos/feegrant/**', (route) => route.fulfill({ json: { allowances: [] } }));
+    await page.route('**/api/qore/qorechain/ai/v1/stats', (route) =>
+      route.fulfill({ json: { stats: { txs_routed: '88711', txs_flagged: '848', txs_rejected: '0', anomalies_detected: '0', contracts_scored: '0' } } }),
+    );
+    await page.goto('/app?nolenis');
+    await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('wallet-connected')).toContainText('qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m');
+    expect(errors).toEqual([]);
   });
 });

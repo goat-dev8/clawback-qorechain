@@ -107,6 +107,44 @@ export interface AuthzGrantRow {
   authorizationType: string;
   msgTypeUrl?: string;
   expiration?: string;
+  /** Spend limit in uqor, when the grant carries one (SendAuthorization spend_limit). */
+  spendLimitUqor?: number | null;
+  /** Human spend limit, e.g. "0.05 QOR", when the grant carries one. */
+  spendLimitText?: string;
+}
+
+export interface FeegrantRow {
+  granter: string;
+  grantee: string;
+  authorizationType: string;
+  spendLimitUqor?: number | null;
+  spendLimitText?: string;
+  expiration?: string;
+}
+
+/** Sum a Cosmos spend_limit / max_tokens list for the uqor denom. */
+export function sumUqorLimit(coins: unknown): number | null {
+  if (!Array.isArray(coins)) return null;
+  let total = 0;
+  let found = false;
+  for (const c of coins) {
+    const coin = c as { denom?: unknown; amount?: unknown };
+    if (coin?.denom === 'uqor' && typeof coin.amount === 'string') {
+      const n = parseInt(coin.amount, 10);
+      if (Number.isFinite(n)) {
+        total += n;
+        found = true;
+      }
+    }
+  }
+  return found ? total : null;
+}
+
+export function formatUqor(uqor: number): string {
+  const whole = Math.floor(uqor / 1_000_000);
+  const frac = uqor % 1_000_000;
+  if (frac === 0) return `${whole} QOR`;
+  return `${whole}.${String(frac).padStart(6, '0').replace(/0+$/, '')} QOR`;
 }
 
 /** Fetch authz grants for a granter address through the proxy. Throws with a plain message on failure. */
@@ -120,6 +158,7 @@ export async function fetchGrants(granter: string, signal?: AbortSignal): Promis
   return grants.map((g: Record<string, unknown>) => {
     const auth = (g.authorization ?? {}) as Record<string, unknown>;
     const authType = String(auth['@type'] ?? 'unknown');
+    const limitUqor = sumUqorLimit(auth.spend_limit ?? auth.max_tokens);
     return {
       granter: String(g.granter ?? granter),
       grantee: String(g.grantee ?? ''),
@@ -129,8 +168,14 @@ export async function fetchGrants(granter: string, signal?: AbortSignal): Promis
           ? auth.msg_type_url
           : authType === '/cosmos.authz.v1beta1.GenericAuthorization'
             ? String(auth.msg ?? '')
-            : undefined,
+            : // Same mapping as the watcher indexer: a SendAuthorization
+              // authorises MsgSend, even though it carries no msg field.
+              authType === '/cosmos.bank.v1beta1.SendAuthorization'
+              ? '/cosmos.bank.v1beta1.MsgSend'
+              : undefined,
       expiration: typeof g.expiration === 'string' ? g.expiration : undefined,
+      spendLimitUqor: limitUqor,
+      spendLimitText: limitUqor != null ? formatUqor(limitUqor) : undefined,
     };
   });
   } catch (e) {
@@ -142,6 +187,67 @@ export async function fetchGrants(granter: string, signal?: AbortSignal): Promis
   } finally {
     clear();
   }
+}
+
+/**
+ * Fetch feegrant allowances for a granter through the proxy, same path
+ * the watcher reads. The LIST endpoint
+ * /cosmos/feegrant/v1beta1/allowances/{granter} is the right one here:
+ * the single-allowance endpoint /allowance/{granter}/{grantee} answers
+ * HTTP 500 when no allowance exists, so it cannot be used to probe.
+ */
+export async function fetchFeegrants(granter: string, signal?: AbortSignal): Promise<FeegrantRow[]> {
+  const { signal: sig, clear } = withDefaultTimeout(signal);
+  try {
+    const res = await fetch(`/api/qore/cosmos/feegrant/v1beta1/allowances/${encodeURIComponent(granter)}`, { signal: sig });
+    if (!res.ok) throw new Error(`Chain returned HTTP ${res.status}`);
+    const json = await res.json();
+    const allowances = Array.isArray(json.allowances) ? json.allowances : [];
+    return allowances.map((a: Record<string, unknown>) => {
+      const allow = (a.allowance ?? {}) as Record<string, unknown>;
+      const limitUqor = sumUqorLimit(allow.spend_limit);
+      return {
+        granter: String(a.granter ?? granter),
+        grantee: String(a.grantee ?? ''),
+        authorizationType: String(allow['@type'] ?? '/cosmos.feegrant.v1beta1.BasicAllowance'),
+        spendLimitUqor: limitUqor,
+        spendLimitText: limitUqor != null ? formatUqor(limitUqor) : undefined,
+        expiration: typeof allow.expiration === 'string' ? allow.expiration : undefined,
+      };
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('Lookup timed out after 20 s — the chain API may be unreachable');
+    }
+    throw e;
+  } finally {
+    clear();
+  }
+}
+
+export interface ConnectedGrants {
+  authz: AuthzGrantRow[];
+  feegrants: FeegrantRow[];
+}
+
+/** Live authz grants + feegrants for one granter, same two reads as the watcher scan. */
+export async function fetchConnectedGrants(granter: string, signal?: AbortSignal): Promise<ConnectedGrants> {
+  const [authz, feegrants] = await Promise.all([fetchGrants(granter, signal), fetchFeegrants(granter, signal)]);
+  return { authz, feegrants };
+}
+
+/** Map a live grant row onto the rules engine input, for a keep/revoke verdict. */
+export function grantRowToInput(
+  row: AuthzGrantRow | FeegrantRow,
+  kind: 'authz' | 'feegrant',
+): { kind: 'authz' | 'feegrant'; grantee: string; msgTypeUrl?: string; limitUqor?: number | null; expiration?: string | null } {
+  return {
+    kind,
+    grantee: row.grantee,
+    msgTypeUrl: kind === 'authz' ? (row as AuthzGrantRow).msgTypeUrl : '/cosmos.feegrant.v1beta1.MsgGrantAllowance',
+    limitUqor: row.spendLimitUqor ?? null,
+    expiration: row.expiration ?? null,
+  };
 }
 
 export const EXPLORER_TX = (hash: string) => `https://explore.qore.network/tx/${hash}`;

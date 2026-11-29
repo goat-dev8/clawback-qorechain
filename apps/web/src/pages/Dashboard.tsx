@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { EXPLORER_TX, SNAPSHOT, fetchGrants, fetchLiveStats, formatCaptured, formatClock, getLiveFetchedAt, type AiStats, type AuthzGrantRow } from '../lib/data';
+import { EXPLORER_TX, SNAPSHOT, fetchConnectedGrants, fetchGrants, fetchLiveStats, formatCaptured, formatClock, getLiveFetchedAt, grantRowToInput, type AiStats, type AuthzGrantRow, type ConnectedGrants, type FeegrantRow } from '../lib/data';
 import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput, type OwnerPolicy } from '../lib/rules';
+import { clearReconnectPreference, collectEip6963Providers, connectWallet, getNativeLane, pickWalletSource, refreshNativeAddress, silentReconnect, WalletError, type QorexWindow, type WalletConnection, type WalletSource } from '../lib/wallet';
+import { PauseError, requestPauseInQorex } from '../lib/pause';
+import { clearStoredIdentity, decryptMnemonic, deriveAddresses, encryptMnemonic, generateReadOnlyIdentity, hasStoredIdentity, loadStoredIdentity, MIN_PASSWORD_LENGTH, parseIdentityBackupFile, saveEncryptedIdentity, type ReadOnlyIdentity } from '../lib/browserWallet';
 import { Count, Tag } from '../components/primitives';
 import { ClawMark } from '../components/sections';
 
@@ -28,7 +31,84 @@ const SAMPLE_GRANTS: (GrantInput & { limit: string; grantTx: string; grantHeight
 
 const truncAddr = (a: string) => `${a.slice(0, 9)}…${a.slice(-5)}`;
 
+/** Plain label for how the wallet was found — never claim QoreX when it was another wallet. */
+const SOURCE_LABEL: Record<Exclude<WalletSource, 'none'>, string> = {
+  'eip6963': 'QoreX via EIP-6963',
+  'qorex-evm': 'QoreX (window.qorex.evm)',
+  'qorex-native': 'QoreX native lane only',
+  'ethereum-fallback': 'Browser wallet (window.ethereum — not QoreX)',
+};
+
+/** Live grants + rules verdicts, shared by the QoreX panel and the
+ * read-only browser identity panel: one rendering, one rule. */
+function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
+  if (data.authz.length === 0 && data.feegrants.length === 0) {
+    return (
+      <p className="mt-2 rounded-[12px] border border-hairline bg-surface p-4" role="status">
+        No live authz grants or feegrants for this address. That is a clean result — nothing to revoke.
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="mt-2 text-[14px] text-inksoft">
+        {data.authz.length} live authz grant{data.authz.length === 1 ? '' : 's'} ·{' '}
+        {data.feegrants.length} live feegrant{data.feegrants.length === 1 ? '' : 's'}.
+        Each verdict is computed by the rules engine from the live grant — no
+        allow-list is set on this page, so every grantee reads as unknown until
+        you list it. The agent only proposes revokes; it never signs from this page.
+      </p>
+      <ul className="mt-3 space-y-3">
+        {data.authz.map((g: AuthzGrantRow, i: number) => {
+          const outcome = decideGrant(grantRowToInput(g, 'authz'), DEFAULT_POLICY);
+          return (
+            <li key={`a-${i}`} className="rounded-[12px] border border-hairline bg-surface p-4">
+              <p className="cb-mono text-[14px]"><strong>authz · grantee:</strong> {g.grantee}</p>
+              <p className="cb-mono text-[14px]"><strong>type:</strong> {g.authorizationType}</p>
+              {g.msgTypeUrl && <p className="cb-mono text-[14px]"><strong>msg:</strong> {g.msgTypeUrl}</p>}
+              {g.spendLimitText && <p className="cb-mono text-[14px]"><strong>limit:</strong> {g.spendLimitText}</p>}
+              {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
+              <p className="mt-2 text-[15px]"><strong>Verdict: {outcome.decision === 'keep' ? 'Keep' : 'Revoke'}</strong>{outcome.hits.length > 0 && <span className="text-inksoft"> — rules hit: {outcome.hits.map((h) => h.rule).join(', ')}</span>}</p>
+            </li>
+          );
+        })}
+        {data.feegrants.map((g: FeegrantRow, i: number) => {
+          const outcome = decideGrant(grantRowToInput(g, 'feegrant'), DEFAULT_POLICY);
+          return (
+            <li key={`f-${i}`} className="rounded-[12px] border border-hairline bg-surface p-4">
+              <p className="cb-mono text-[14px]"><strong>feegrant · grantee:</strong> {g.grantee}</p>
+              <p className="cb-mono text-[14px]"><strong>type:</strong> {g.authorizationType}</p>
+              {g.spendLimitText && <p className="cb-mono text-[14px]"><strong>limit:</strong> {g.spendLimitText}</p>}
+              {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
+              <p className="mt-2 text-[15px]"><strong>Verdict: {outcome.decision === 'keep' ? 'Keep' : 'Revoke'}</strong>{outcome.hits.length > 0 && <span className="text-inksoft"> — rules hit: {outcome.hits.map((h) => h.rule).join(', ')}</span>}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+type GrantsLoadState = { state: 'idle' | 'loading' | 'done' | 'error'; data?: ConnectedGrants; error?: string };
+
+type IdentityState =
+  | { status: 'none'; error?: string }
+  | { status: 'locked'; error?: string }
+  | { status: 'created'; addresses: ReadOnlyIdentity; mnemonic: string; error?: string }
+  | { status: 'unlocked'; addresses: ReadOnlyIdentity; error?: string };
+
 export default function Dashboard() {
+  const [wallet, setWallet] = useState<{ state: 'idle' | 'connecting' | 'connected' | 'error'; connection?: WalletConnection; error?: string }>({ state: 'idle' });
+  const [detected, setDetected] = useState<WalletSource | null>(null);
+  const [connectedGrants, setConnectedGrants] = useState<GrantsLoadState>({ state: 'idle' });
+  const [identity, setIdentity] = useState<IdentityState>(() => ({ status: hasStoredIdentity() ? 'locked' : 'none' }));
+  const [identityGrants, setIdentityGrants] = useState<GrantsLoadState>({ state: 'idle' });
+  const [identityPw, setIdentityPw] = useState('');
+  const [identityPw2, setIdentityPw2] = useState('');
+  const [identityBusy, setIdentityBusy] = useState(false);
+  const [copiedSeed, setCopiedSeed] = useState(false);
+  const walletRef = useRef(wallet);
+  walletRef.current = wallet;
   const [stats, setStats] = useState<{ data: AiStats; source: 'live' | 'snapshot'; fetchedAt: number | null }>({
     data: SNAPSHOT.stats,
     source: 'snapshot',
@@ -41,6 +121,11 @@ export default function Dashboard() {
   });
   const [pauseOpen, setPauseOpen] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [agentAddress, setAgentAddress] = useState('');
+  const [pauseTx, setPauseTx] = useState<string | null>(null);
+  const [pauseVerified, setPauseVerified] = useState<boolean | null>(null);
+  const [pauseError, setPauseError] = useState<string | null>(null);
+  const [pauseBusy, setPauseBusy] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const pauseBtnRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -93,6 +178,229 @@ export default function Dashboard() {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [pauseOpen]);
+
+  // Wallet detection on arrival: EIP-6963 announcements plus what the
+  // window already injects. QoreX never sets window.ethereum, so a bare
+  // window.ethereum here means some other wallet, not QoreX.
+  useEffect(() => {
+    let alive = true;
+    collectEip6963Providers(window as unknown as QorexWindow).then((details) => {
+      if (alive) setDetected(pickWalletSource(details, window as unknown as QorexWindow).source);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const loadGrantsInto = async (
+    nativeAddress: string,
+    setState: React.Dispatch<React.SetStateAction<GrantsLoadState>>,
+  ) => {
+    setState({ state: 'loading' });
+    try {
+      const data = await fetchConnectedGrants(nativeAddress);
+      setState({ state: 'done', data });
+    } catch (e) {
+      setState({ state: 'error', error: e instanceof Error ? e.message : 'Grants lookup failed' });
+    }
+  };
+
+  const loadConnectedGrants = async (nativeAddress: string) => {
+    await loadGrantsInto(nativeAddress, setConnectedGrants);
+  };
+
+  const loadIdentityGrants = async (nativeAddress: string) => {
+    await loadGrantsInto(nativeAddress, setIdentityGrants);
+  };
+
+  // Silent auto-reconnect on arrival: resumes a previous QoreX
+  // connection without a prompt (eth_accounts only). Never throws.
+  useEffect(() => {
+    let alive = true;
+    silentReconnect(window as unknown as QorexWindow).then((connection) => {
+      if (alive && connection) {
+        setWallet({ state: 'connected', connection });
+        if (connection.nativeAddress) void loadConnectedGrants(connection.nativeAddress);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-read the native key when the tab regains focus or becomes
+  // visible — the owner may have switched accounts in QoreX.
+  useEffect(() => {
+    const refresh = async () => {
+      const current = walletRef.current;
+      if (current.state !== 'connected' || !current.connection) return;
+      const addr = await refreshNativeAddress(window as unknown as QorexWindow);
+      if (!addr || addr === current.connection.nativeAddress) return;
+      setWallet({ state: 'connected', connection: { ...current.connection, nativeAddress: addr } });
+      void loadConnectedGrants(addr);
+    };
+    const onFocus = () => void refresh();
+    const onVisibility = () => {
+      if (!document.hidden) void refresh();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const runConnect = async () => {
+    setWallet({ state: 'connecting' });
+    try {
+      const connection = await connectWallet(window as unknown as QorexWindow);
+      setWallet({ state: 'connected', connection });
+      if (connection.nativeAddress) void loadConnectedGrants(connection.nativeAddress);
+      else setConnectedGrants({ state: 'idle' });
+    } catch (e) {
+      const message =
+        e instanceof WalletError
+          ? e.message
+          : e instanceof Error
+            ? e.message
+            : 'Wallet connection failed.';
+      setWallet({ state: 'error', error: message });
+    }
+  };
+
+  const runDisconnect = () => {
+    clearReconnectPreference();
+    setWallet({ state: 'idle' });
+    setConnectedGrants({ state: 'idle' });
+  };
+
+  /** Pause, owner-signed in QoreX: revoke the agent's own grant
+   * (GenericAuthorization for MsgRevoke) with the owner's hybrid
+   * signature, then verify live that the grant is gone. */
+  const runPause = async () => {
+    const owner = wallet.connection?.nativeAddress;
+    const agent = agentAddress.trim();
+    if (!owner) {
+      setPauseError('Connect QoreX first — pausing is signed in your own wallet, never in this browser tab.');
+      return;
+    }
+    if (!agent.startsWith('qor1')) {
+      setPauseError('Paste the agent’s public address (qor1…) — a public address, never a key.');
+      return;
+    }
+    setPauseBusy(true);
+    setPauseError(null);
+    try {
+      const native = getNativeLane(window as unknown as QorexWindow);
+      const res = await requestPauseInQorex(native, owner, agent);
+      setPauseTx(res.txHash);
+      try {
+        const live = await fetchGrants(owner);
+        const stillThere = live.some((g) => g.grantee === agent && g.msgTypeUrl === '/cosmos.authz.v1beta1.MsgRevoke');
+        setPauseVerified(!stillThere);
+      } catch {
+        setPauseVerified(null);
+      }
+      setPaused(true);
+      setPauseOpen(false);
+    } catch (e) {
+      setPauseError(
+        e instanceof PauseError ? e.message : e instanceof Error ? e.message : 'Pausing failed.',
+      );
+    } finally {
+      setPauseBusy(false);
+    }
+  };
+
+  /* ---- Read-only browser identity (never signs, never sends) ---- */
+
+  const runCreateIdentity = async () => {
+    if (identityPw.length < MIN_PASSWORD_LENGTH) {
+      setIdentity({ status: 'none', error: `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.` });
+      return;
+    }
+    if (identityPw !== identityPw2) {
+      setIdentity({ status: 'none', error: 'The two passwords do not match.' });
+      return;
+    }
+    setIdentityBusy(true);
+    try {
+      const generated = generateReadOnlyIdentity();
+      const blob = await encryptMnemonic(generated.mnemonic, identityPw);
+      saveEncryptedIdentity(blob);
+      setIdentity({
+        status: 'created',
+        addresses: { evmAddress: generated.evmAddress, nativeAddress: generated.nativeAddress },
+        mnemonic: generated.mnemonic,
+      });
+      setIdentityPw('');
+      setIdentityPw2('');
+      void loadIdentityGrants(generated.nativeAddress);
+    } catch (e) {
+      setIdentity({ status: 'none', error: e instanceof Error ? e.message : 'Could not create the identity.' });
+    } finally {
+      setIdentityBusy(false);
+    }
+  };
+
+  const runUnlockIdentity = async () => {
+    const blob = loadStoredIdentity();
+    if (!blob) return;
+    setIdentityBusy(true);
+    try {
+      const mnemonic = await decryptMnemonic(blob, identityPw);
+      const addresses = deriveAddresses(mnemonic);
+      setIdentity({ status: 'unlocked', addresses });
+      setIdentityPw('');
+      void loadIdentityGrants(addresses.nativeAddress);
+    } catch (e) {
+      setIdentity({ status: 'locked', error: e instanceof Error ? e.message : 'Could not unlock.' });
+    } finally {
+      setIdentityBusy(false);
+    }
+  };
+
+  const runExportIdentity = () => {
+    const blob = loadStoredIdentity();
+    if (!blob) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(blob, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'clawback-browser-identity.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const runImportIdentityFile = async (file: File) => {
+    try {
+      const blob = parseIdentityBackupFile(await file.text());
+      saveEncryptedIdentity(blob);
+      setIdentityGrants({ state: 'idle' });
+      setIdentity({ status: 'locked' });
+    } catch (e) {
+      setIdentity((prev) => ({ ...prev, error: e instanceof Error ? e.message : 'Import failed.' }));
+    }
+  };
+
+  const runForgetIdentity = () => {
+    clearStoredIdentity();
+    setIdentityGrants({ state: 'idle' });
+    setIdentity({ status: 'none' });
+  };
+
+  const copySeed = async () => {
+    if (identity.status !== 'created') return;
+    try {
+      await navigator.clipboard.writeText(identity.mnemonic);
+      setCopiedSeed(true);
+      setTimeout(() => setCopiedSeed(false), 2000);
+    } catch {
+      // Clipboard blocked: the phrase is still visible to copy by hand.
+    }
+  };
 
   const runLookup = async () => {
     const addr = address.trim();
@@ -154,11 +462,297 @@ export default function Dashboard() {
           </button>
         </div>
         {paused && (
-          <p className="mt-4 rounded-[12px] border border-kept bg-[#e7f2ea] p-4 text-[15px]" role="status">
-            The agent is now paused (recorded in this session). In production this is an owner-signed revoke
-            of the agent’s own grant — see the pause sheet for the exact message.
+          <p className="mt-4 rounded-[12px] border border-kept bg-[#e7f2ea] p-4 text-[15px]" role="status" data-testid="paused-banner">
+            The agent is now paused — the owner-signed revoke is on chain
+            {pauseTx && (
+              <>
+                {' '}
+                (<a className="cb-mono text-claw underline" href={EXPLORER_TX(pauseTx)} target="_blank" rel="noreferrer">{pauseTx.slice(0, 8)}…</a>)
+              </>
+            )}
+            {pauseVerified === true && ' Verified live: the agent’s grant is gone from your grants list.'}
+            {pauseVerified === false && ' The grant still shows in the live list — re-check in a block or two.'}
           </p>
         )}
+
+        {/* Wallet: connect QoreX, read YOUR live grants from the chain. */}
+        <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Wallet" data-testid="wallet-section">
+          <h2 className="text-[24px] font-black">Connect wallet</h2>
+          <div className="mt-3 rounded-[12px] border border-hairline bg-paper p-4" data-testid="judge-fast-path">
+            <h3 className="text-[17px] font-bold">One minute, start to finish</h3>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-inksoft">
+              <li>Connect QoreX — or create a read-only browser identity below.</li>
+              <li>Your live grants load from the chain (authz grants and feegrants).</li>
+              <li>Read the keep / revoke verdicts, computed by the rules engine.</li>
+            </ol>
+            <p className="mt-2 text-[14px] text-inksoft">
+              No wallet is needed for the product itself: the watcher and the signed log below
+              work without one. Connecting only reads your own live grants.
+            </p>
+          </div>
+          <p className="mt-4 text-inksoft">
+            Connect QoreX to read the live grants of the address you connected — authz grants
+            and feegrants, straight from the chain through the same proxy the watcher uses.
+            Connecting shares only your public address. Nothing here asks you to sign.
+          </p>
+          {detected === 'none' && wallet.state === 'idle' && (
+            <p className="mt-3 text-[14px] text-inksoft" role="status">
+              No wallet detected in this browser yet. Install QoreX (extension or app) and open
+              this page from it. QoreX never sets <span className="cb-mono">window.ethereum</span>,
+              so this page looks for it by EIP-6963 first.
+            </p>
+          )}
+          {detected !== null && detected !== 'none' && wallet.state === 'idle' && (
+            <p className="mt-3 text-[14px] text-inksoft" role="status">
+              Detected: {detected === 'ethereum-fallback' ? 'a browser wallet (not QoreX)' : 'QoreX'}.
+            </p>
+          )}
+          {wallet.state !== 'connected' && (
+            <button
+              type="button"
+              className="cb-btn cb-btn--primary mt-4"
+              data-testid="connect-wallet"
+              disabled={wallet.state === 'connecting'}
+              onClick={() => void runConnect()}
+            >
+              {wallet.state === 'connecting' ? 'Waiting for the wallet…' : 'Connect wallet'}
+            </button>
+          )}
+          {wallet.state === 'error' && (
+            <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert" data-testid="wallet-error">
+              {wallet.error}
+            </p>
+          )}
+          {wallet.state === 'connected' && wallet.connection && (
+            <div className="mt-4" data-testid="wallet-connected">
+              <dl className="space-y-2 text-[15px]">
+                <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Wallet</dt><dd>{wallet.connection.walletName} · {SOURCE_LABEL[wallet.connection.source]}</dd></div>
+                {wallet.connection.evmAddress && (
+                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">EVM address</dt><dd className="cb-mono break-all text-right" title={wallet.connection.evmAddress}>{wallet.connection.evmAddress}</dd></div>
+                )}
+                {wallet.connection.nativeAddress && (
+                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Native address</dt><dd className="cb-mono break-all text-right" title={wallet.connection.nativeAddress}>{wallet.connection.nativeAddress}</dd></div>
+                )}
+                {!wallet.connection.nativeAddress && (
+                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Native address</dt><dd className="text-right text-inksoft">Not shared by this account — live grants below need a qor1… address, so use the manual lookup further down.</dd></div>
+                )}
+                <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Chain</dt><dd className="text-right">{wallet.connection.chainLabel}{wallet.connection.chainOk ? '' : ' — switch to Diana testnet in QoreX; this page cannot switch it for you.'}</dd></div>
+              </dl>
+              <button type="button" className="cb-btn cb-btn--ghost mt-4" data-testid="disconnect-wallet" onClick={runDisconnect}>
+                Disconnect
+              </button>
+              <p className="mt-3 text-[13px] text-inksoft">
+                Disconnect clears this page only. To stop this site seeing your address, remove it
+                under QoreX → Connected sites.
+              </p>
+
+              {/* Live grants for the connected address. */}
+              <div className="mt-6" data-testid="connected-grants">
+                <h3 className="text-[18px] font-bold">Your live grants <Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></h3>
+                {connectedGrants.state === 'loading' && <p className="mt-2 text-inksoft" role="status">Reading live grants…</p>}
+                {connectedGrants.state === 'error' && (
+                  <p className="mt-2 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
+                    Live grants lookup failed: {connectedGrants.error}. The chain API may be
+                    unreachable from this browser. The manual lookup below uses the same path.
+                  </p>
+                )}
+                {connectedGrants.state === 'done' && connectedGrants.data && (
+                  <GrantsVerdictList data={connectedGrants.data} />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* The grant itself can never happen from this site. */}
+          <div className="mt-6 rounded-[12px] border border-hairline bg-paper p-4" data-testid="grant-from-qorex">
+            <h3 className="text-[17px] font-bold">Granting the agent cannot happen from this site</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-inksoft">
+              The agent holds one authorisation only: a{' '}
+              <span className="cb-mono">GenericAuthorization</span> for{' '}
+              <span className="cb-mono">/cosmos.authz.v1beta1.MsgRevoke</span>, granted by you
+              with an expiry (7 days in the probe run). The agent then submits{' '}
+              <span className="cb-mono">MsgExec{'{MsgRevoke}'}</span> itself, hybrid-signed by
+              its own key — and it can never spend. QoreX refuses a{' '}
+              <span className="cb-mono">MsgGrant</span> of <span className="cb-mono">MsgGrant</span> or{' '}
+              <span className="cb-mono">MsgExec</span> from any website, because such a grant would
+              let the grantee act as your account. If this page asked, QoreX would answer:{' '}
+              <span className="cb-mono">QoreX: MsgGrant is managed by the wallet itself, not by a website</span>.
+              So this page never asks — the grant is made on QoreX&rsquo;s own screens:
+            </p>
+            <ol className="mt-3 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-inksoft">
+              <li>Open QoreX and switch to the Diana testnet (Settings → Use testnet, in the app).</li>
+              <li>Open your account&rsquo;s authorisations / grants screen in QoreX.</li>
+              <li>Create a grant for the agent&rsquo;s address: <span className="cb-mono">GenericAuthorization</span> for <span className="cb-mono">MsgRevoke</span> only, with an expiry (7 days in the probe run).</li>
+              <li>Confirm in QoreX. The grant transaction is then on chain, and this dashboard reads it live.</li>
+            </ol>
+            <p className="mt-3 text-[14px] text-inksoft">
+              The same rule covers pausing: pausing revokes the agent&rsquo;s own grant, and that
+              revoke is also owner-signed in QoreX, never in this tab. The agent proposes
+              revokes only — it never signs anything by itself.
+            </p>
+          </div>
+
+          {/* Read-only browser identity: an address to read grants for, not a wallet. */}
+          <div className="mt-6 rounded-[12px] border border-hairline bg-paper p-4" data-testid="browser-identity">
+            <h3 className="text-[17px] font-bold">Or use a browser identity (read-only)</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-inksoft">
+              No QoreX yet? Create a local identity in this browser: a fresh seed phrase is
+              generated here, two public addresses are derived from it (EVM and qor1…), and the
+              phrase is stored encrypted with your password — never as plaintext. This identity
+              only reads the live grants of its own address, exactly like pasting an address
+              into the lookup below.
+            </p>
+            <p className="mt-2 text-[15px] leading-relaxed font-semibold">
+              What it cannot do: grant, pause, revoke or send anything on chain. It is not the
+              agent&rsquo;s wallet, and it cannot pause for a real owner — pausing needs the
+              owner&rsquo;s hybrid signature in QoreX. No owner key or seed phrase ever enters
+              this page: we never ask for yours. The same seed phrase can later be imported
+              into QoreX, where it becomes a real wallet with the same addresses.
+            </p>
+            {identity.error && (
+              <p className="mt-3 rounded-[12px] border border-claw bg-[#fbeae8] p-3 text-[15px]" role="alert">
+                {identity.error}
+              </p>
+            )}
+            {identity.status === 'none' && (
+              <form
+                className="mt-4 space-y-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void runCreateIdentity();
+                }}
+              >
+                <div className="flex flex-wrap gap-3">
+                  <label className="sr-only" htmlFor="identity-password">Password for the browser identity</label>
+                  <input
+                    id="identity-password"
+                    type="password"
+                    value={identityPw}
+                    onChange={(e) => setIdentityPw(e.target.value)}
+                    placeholder={`Password (at least ${MIN_PASSWORD_LENGTH} characters)`}
+                    className="min-h-[48px] min-w-[240px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                    autoComplete="new-password"
+                    data-testid="identity-password"
+                  />
+                  <label className="sr-only" htmlFor="identity-password-confirm">Repeat the password</label>
+                  <input
+                    id="identity-password-confirm"
+                    type="password"
+                    value={identityPw2}
+                    onChange={(e) => setIdentityPw2(e.target.value)}
+                    placeholder="Repeat the password"
+                    className="min-h-[48px] min-w-[240px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                    autoComplete="new-password"
+                    data-testid="identity-password-confirm"
+                  />
+                </div>
+                <button type="submit" className="cb-btn cb-btn--primary" disabled={identityBusy} data-testid="create-identity">
+                  {identityBusy ? 'Creating…' : 'Create a read-only identity in this browser'}
+                </button>
+              </form>
+            )}
+            {identity.status === 'locked' && (
+              <form
+                className="mt-4 space-y-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void runUnlockIdentity();
+                }}
+              >
+                <p className="text-[15px] text-inksoft">This browser holds an encrypted identity. Unlock it with its password to read its live grants.</p>
+                <div className="flex flex-wrap gap-3">
+                  <label className="sr-only" htmlFor="identity-unlock-password">Identity password</label>
+                  <input
+                    id="identity-unlock-password"
+                    type="password"
+                    value={identityPw}
+                    onChange={(e) => setIdentityPw(e.target.value)}
+                    placeholder="Identity password"
+                    className="min-h-[48px] min-w-[240px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                    autoComplete="current-password"
+                    data-testid="identity-unlock-password"
+                  />
+                  <button type="submit" className="cb-btn cb-btn--primary" disabled={identityBusy} data-testid="unlock-identity">
+                    {identityBusy ? 'Unlocking…' : 'Unlock identity'}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <label className="cb-btn cb-btn--ghost mt-1 inline-flex min-h-[44px] cursor-pointer items-center px-4" htmlFor="identity-import-file">
+                    Import a backup file
+                  </label>
+                  <input
+                    id="identity-import-file"
+                    type="file"
+                    accept="application/json,.json"
+                    className="sr-only"
+                    data-testid="import-identity-file"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void runImportIdentityFile(file);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button type="button" className="cb-btn cb-btn--ghost mt-1" data-testid="forget-identity" onClick={runForgetIdentity}>
+                    Forget this identity
+                  </button>
+                </div>
+              </form>
+            )}
+            {identity.status === 'created' && (
+              <div className="mt-4" data-testid="identity-created">
+                <p className="rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
+                  <strong>Write these 12 words down now.</strong> They are shown once, here only.
+                  Anyone with them can take over this identity — and if you lose them, this
+                  identity cannot be recovered. Never paste them into any site.
+                </p>
+                <p className="cb-mono mt-3 break-words rounded-[12px] border border-hairline bg-surface p-4 text-[15px] leading-relaxed" data-testid="identity-seed">
+                  {identity.mnemonic}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <button type="button" className="cb-btn cb-btn--ghost" data-testid="copy-seed" onClick={() => void copySeed()}>
+                    {copiedSeed ? 'Copied' : 'Copy seed phrase'}
+                  </button>
+                  <button
+                    type="button"
+                    className="cb-btn cb-btn--primary"
+                    data-testid="hide-seed"
+                    onClick={() => setIdentity({ status: 'unlocked', addresses: identity.addresses })}
+                  >
+                    I saved my seed phrase — hide it
+                  </button>
+                </div>
+              </div>
+            )}
+            {(identity.status === 'created' || identity.status === 'unlocked') && (
+              <div className="mt-4" data-testid="identity-connected">
+                <dl className="space-y-2 text-[15px]">
+                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">EVM address</dt><dd className="cb-mono break-all text-right" title={identity.addresses.evmAddress}>{identity.addresses.evmAddress}</dd></div>
+                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Native address</dt><dd className="cb-mono break-all text-right" title={identity.addresses.nativeAddress}>{identity.addresses.nativeAddress}</dd></div>
+                </dl>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <button type="button" className="cb-btn cb-btn--ghost" data-testid="export-identity" onClick={runExportIdentity}>
+                    Export encrypted backup
+                  </button>
+                  <button type="button" className="cb-btn cb-btn--ghost" data-testid="forget-identity" onClick={runForgetIdentity}>
+                    Forget this identity
+                  </button>
+                </div>
+                <div className="mt-4" data-testid="identity-grants">
+                  <h4 className="text-[16px] font-bold">This identity&rsquo;s live grants <Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></h4>
+                  {identityGrants.state === 'loading' && <p className="mt-2 text-inksoft" role="status">Reading live grants…</p>}
+                  {identityGrants.state === 'error' && (
+                    <p className="mt-2 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
+                      Live grants lookup failed: {identityGrants.error}.
+                    </p>
+                  )}
+                  {identityGrants.state === 'done' && identityGrants.data && (
+                    <GrantsVerdictList data={identityGrants.data} />
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Live strip: four chain counters, one source tag for the whole strip
             (not one per card — the repetition was clutter, not information). */}
@@ -259,6 +853,7 @@ export default function Dashboard() {
                         <p className="cb-mono text-[14px]"><strong>grantee:</strong> {g.grantee}</p>
                         <p className="cb-mono text-[14px]"><strong>type:</strong> {g.authorizationType}</p>
                         {g.msgTypeUrl && <p className="cb-mono text-[14px]"><strong>msg:</strong> {g.msgTypeUrl}</p>}
+                        {g.spendLimitText && <p className="cb-mono text-[14px]"><strong>limit:</strong> {g.spendLimitText}</p>}
                         {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
                       </li>
                     ))}
@@ -375,8 +970,9 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             <h2 id="pause-title" className="text-[22px] font-black">Pause the agent?</h2>
             <p className="mt-2 text-inksoft">
               Pausing revokes the agent’s own grant. The agent then cannot revoke anything until
-              you grant it again. This is an <strong>owner-signed</strong> action: it is signed in
-              your own wallet, never in this browser tab. No key or mnemonic is entered here.
+              you grant it again. This is an <strong>owner-signed</strong> action: QoreX shows
+              you the revoke and adds your hybrid signature — it is signed in your own wallet,
+              never in this browser tab. No key or mnemonic is entered here.
             </p>
             <dl className="mt-4 space-y-2 text-[15px]">
               <div className="flex justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Action</dt><dd className="cb-mono text-right">MsgRevoke (agent grant)</dd></div>
@@ -392,26 +988,67 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
   msg_type_url: "/cosmos.authz.v1beta1.MsgRevoke"
 }`}</pre>
             </details>
+            <div className="mt-4">
+              <label className="font-semibold" htmlFor="pause-agent-address">Agent’s public address</label>
+              <input
+                id="pause-agent-address"
+                value={agentAddress}
+                onChange={(e) => setAgentAddress(e.target.value)}
+                placeholder="qor1… (public address only)"
+                className="cb-mono mt-2 min-h-[48px] w-full rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                autoComplete="off"
+                data-testid="pause-agent-address"
+              />
+              <p className="mt-1 text-[13px] text-inksoft">
+                The address you granted the agent&rsquo;s authority to. The pause revokes that
+                grant and nothing else.
+              </p>
+            </div>
+            {pauseError && (
+              <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert" data-testid="pause-error">
+                {pauseError}
+              </p>
+            )}
+            {wallet.state !== 'connected' && (
+              <p className="mt-4 rounded-[12px] border border-hairline bg-paper p-4 text-[15px]" role="status">
+                QoreX is not connected, so there is no wallet to sign the pause. Connect QoreX
+                from the wallet section above — the pause is then signed there, not here.
+              </p>
+            )}
             <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                ref={confirmRef}
-                type="button"
-                className="cb-btn cb-btn--primary"
-                data-testid="confirm-pause"
-                onClick={() => {
-                  setPaused(true);
-                  setPauseOpen(false);
-                }}
-              >
-                Pause the agent
-              </button>
+              {wallet.state !== 'connected' ? (
+                <button
+                  ref={confirmRef}
+                  type="button"
+                  className="cb-btn cb-btn--primary"
+                  data-testid="pause-connect-wallet"
+                  onClick={() => {
+                    setPauseOpen(false);
+                    void runConnect();
+                  }}
+                >
+                  Connect QoreX to pause
+                </button>
+              ) : (
+                <button
+                  ref={confirmRef}
+                  type="button"
+                  className="cb-btn cb-btn--primary"
+                  data-testid="confirm-pause"
+                  disabled={pauseBusy}
+                  onClick={() => void runPause()}
+                >
+                  {pauseBusy ? 'Waiting for QoreX…' : 'Sign the pause in QoreX'}
+                </button>
+              )}
               <button type="button" className="cb-btn cb-btn--ghost" onClick={() => setPauseOpen(false)}>
                 Cancel
               </button>
             </div>
             <p className="mt-3 text-[13px] text-inksoft">
-              This build records the pause in this session only. Wallet signing is wired by the
-              agent executor, not by this page.
+              After QoreX broadcasts, this page re-reads your live grants to verify the
+              agent&rsquo;s grant is gone. A read-only browser identity cannot pause — pausing
+              needs the owner&rsquo;s hybrid signature in QoreX.
             </p>
           </div>
         </div>
