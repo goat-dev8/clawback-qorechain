@@ -166,9 +166,10 @@ fresh run (`FCC04761…`, height 10945923) and the redeploy run
 (`8DF45874…`, height 10952704), both agent-side
 `MsgExec{MsgRevokeAllowance}` via the SDK. That is the RAW path only.
 The feegrant grant/revoke path through the install/watcher flow is
-still **UNKNOWN until probe D passes** (`probes/day1-probe.html`, NOT
-RUN — it needs the QoreX browser flow and was not runnable from this
-redeploy), so the feature stays **SUSPENDED**:
+now PROVEN by probe D, which PASSED 29 Nov 2026 morning
+(`probes/day1-probe.html` — grant `084B728B…`, height 10957482, code
+0; revoke `A65CFF0A…`, height 10957486, code 0), so the feature stays
+**GATED on code re-enablement**, not on the probe:
 
 - the install grants `MsgRevoke` only, never `MsgRevokeAllowance`;
 - the watcher reads allowances read-only and never submits
@@ -178,9 +179,15 @@ redeploy), so the feature stays **SUSPENDED**:
 
 The install itself ("Protect me", `MsgGrant` from a page via QoreX)
 is **VERIFIED LIVE 29 Nov 2026 (probe C passed)** — QoreX signed the
-grant in the browser and it reads back on chain
-(`GenericAuthorization(MsgRevoke)`, expiry `2026-12-06T09:21:16.476Z`;
-`MsgRevokeAllowance`, expiry `2026-12-06T03:03:36Z`). The dashboard
+grant in the browser and it reads back on chain. The CURRENT agent
+`qor12gcm3…` holds `GenericAuthorization(MsgRevoke)`, expiry
+`2026-12-06T16:05:28Z`, and `MsgRevokeAllowance`, expiry
+`2026-12-06T16:05:32Z`, both from the live-unblock owner `qor1xcex7…`
+(read live 29 Nov 2026 ~18:10 UTC; install grant tx
+`6695219B970EAED0D407CBCA11C4D66597DF07D6E0D205FB36D5E84440DAE9F4`,
+height 10977941). The old `2026-12-06T09:21:16.476Z` /
+`2026-12-06T03:03:36Z` expiries belonged to the superseded agent
+`qor1rs0tn0…`. The dashboard
 labels it LIVE with the live expiry and verifies every fresh install
 the same way. `MsgExec{MsgRevoke}` is proven on chain (P0.1). Agent identity, key custody and the live-lab
 runbook: `docs/AGENT.md`, `docs/LAB.md`.
@@ -208,19 +215,14 @@ Other honest limits: a grant and its spend can land in the same block
   (decision-log hashing included in store tests). The signer test is
   the regression test for the live-unblock encoding bug (§8): it
   captures the broadcast and decodes the nested `MsgRevoke` back.
-- Frontend vitest (`npx vitest run` in `apps/web`, 29 Nov 2026):
-  **100/100 pass** (9 files).
-- Playwright (`npx playwright test` in `apps/web`, 29 Nov 2026):
-  **see live-unblock run note below** — the run was still in progress
-  when this section was written; update with the final counts before
-  citing them. Previous run (29 Nov 2026): **67 passed, 3 failed** —
-  all 3 failures are the same 4x-CPU-throttled mobile scroll perf gate
-  (`tests/judge-b-qa.spec.ts` long-frames budget: 71 long frames vs
-  budget < 40, FPS 13.9; `tests/e2e.spec.ts` throttled scroll budget).
-  Functional tests all pass; the failures are a throttled-rendering
-  perf budget in this shared-CPU VM, not a functional defect, and no
-  frontend code changed in this redeploy — pre-existing, not caused by
-  it.
+- Frontend vitest (`npx vitest run` in `apps/web`, 29 Nov 2026): **103/103 pass** (9 files; was 100/100 before the dashboard FactRow rewrites added 3 tests).
+- Playwright (`npx playwright test` in `apps/web`, 29 Nov 2026, re-verified
+  in the round-2 run): **57 passed, 0 failed** (desktop + mobile, two
+  consecutive exit-0 runs). The earlier 3 failures (67 passed, 3 failed)
+  were the same 4x-CPU-throttled mobile scroll perf gate
+  (`tests/judge-b-qa.spec.ts` long-frames budget; `tests/e2e.spec.ts`
+  throttled scroll budget) — they did NOT reproduce in the round-2 runs;
+  the throttled-scroll tests passed both times. Functional tests all pass.
 
 ## 8. Live unblock — the watcher itself revokes, with a fresh agent identity (29 Nov 2026)
 
@@ -303,6 +305,64 @@ can never silently return. The second live pass then revoked cleanly
 affected — the probe harness encodes nested messages with the
 registry (`any()`), which is why the mechanism proved fine there while
 the watcher path was broken.
+
+## 8b. Independent re-verification — second live cycle, same agent (29 Nov 2026)
+
+A second, fully independent run re-proved the live revoke from scratch
+with the SAME production agent (`qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9`,
+key file `packages/watcher/data/keys/agent.json`, chmod 600, gitignored).
+First the §8 run itself was re-checked first-hand from the chain: the
+key file derives exactly the claimed address; the agent account
+(number 21552, seq 2) holds exactly 1,926,792 uqor; `pqcKeyStatus`
+found=true, algorithmId 1, possessionProven=true, public key 2592 bytes;
+the revoke tx `8EB60B65…` decodes on chain to `MsgExec{MsgRevoke}`
+granter `qor1xcex7…`, grantee `qor1j8qgkj…`, `/cosmos.bank.v1beta1.MsgSend`
+at height 10978102, code 0, memo `clawback:03fc6f728e1f59fa`; the owner
+grants list is exactly the agent's two grants (stranger grant gone);
+`DecisionLog.anchored(0xdd2dcd79…)` is true and `anchoredBy` is the
+owner EVM `0x36326F7c…`; the anchor receipt is block 10978331, status 1.
+
+Then a fresh cycle was run against a NEW throwaway owner
+(`qor178777csnlyrx9cxy4qp37dp75jynpn20x2dls6`) and stranger
+(`qor1u5drj2kmcgy8cauh0ypv2prekysrsukjvpx22s`), funded by the agent
+itself (1 QOR to the owner — the team test accounts were nearly drained:
+member2 60,742 uqor, member0 4,178, member1 360):
+
+| Step | Tx hash | Code | Height |
+|---|---|---|---|
+| Agent funds fresh owner 1 QOR | `7C8C051F2EBCD1D6117B92C7ECC3DC9C60EE82FCE869F4285371F00DECFE5C87` | 0 | 10981968 |
+| Owner funds stranger 0.3 QOR | `3B11C5520ED71F38169A82409A4B48709A7182EECC08D64F06E47B4B53756AE2` | 0 | 10981977 |
+| Owner plants dangerous grant: stranger `SendAuthorization` 10 QOR | `21647918183E791B8BFF6179F49B5C56FF20D14928E1925092D913F67AB32640` | 0 | 10981983 |
+| Stranger spends 0.01 QOR under the grant (proves it live) | `EE873005ADA6E349F7793A5C06361C3021251E5368D379EFB349A6D1269B19AE` | 0 | 10981986 |
+| Owner grants agent `GenericAuthorization(MsgRevoke)` via the CLI install flow (`grant-agent`) | `6CBA211FE4EED7DD7ED02F7EE6D1FDDA5804228E56D88C20D4ECAF23B205294B` | 0 | 10982299 |
+| **Watcher scan: agent `MsgExec{MsgRevoke}` revokes the stranger grant** | **`A153118C9F291B86348E8C2283EE3A99D0DCD076781A2EA9A69FD1F3D66630F5`** | **0** | **10982398** |
+
+Watcher scan output (height 10982391): `Agent connected
+(hybrid-signed)`; agent's own grant `keep` (`R-AGENT-GRANT`, expiry
+2026-12-06T17:52:04.671Z); stranger grant `revoke`
+(`R-UNKNOWN`, `R-LARGE-LIMIT`, `R-NEW-GRANT`, 9.99 QOR over the 1 QOR
+threshold). Verification after the revoke (LIVE): the owner grants list
+holds exactly 1 grant (the agent's own); a spend under the revoked
+grant is refused on chain (`authorization not found`, keeper.go:146).
+Decision-log entry `dec-1f7eaea30026`, hash
+`1f7eaea300261efbaf83167277aa152ea34eec5c7a1b7356a96ac7fc632cadc0`.
+
+Memo-note (checked in code and recomputed): the revoke memo anchors
+the PRE-tx decision hash — `clawback:80442613807af547` is the first 16
+hex chars of the decision hash as computed before the tx hash was
+known; the stored entry is then re-hashed with `txHash` included, so
+its final hash (`1f7eaea30026…`) differs from the memo by design. An
+auditor recomputing the hash from the entry minus `txHash` gets the
+memo prefix back exactly (verified). Same pattern as the §8 run
+(memo `03fc6f728e1f59fa` vs stored hash `d2fe4e41da11…`).
+
+Two honest limits of this round: (1) the member2 test owner was NOT
+reused — its mnemonic derives via the legacy coin-118 path while the
+watcher's `connectKey` uses the SDK canonical derivation, so the
+address check fails for it; a fresh owner was used instead. The §8
+member2 run stands on its own on-chain evidence above. (2) The new
+decision was NOT anchored on DecisionLog this round (the fresh owner
+has no EVM twin in use; the memo + JSONL log carry the proof).
 
 ## 9. How the owner runs the watcher/agent
 
