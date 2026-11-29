@@ -9,9 +9,9 @@ is the operator runbook for making all five pass live.
 
 1. **An owner with testnet QOR** and QoreX on Diana testnet.
 2. **The agent installed for that owner** — dashboard "Protect me"
-   (Pattern B, verified live 29 Nov 2026 — probe C passed: QoreX
-   MsgGrant from the page, grant on chain, expiring
-   2026-12-06T09:21:16.476Z), or
+   (Pattern B, verified live 29 Nov 2026 — the current agent's live
+   install grant from the live-unblock owner expires
+   2026-12-06T16:05:28Z), or
    `clawback grant-agent --owner-key <owner key file> --owner <owner>`.
 3. **A watcher actually watching that owner with the agent key**
    (see `docs/AGENT.md` — key custody). Without this, the lab

@@ -214,8 +214,10 @@ with `anchoredBy` verified on chain (see `docs/EVIDENCE.md` §1–§3 and
   code 0 height 10952704, allowance gone. Anchor tx
   `0x7e6cf5878f300bb614e4dae42139c2e9bb6f4bc95aac9cb36d7c1eca99149407`
   block 10952802. This re-proves the raw SDK feegrant revoke; probe D
-  (the QoreX install flow, `probes/day1-probe.html`) is still NOT RUN,
-  so the feegrant feature stays SUSPENDED.
+  (the QoreX install flow, `probes/day1-probe.html`) PASSED 29 Nov
+  2026 morning (grant `084B728B…`, height 10957482; revoke
+  `A65CFF0A…`, height 10957486; both code 0), so the feegrant
+  feature stays GATED on code re-enablement, not on the probe.
 - P0.3/P0.4: refused code 4 by the consent limiter (CheckTx, no hash).
 - P0.5: revoke `3E9C404355512205EE72F8D755BCA88195E1C701BF7936333A9ABCA43B117B3E`
   (10952713); spend-after `CC6D939B8401958D676E63FC61B6A602CF870E4319AB09F389B7A7272D24045C`

@@ -74,7 +74,7 @@ export function templateSummary(grant: GrantView, ev: RuleEvaluation): string {
     if (ev.rulesHit.some((h) => h.id === "R-FEEGRANT-SUSPENDED")) {
       return (
         `This grant lets ${who} ${what}.${limit}${expiry} ` +
-        `Feegrant revokes are suspended until probe D passes, so Clawback will not revoke this allowance on its own. ` +
+        `Feegrant revokes are not re-enabled yet — probe D passed 29 Nov 2026, but the code re-enablement is pending, so Clawback will not revoke this allowance on its own. ` +
         `It is shown read-only — please review it yourself.`
       );
     }

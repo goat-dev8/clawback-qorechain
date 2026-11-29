@@ -65,7 +65,7 @@ describe("rules engine table", () => {
     expect(ev.rulesHit.map((h) => h.id)).toContain("R-GENERIC-EXEC");
   });
 
-  it("holds a large feegrant allowance for human review — suspended until probe D, never auto-revoked", () => {
+  it("holds a large feegrant allowance for human review — gated (probe D passed), never auto-revoked", () => {
     const ev = evaluateGrant(
       grant({
         kind: "feegrant",
@@ -169,7 +169,8 @@ describe("rules engine table", () => {
 
 describe("C-1 — the agent never revokes its own install grant", () => {
   // The exact live grant from real-wallet test loop 1 (29 Nov 2026):
-  // owner qor1h8zf7… granted the agent GenericAuthorization(MsgRevoke),
+  // the real owner qor1h8zf7… granted the SUPERSEDED agent
+  // qor1rs0tn0… GenericAuthorization(MsgRevoke),
   // expiring 2026-12-06T09:21:16Z. The dashboard showed it as
   // "Verdict: Revoke — unknown-grantee" because no allow-list was set.
   const agentGrant = (): GrantView => ({

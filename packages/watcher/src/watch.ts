@@ -70,8 +70,9 @@ export async function runScanPass(
 
     if (explanation.evaluation.decision === "revoke" && agent) {
       if (grant.kind === "feegrant") {
-        // Defense in depth: feegrant revokes are SUSPENDED until probe D
-        // passes (probes/day1-probe.html). The rules already return
+        // Defense in depth: feegrant revokes are still GATED — probe D
+        // passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…), but
+        // the code re-enablement is pending. The rules already return
         // "review" for feegrants, so this should never fire — but if the
         // rules ever change, no MsgExec{MsgRevokeAllowance} is submitted
         // from here. Log the hold and keep watching.
@@ -80,7 +81,7 @@ export async function runScanPass(
           decision: "review",
           explanation:
             entry.explanation +
-            " SUSPENDED: feegrant revokes are not submitted until probe D passes — the allowance is left live and flagged for a human.",
+            " GATED: feegrant revokes are not re-enabled yet — probe D passed, but the code re-enablement is pending, so the allowance is left live and flagged for a human.",
           txHash: null,
         });
         await store.appendDecision(held);
@@ -109,7 +110,7 @@ export async function runScanPass(
       }
       try {
         // Only authz grants reach here: feegrants are held above
-        // (suspended pending probe D) and never submitted.
+        // (gated pending code re-enablement) and never submitted.
         const result = await agentRevokeGrant(
           agent,
           cfg.owner,

@@ -32,10 +32,14 @@ export interface OwnerPolicy {
 export type Decision = 'keep' | 'revoke' | 'hold';
 
 /**
- * 'hold' is the feegrant state: feegrant revokes are SUSPENDED until
- * probe D passes (probes/day1-probe.html). A feegrant is shown read-only
- * with this verdict — never keep (it is not approved) and never revoke
- * (Clawback does not revoke feegrants while suspended).
+ * 'hold' is the feegrant state: probe D PASSED 29 Nov 2026 (grant
+ * 084B728B… / revoke A65CFF0A…, both code 0), so the feegrant
+ * grant/revoke path works from QoreX — but Clawback still does not
+ * submit feegrant revokes itself: the code re-enablement
+ * (agentRevokeFeegrant + the rules/watch gates) is pending. Until it
+ * lands, a feegrant is shown read-only with this verdict — never keep
+ * (it is not approved) and never revoke (Clawback does not revoke
+ * feegrants while gated).
  */
 
 export interface RuleHit {
@@ -84,9 +88,11 @@ export function isAgentRevocable(msgTypeUrl: string | undefined): boolean {
  * agent for anything else (e.g. MsgSend) is NOT exempt. Expiry still
  * beats the exemption (see decideGrant): a dead agent grant revokes
  * as cleanup, and the owner can always remove it deliberately with
- * Pause. Note the agent holds TWO such grants live from the owner —
- * MsgRevoke (exp 2026-12-06T09:21:16Z) and MsgRevokeAllowance (exp
- * 2026-12-06T03:03:36Z) — both are exempt.
+ * Pause. Note the agent holds TWO such grants live from the
+ * live-unblock owner — MsgRevoke (exp 2026-12-06T16:05:28Z) and
+ * MsgRevokeAllowance (exp 2026-12-06T16:05:32Z) — both are exempt.
+ * (The superseded agent's grants, exp 2026-12-06T09:21:16Z /
+ * 2026-12-06T03:03:36Z, were the ones in the original C-1 finding.)
  */
 export function isAgentOwnGrant(grant: GrantInput): boolean {
   return (
@@ -97,16 +103,18 @@ export function isAgentOwnGrant(grant: GrantInput): boolean {
 }
 
 export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Date()): RuleOutcome {
-  // SUSPENDED pending probe D: feegrant grant/revoke is UNKNOWN (no
-  // refusal list, no docs). Feegrants are read-only on this page — no
-  // revoke is proposed, whatever the rules would otherwise say.
+  // GATED, not unknown: probe D passed 29 Nov 2026 (grant 084B728B… /
+  // revoke A65CFF0A…), but Clawback still does not submit feegrant
+  // revokes — code re-enablement is pending. Feegrants are read-only
+  // on this page — no revoke is proposed, whatever the rules would
+  // otherwise say.
   if (grant.kind === 'feegrant') {
     return {
       decision: 'hold',
       hits: [
         {
           rule: 'feegrant-suspended',
-          reason: 'Feegrant revokes are suspended until probe D passes — the grant is shown read-only and Clawback does not revoke it.',
+          reason: 'Feegrant revokes are not re-enabled yet — probe D passed 29 Nov 2026, but Clawback still does not submit feegrant revokes, so the grant is shown read-only.',
         },
       ],
     };
@@ -164,7 +172,7 @@ export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Da
 /** Plain-English summary of a decision (deterministic; the LLM rewords this, never replaces it). */
 export function explainDecision(grant: GrantInput, outcome: RuleOutcome): string {
   if (outcome.decision === 'hold') {
-    return `On hold: ${grant.kind} grant to ${grant.grantee} is shown read-only — feegrant revokes are suspended until probe D passes, so Clawback does not revoke it.`;
+    return `On hold: ${grant.kind} grant to ${grant.grantee} is shown read-only — feegrant revokes are not re-enabled yet (probe D passed 29 Nov 2026, code re-enablement pending), so Clawback does not revoke it.`;
   }
   if (outcome.decision === 'keep') {
     if (outcome.hits.some((h) => h.rule === 'agent-own-grant')) {

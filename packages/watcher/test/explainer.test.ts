@@ -48,7 +48,7 @@ describe("explainer", () => {
     expect(ex.summary).toContain("will not revoke it on its own");
   });
 
-  it("writes a review summary for a feegrant — suspended, never a revoke", async () => {
+  it("writes a review summary for a feegrant — gated, never a revoke", async () => {
     const ex = await explainGrant(
       grant({
         kind: "feegrant",
@@ -59,7 +59,8 @@ describe("explainer", () => {
       cfg,
     );
     expect(ex.evaluation.decision).toBe("review");
-    expect(ex.summary).toContain("suspended until probe D");
+    expect(ex.summary).toContain("probe D passed 29 Nov 2026");
+    expect(ex.summary).toContain("not re-enabled yet");
     expect(ex.summary).toContain("read-only");
     expect(ex.summary).not.toContain("will revoke");
   });

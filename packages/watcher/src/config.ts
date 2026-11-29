@@ -33,10 +33,13 @@ export const MSG_EXEC = "/cosmos.authz.v1beta1.MsgExec";
 export const MSG_SEND = "/cosmos.bank.v1beta1.MsgSend";
 export const MSG_REVOKE_ALLOWANCE = "/cosmos.feegrant.v1beta1.MsgRevokeAllowance";
 export const MSG_GRANT_ALLOWANCE = "/cosmos.feegrant.v1beta1.MsgGrantAllowance";
-// SUSPENDED until probe D passes (probes/day1-probe.html): the feegrant
-// grant/revoke path is UNKNOWN. The watcher reads allowances (read-only)
-// but never submits MsgExec{MsgRevokeAllowance} — see rules.ts
-// (R-FEEGRANT-SUSPENDED), watch.ts (guard) and signer.ts (fail-closed).
+// GATED, not unknown: probe D PASSED 29 Nov 2026 (feegrant grant tx
+// 084B728B…, revoke tx A65CFF0A…, both code 0), so the feegrant
+// grant/revoke path works from QoreX — but Clawback still does not
+// submit feegrant revokes: the code re-enablement is pending. The
+// watcher reads allowances (read-only) but never submits
+// MsgExec{MsgRevokeAllowance} — see rules.ts (R-FEEGRANT-SUSPENDED),
+// watch.ts (guard) and signer.ts (fail-closed).
 export const MSG_CLOSE_EVM_WINDOW = "/qorechain.pqc.v1.MsgCloseEVMWindow";
 export const MSG_CLEAR_EVM_DELEGATION = "/qorechain.pqc.v1.MsgClearEVMDelegation";
 export const MSG_REVOKE_AUTHENTICATOR =

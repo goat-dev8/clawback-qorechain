@@ -135,13 +135,16 @@ export async function agentRevokeGrant(
 }
 
 /**
- * SUSPENDED until probe D passes (probes/day1-probe.html): the feegrant
- * grant/revoke path is UNKNOWN (no refusal list, no docs). This function
- * FAILS CLOSED — it never submits MsgExec{MsgRevokeAllowance}. P0.2
- * proved the agent-side revoke twice via the SDK (latest tx 8DF45874…,
- * height 10952704, redeploy run 29 Nov 2026), but the feature is gated
- * on the probe, not on those runs. Re-enable by
- * restoring the body below once probe D passes.
+ * GATED — probe D PASSED 29 Nov 2026 (grant 084B728BD31A86C6E4185F75C4BD3E1A986BBA5252D8AF22FC5D4E5D332B66C8,
+ * height 10957482; revoke A65CFF0AD6F2483370663C98DE1D3F0A54C7E4EE0B1DBFEEDEB3A3202FEADEA6,
+ * height 10957486; both code 0), so the feegrant grant/revoke path
+ * works from QoreX — but the code re-enablement is still pending.
+ * This function FAILS CLOSED — it never submits
+ * MsgExec{MsgRevokeAllowance}. P0.2 proved the agent-side revoke
+ * twice via the SDK (latest tx 8DF45874…, height 10952704, redeploy
+ * run 29 Nov 2026), but the feature is gated on the re-enablement,
+ * not on those runs. Re-enable by restoring the body below once the
+ * gates are lifted.
  */
 export async function agentRevokeFeegrant(
   _agent: AgentConnection,
@@ -154,8 +157,8 @@ export async function agentRevokeFeegrant(
   void _grantee;
   void _decisionHash;
   throw new Error(
-    "Suspended: feegrant revokes are gated on probe D (probes/day1-probe.html). " +
-      "The feegrant grant/revoke path is UNKNOWN — no MsgExec{MsgRevokeAllowance} is submitted.",
+    "Gated: feegrant revokes are not re-enabled yet (probe D passed 29 Nov 2026, code re-enablement pending). " +
+      "No MsgExec{MsgRevokeAllowance} is submitted.",
   );
 }
 
