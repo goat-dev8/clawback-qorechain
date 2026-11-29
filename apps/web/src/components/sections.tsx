@@ -1,5 +1,5 @@
-import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
-import { useRef, useState } from 'react';
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLazyBackground } from './lazy-bg';
 import { Rise } from './primitives';
@@ -15,19 +15,20 @@ export function ClawMark({ size = 30 }: { size?: number }) {
 }
 
 export function Nav({ links, appHref }: { links: readonly [string, string][]; appHref: string }) {
-  const { scrollY } = useScroll();
-  const [pill, setPill] = useState(false);
   const [open, setOpen] = useState(false);
-  useMotionValueEvent(scrollY, 'change', (y) => setPill(y > 40));
   return (
     <>
-      {/* Plain header: the pill morph is a CSS transition. Do NOT use
-          framer-motion `layout` here — it writes its own transform and
-          breaks the translateX(-50%) centring of the pill. */}
-      <header className={`cb-nav ${pill ? 'is-pill' : ''}`}>
-        <Link to="/" className="flex items-center gap-2 font-display text-[20px] font-black tracking-tight text-ink no-underline" data-testid="brand-home">
+      {/* NORMAL top bar: it scrolls away with the page. There is NO sticky
+          header anywhere on this site — no fixed element can ever cover a
+          heading, a caption or a button again. That kills the whole class
+          of nav-cutting defects from the root, instead of patching each
+          one with a scroll offset. */}
+      <header className="cb-nav">
+        <Link to="/" className="flex shrink-0 items-center gap-2 font-display text-[20px] font-black tracking-tight text-ink no-underline" data-testid="brand-home">
           <ClawMark />
-          Clawback
+          {/* Below 480px the wordmark hides (screen-reader text kept) so the
+              bar fits a 390px viewport with the CTA and menu button. */}
+          <span className="max-[479px]:sr-only">Clawback</span>
         </Link>
         <nav className="cb-nav__links" aria-label="Sections">
           {links.map(([label, href]) => (
@@ -40,7 +41,7 @@ export function Nav({ links, appHref }: { links: readonly [string, string][]; ap
           <span className="cb-nav__net hidden items-center gap-2 text-[13px] font-semibold text-inksoft md:flex">
             <i className="cb-dot" aria-hidden /> qorechain-diana testnet
           </span>
-          <Link className="cb-btn cb-btn--primary whitespace-nowrap !min-h-[44px] !px-5 !py-2.5 !text-[15px]" to={appHref}>
+          <Link className="cb-btn cb-btn--primary shrink-0 whitespace-nowrap !min-h-[44px] !px-5 !py-2.5 !text-[15px]" to={appHref}>
             <span>Open the app</span>
             <span className="cb-btn__arrow" aria-hidden>→</span>
           </Link>
@@ -60,10 +61,10 @@ export function Nav({ links, appHref }: { links: readonly [string, string][]; ap
             className="fixed inset-0 z-[60] flex flex-col justify-center gap-2 bg-dark px-8"
             initial={{ clipPath: 'circle(0% at 92% 4%)' }}
             animate={{ clipPath: 'circle(150% at 92% 4%)' }}
-            exit={{ clipPath: 'circle(0% at 92% 4%)' }}
+            exit={{ clipPath: 'circle(0% at 92% 4%)', transition: { duration: 0.35, ease: [0.65, 0, 0.35, 1] } }}
             transition={{ duration: 0.55, ease: [0.65, 0, 0.35, 1] }}
           >
-            <button className="absolute right-6 top-6 h-11 min-w-11 rounded-full border border-white/40 px-4 text-[15px] font-bold text-white" onClick={() => setOpen(false)}>
+            <button className="absolute right-6 rounded-full border border-white/40 px-4 text-[15px] font-bold text-white" style={{ top: 'max(24px, env(safe-area-inset-top, 0px))', height: 44, minWidth: 44 }} onClick={() => setOpen(false)}>
               Close
             </button>
             {links.map(([label, href], i) => (
@@ -89,65 +90,101 @@ export function Nav({ links, appHref }: { links: readonly [string, string][]; ap
   );
 }
 
-export type StoryStep = { title: string; body: string; panel: string };
+export type FlowStep = { title: string; body: string; panel: string; note: string };
 
-export function Story({ steps }: { steps: StoryStep[] }) {
+/**
+ * Flow: the spine's second act. Vertical scroll drives HORIZONTAL travel —
+ * watch → detect → revoke → refused slides sideways as the visitor scrolls
+ * down. A different scroll motion from the pinned vertical steps every
+ * other page uses. On narrow screens and under reduced motion it is a
+ * plain vertical stack (no horizontal travel, nothing hidden).
+ * The sticky element here is the section's own content, not a header:
+ * it pins the flow while it traverses, and it can never cover another
+ * section's heading.
+ */
+export function Flow({ steps }: { steps: FlowStep[] }) {
   const ref = useRef<HTMLElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
+  const [wide, setWide] = useState(false);
+  const [travel, setTravel] = useState(0);
+
+  useEffect(() => {
+    const mq = matchMedia('(min-width: 721px)');
+    const onMq = () => setWide(mq.matches && !reduceMotion);
+    onMq();
+    mq.addEventListener('change', onMq);
+    return () => mq.removeEventListener('change', onMq);
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    if (!wide) return;
+    const measure = () => {
+      const track = trackRef.current;
+      if (track) setTravel(Math.max(0, track.scrollWidth - window.innerWidth));
+    };
+    measure();
+    addEventListener('resize', measure);
+    return () => removeEventListener('resize', measure);
+  }, [wide]);
+
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
   const [step, setStep] = useState(0);
   useMotionValueEvent(scrollYProgress, 'change', (p) =>
     setStep(Math.min(steps.length - 1, Math.floor(p * (steps.length + 0.0001)))),
   );
+  const x = useTransform(scrollYProgress, [0, 1], [0, -travel]);
   const bar = useTransform(scrollYProgress, [0, 1], [0, 1]);
+
   return (
-    <section ref={ref} className="cb-story scroll-mt-[96px]" id="story" aria-label="How Clawback works">
-      <div className="cb-story__pin">
-        <div className="mx-auto grid w-full max-w-[1200px] gap-10 px-[var(--cb-gut)] md:grid-cols-2">
-          <div>
-            <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
-              Grant appears. Flagged. Revoked. Spend refused.
+    <section ref={ref} className="cb-flow scroll-mt-6" id="story" aria-label="How Clawback works">
+      <div className="cb-flow__pin">
+        <div className="mx-auto w-full max-w-[1200px] px-[var(--cb-gut)]">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2 className="text-balance font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
+              Watch. Detect. Revoke. Refused.
             </h2>
-            <div className="relative mt-8 border-l-2 border-hairline pl-6">
-              <motion.div className="absolute left-[-2px] top-0 w-[2px] origin-top bg-claw" style={{ scaleY: bar, height: '100%' }} />
-              {steps.map((s, i) => (
-                <motion.div
-                  key={s.title}
-                  className="py-4"
-                  animate={{ opacity: i === step ? 1 : 0.3 }}
-                  data-testid={`story-step-${i}`}
-                  data-active={i === step}
-                >
-                  <span className="cb-mono text-[13px] font-bold text-claw">{String(i + 1).padStart(2, '0')}</span>
-                  <h3 className="mt-1 text-[20px] font-bold">{s.title}</h3>
-                  <motion.p
-                    initial={false}
-                    animate={{ opacity: i === step ? 1 : 0 }}
-                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                    className="h-[118px] overflow-hidden text-inksoft md:h-[88px]"
-                    aria-hidden={i !== step}
-                  >
-                    {s.body}
-                  </motion.p>
-                </motion.div>
-              ))}
-            </div>
+            <p className="cb-mono shrink-0 text-[13px] font-bold text-claw" data-testid="flow-counter">
+              {wide ? `panel ${step + 1} of ${steps.length} · scroll to move` : `${steps.length} steps`}
+            </p>
           </div>
-          <div className="flex items-center">
-            <div className="w-full rounded-[20px] border border-hairline bg-surface p-8 shadow-[0_2px_24px_rgba(23,19,12,0.06)]" data-testid="story-panel">
-              <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-inksoft">Live preview · step {step + 1} of {steps.length}</p>
-              <p className="cb-mono mt-4 whitespace-pre-wrap break-all text-[15px] leading-relaxed">{steps[step].panel}</p>
-              <p className="mt-4 text-[14px] text-inksoft">
-                {step === 3
-                  ? 'The spend is refused with the authz error. The grant is gone; the grantee cannot use it again.'
-                  : step === 2
-                    ? 'The agent submits MsgExec{MsgRevoke}. The decision, the rule hit and the tx hash go into the signed log.'
-                    : step === 1
-                      ? 'Rules run first: unknown grantee, large limit. The plain-English summary is written for the owner.'
-                      : 'The watcher reads new blocks and lists every grant where you are the granter.'}
-              </p>
+          {wide && (
+            <div className="mt-4 h-[2px] w-full bg-hairline" aria-hidden>
+              <motion.div className="h-full origin-left bg-claw" style={{ scaleX: bar }} />
             </div>
-          </div>
+          )}
         </div>
+        <motion.div
+          ref={trackRef}
+          className={`mt-10 flex ${wide ? 'flex-row' : 'flex-col'} gap-6`}
+          style={{
+            x: wide ? x : 0,
+            willChange: wide ? 'transform' : 'auto',
+            paddingLeft: 'max(var(--cb-gut), calc((100vw - 1200px) / 2 + var(--cb-gut)))',
+            paddingRight: 'var(--cb-gut)',
+          }}
+        >
+          {steps.map((s, i) => (
+            <article
+              key={s.title}
+              data-testid={`flow-panel-${i}`}
+              data-active={i === step}
+              className={`rounded-[20px] border p-8 shadow-[0_2px_24px_rgba(23,19,12,0.06)] ${
+                wide ? 'w-[560px] max-w-[78vw] shrink-0' : 'w-full'
+              } ${i === steps.length - 1 ? 'border-2 border-kept bg-surface' : 'border-hairline bg-surface'}`}
+            >
+              <p className="cb-mono text-[13px] font-bold text-claw">{String(i + 1).padStart(2, '0')}</p>
+              <h3 className="mt-2 font-display text-[26px] font-black leading-tight">{s.title}</h3>
+              <p className="mt-3 text-inksoft">{s.body}</p>
+              {/* Inline word-break: .cb-mono sets break-all and beats the
+                  Tailwind break-words utility on equal specificity (custom
+                  CSS comes after utilities). Words must break at spaces
+                  only — "no limit" was splitting as "no limi / t". */}
+              <p className="cb-mono mt-6 whitespace-pre-wrap rounded-[12px] bg-paper px-4 py-3 text-[14px] leading-relaxed" style={{ wordBreak: 'normal', overflowWrap: 'break-word' }}>{s.panel}</p>
+              <p className="mt-4 text-[14px] text-inksoft">{s.note}</p>
+            </article>
+          ))}
+        </motion.div>
       </div>
     </section>
   );
@@ -171,8 +208,8 @@ export function Shatter() {
   const scatter = useTransform(scrollYProgress, [0, 1], [0, 1]);
   const words = 'SendAuthorization · no limit · unknown grantee · still live'.split(' ');
   return (
-    <section ref={ref} id="scope" className="mx-auto max-w-[1200px] scroll-mt-[96px] px-[var(--cb-gut)] py-24">
-      <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
+    <section ref={ref} className="mx-auto max-w-[1200px] scroll-mt-6 px-[var(--cb-gut)] py-24">
+      <h2 className="text-balance font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
         Before: a grant that stays live. After: taken back.
       </h2>
       <div className="mt-10 grid gap-6 md:grid-cols-2">
@@ -198,14 +235,6 @@ export function Shatter() {
             One authorisation: <span className="cb-mono text-[14px] text-ink">GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)</span>, expiring in 7 days. A compromised agent key can cause griefing — revoking a grant you wanted — not theft.
           </p>
         </div>
-      </div>
-      <div className="mt-8 rounded-[16px] border border-hairline bg-surface p-5">
-        <h3 className="text-[18px] font-bold">What Clawback cannot do — stated plainly</h3>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-inksoft">
-          <li>It cannot close an open EVM window or remove an EIP-7702 delegation. Those need your own signature.</li>
-          <li>It cannot stop a spend that lands in the same block as the grant (block time ~1.43 s). A revoke lands in the next block.</li>
-          <li>It cannot use the AI precompiles 0x0B01 / 0x0B02 — they are not active on testnet.</li>
-        </ul>
       </div>
     </section>
   );
@@ -249,10 +278,10 @@ export function ExpandingCta({ appHref }: { appHref: string }) {
         </div>
         <div>
           <p className="font-bold">Links</p>
-          <p className="mt-2 space-y-1">
-            <Link className="block text-claw underline" to="/app">Dashboard</Link>
-            <a className="block text-claw underline" href="https://explore.qore.network" target="_blank" rel="noreferrer">QoreChain explorer</a>
-            <a className="block text-claw underline" href="https://api-testnet.qore.host/qorechain/ai/v1/stats" target="_blank" rel="noreferrer">AI stats (chain API)</a>
+          <p className="mt-2 space-y-2">
+            <Link className="flex min-h-[44px] items-center text-claw underline" to="/app">Dashboard</Link>
+            <a className="flex min-h-[44px] items-center text-claw underline" href="https://explore.qore.network" target="_blank" rel="noreferrer">QoreChain explorer</a>
+            <a className="flex min-h-[44px] items-center text-claw underline" href="https://api-testnet.qore.host/qorechain/ai/v1/stats" target="_blank" rel="noreferrer">AI stats (chain API)</a>
           </p>
         </div>
       </footer>

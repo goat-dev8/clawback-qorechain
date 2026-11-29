@@ -54,6 +54,64 @@ test.describe('routing', () => {
   });
 });
 
+test.describe('rich landing sections', () => {
+  test('scope table: 6 rows, Yes/No split, each row proved by its tx', async ({ page }) => {
+    await page.goto('/?nolenis');
+    const table = page.getByTestId('scope-table');
+    await table.scrollIntoViewIfNeeded();
+    await expect(table.getByRole('heading', { name: 'What Clawback can — and cannot — revoke.' })).toBeVisible();
+    await expect(page.getByTestId('scope-row')).toHaveCount(6);
+    await expect(table.locator('a[href*="ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE"]')).toHaveCount(1);
+    await expect(table.locator('a[href*="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4"]')).toHaveCount(1);
+  });
+
+  test('threat model: 3 attack → defence pairs', async ({ page }) => {
+    await page.goto('/?nolenis');
+    await page.getByTestId('threat-model').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('threat-row')).toHaveCount(3);
+    await expect(page.getByText('The agent’s own key is stolen')).toBeVisible();
+    await expect(page.getByText('It can only revoke — the spend is refused')).toBeVisible();
+  });
+
+  test('adversarial proof: 9 rows, all PASS, 9/9 headline', async ({ page }) => {
+    await page.goto('/?nolenis');
+    await page.getByTestId('adversarial-proof').scrollIntoViewIfNeeded();
+    await expect(page.getByText('9 / 9 passed')).toBeVisible();
+    await expect(page.getByTestId('adversarial-row')).toHaveCount(9);
+    await expect(page.getByText('PASS', { exact: true }).first()).toBeVisible();
+    await expect(page.getByTestId('adversarial-proof').locator('a[href*="7168CDACF2B1F669C5DF57B6FB4A7AD44F5EE6A58A5DFB566E4D43F1925096DF"]')).toHaveCount(1);
+  });
+
+  test('run it yourself: 3 steps with the real CLI commands', async ({ page }) => {
+    await page.goto('/?nolenis');
+    await page.getByTestId('run-it-yourself').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('run-step')).toHaveCount(3);
+    await expect(page.getByText('npx tsx src/cli.ts grant-agent --owner-key <owner key file> --owner <qor1...>')).toBeVisible();
+    await expect(page.getByText('npx tsx src/cli.ts watch --owner <qor1...>')).toBeVisible();
+  });
+
+  test('dashboard shows agent status at first glance; focus returns after the pause sheet closes', async ({ page }) => {
+    await page.goto('/app?nolenis');
+    await expect(page.getByTestId('agent-status')).toContainText('Agent status: Watching');
+    await page.getByTestId('pause-agent').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('pause-agent')).toBeFocused();
+  });
+
+  test('dashboard grant link jumps to the run-it-yourself section', async ({ page }) => {
+    await page.goto('/app?nolenis');
+    await page.getByRole('link', { name: 'How to grant the agent' }).click();
+    await expect(page).toHaveURL(/#run/);
+    await page.waitForTimeout(600);
+    const box = await page.getByTestId('run-it-yourself').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeLessThan(200);
+    expect(box!.y).toBeGreaterThanOrEqual(-50);
+  });
+});
+
 test.describe('mobile 390px', () => {
   test('no horizontal overflow; targets >= 44px', async ({ page }) => {
     await page.goto('/?nolenis');
@@ -69,21 +127,51 @@ test.describe('mobile 390px', () => {
 
   test('byte probe shows hex on hover/focus', async ({ page }) => {
     await page.goto('/?nolenis');
+    // The ByteField lives in the dark log stage now: scroll it into view first.
+    await page.evaluate(() => document.querySelector('[data-testid="byte-probe"]')?.scrollIntoView({ block: 'center' }));
     const cell = page.getByRole('button', { name: /^byte 0,/ });
     await cell.focus();
     await expect(page.getByTestId('byte-probe')).toContainText('byte 0 · 0x2F');
   });
 
-  test('dark stage draws the revoke diagram when scrolled into view', async ({ page }) => {
+  test('cut hero tears the grant and lands the REVOKED stamp', async ({ page }) => {
     await page.goto('/?nolenis');
-    // The diagram is full-width below the log panel: scroll to the
-    // diagram itself, not just the section top.
-    await page.evaluate(() => document.querySelector('[data-testid="revoke-diagram"]')?.scrollIntoView({ block: 'center' }));
-    await expect(page.getByTestId('revoke-diagram')).toBeVisible();
-    // Scoped to the diagram: bare getByText('REVOKED') also matches the
-    // caption ("REVOKED stamp") and the Story heading ("Revoked").
-    await expect(page.getByTestId('revoke-diagram').getByText('REVOKED')).toBeVisible();
-    await expect(page.getByText('revoke · MsgRevoke')).toBeVisible();
+    await expect(page.getByTestId('cut-hero')).toBeVisible();
+    await expect(page.getByTestId('revoked-stamp')).toHaveText('REVOKED');
+    // The stamp lands 1.1s after the tear: poll computed opacity until the
+    // sequence has actually run (opacity 0 elements still count as visible).
+    await expect
+      .poll(async () => page.getByTestId('revoked-stamp').evaluate((el) => getComputedStyle(el).opacity), { timeout: 5000 })
+      .toBe('1');
+    const topTransform = await page.getByTestId('cut-top').evaluate((el) => getComputedStyle(el).transform);
+    expect(topTransform).not.toBe('none');
+  });
+
+  test('horizontal flow advances panel 1 → 4 on scroll', async ({ page }) => {
+    await page.goto('/?nolenis');
+    await page.evaluate(() => document.querySelector('#story')?.scrollIntoView());
+    await expect(page.getByTestId('flow-panel-0')).toBeVisible();
+    const narrow = (page.viewportSize()?.width ?? 1280) < 721;
+    if (narrow) {
+      // Narrow: the flow is a plain vertical stack, no horizontal travel.
+      await expect(page.getByTestId('flow-counter')).toContainText('4 steps');
+      await page.evaluate(() => document.querySelector('[data-testid="flow-panel-3"]')?.scrollIntoView({ block: 'center' }));
+      await expect(page.getByTestId('flow-panel-3')).toBeVisible();
+      return;
+    }
+    await expect(page.getByTestId('flow-counter')).toContainText('panel 1 of 4');
+    await page.evaluate(() => {
+      const el = document.querySelector('#story') as HTMLElement;
+      window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + el.clientHeight - window.innerHeight);
+    });
+    await expect(page.getByTestId('flow-counter')).toContainText('panel 4 of 4', { timeout: 5000 });
+  });
+
+  test('decision log reveals line by line with the recorded hash', async ({ page }) => {
+    await page.goto('/?nolenis');
+    await page.evaluate(() => document.querySelector('[data-testid="log-lines"]')?.scrollIntoView({ block: 'center' }));
+    await expect(page.getByTestId('log-line-0')).toBeVisible();
+    await expect(page.getByTestId('log-line-hash')).toContainText('79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935');
   });
 
   test('sample address fills a real testnet address and runs the live lookup', async ({ page }) => {
@@ -112,6 +200,10 @@ test.describe('4x CPU-throttled mobile scroll', () => {
     const cdp = await context.newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.goto('/?nolenis');
+    // Let the mount settle first: the hero's entrance (cut, rise, canvas
+    // init, live fetch) runs once on load and would otherwise count as
+    // scroll jank. This test measures the scroll, not the entrance.
+    await page.waitForTimeout(2000);
     const perf = await page.evaluate(async () => {
       const H = document.documentElement.scrollHeight - innerHeight;
       let frames = 0;

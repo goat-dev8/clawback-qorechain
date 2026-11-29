@@ -21,10 +21,14 @@
   - Kept/allowed green: `#1f6b3c` (used only for "kept" states)
   - Fonts: system display stack at weight 800–900 for headlines, system
     sans for body, `ui-monospace` for hashes, CLI commands, addresses.
-- **One signature interaction:** Hovering the hero ByteField inspects one
-  byte of the `MsgRevoke` type URL (`byte # · 0xHEX`); scrolling the pinned
-  story pulls the grant apart — the grant appears, is flagged, is revoked,
-  and the next spend is refused. The claw mark is drawn from the same bytes.
+- **One signature interaction:** The cut hero tears a grant slip in two on
+  load (jagged clip-path edges, a claw tear line drawn with `pathLength=1`,
+  a REVOKED stamp landing on the seam) over a generated paper backdrop
+  (`public/hero-bg.webp`, text-free, 62 KB). Scrolling the horizontal Flow
+  drives the watch → detect → revoke → refused panels sideways. Hovering the
+  ByteField in the dark stage inspects one byte of the `MsgRevoke` type URL
+  (`byte # · 0xHEX`); the grid is always legible — the scatter effect was
+  removed 29 Nov 2026 because it made the artefact unreadable.
 
 ## What Clawback is not
 
@@ -52,10 +56,13 @@
   CTAs only ("Open the app", "Watch my grants", "Read live grants"), copy lint
   run 29 Nov 2026: zero hype words, zero emoji in the UI.
 - **Imagegen Skills (MIT, rules adapted):** composition variety + materiality
-  locking for backdrops only. One generated texture, `public/stage-bg.webp`
-  (1600×1067, 148 KB, palette locked to #16130f/#221d16/#b3271e, inspected by
-  eye: zero text, zero garbled artefacts), used as the dark-stage and closing
-  CTA backdrop only. Never an AI UI screenshot, never a hero image.
+  locking for backdrops only. Two generated textures, both text-free and
+  inspected by eye (zero text, zero garbled artefacts): `public/stage-bg.webp`
+  (1600×1067, 148 KB, palette locked to #16130f/#221d16/#b3271e), used as the
+  dark-stage and closing CTA backdrop; `public/hero-bg.webp` (1600×1067,
+  62 KB, light warm paper with dark-red claw strokes, torn bottom edge),
+  used behind the CutHero content only, with the Lattice canvas on top.
+  Never an AI UI screenshot, never garbled text.
 - **React Bits (MIT + Commons Clause — ideas only, re-implemented):** Split
   Text → the word-by-word `Rise` headline; Count Up → `Count` (now renders
   the exact value instantly — no count-up, so numbers never disagree);
@@ -76,6 +83,18 @@
   with the skill's own spring values (stiffness 300, damping 34) on the nav
   pill and the stamp flood. If a future Cursify idea follows the mouse, it
   stays out.
+- **ui-ux-pro-max (MIT, rules adapted — read in full 29 Nov 2026):**
+  priority table 1–10 applied as a checklist: accessibility first (contrast
+  ≥4.5:1, skip links on both pages, focus-visible outlines, dialog focus
+  management on the pause sheet — focus in, Tab trap, Escape closes, focus
+  returns to the opener; focus moves to `main` on route change); touch
+  targets ≥44px with 8px+ spacing; performance (WebP backdrops, lazy
+  backgrounds, route-split dashboard, content-visibility on heavy sections);
+  one primary CTA per view; line-length control; no horizontal scroll;
+  number formatting with tabular nums; fetch timeout (20 s) on every chain
+  call so a dead API falls back to the snapshot instead of hanging. Where it
+  contradicted an earlier binding rule, the earlier rule won: no cursor
+  animation, no 3D, no copied raw code, no rival names.
 
 ## Distinct identity (own colours, own motion, own drawings — 29 Nov 2026)
 
@@ -95,10 +114,11 @@ this workspace. What is deliberately NOT here, by binding rule:
 What is Clawback's own, built from its real data:
 
 - **The claw ByteField:** the 31 bytes of `/cosmos.authz.v1beta1.MsgRevoke`
-  as tappable cells in normal flow under a claw strip. Hover/focus
-  inspects one byte's hex (`byte # · 0xHEX`); scrolling scatters the cells
-  like a grant being torn apart. The caption can never be covered: strip,
-  grid and caption are stacked in flow, caption paints above scattered cells.
+  as tappable cells in normal flow under a claw strip, in the dark stage.
+  Hover/focus inspects one byte's hex (`byte # · 0xHEX`). The grid is always
+  a clean legible grid — the scatter effect was removed because it made the
+  artefact unreadable exactly when a visitor inspects it. The caption can
+  never be covered: strip, grid and caption are stacked in flow.
 - **The proof wall:** one static list of the 8 real testnet transaction
   hashes, each linking to the explorer exactly once — not a marquee, no
   duplication.
@@ -108,32 +128,55 @@ What is Clawback's own, built from its real data:
 - **The decision-log hash chain:** the dark stage draws the path
   owner grants → watcher flags → agent revokes → log hash, and shows a real
   SHA-256 of a decision-log entry that anyone can recompute.
-- **The pinned story:** four steps (grant appears → flagged → revoked →
-  spend refused) with a live grant-list preview keyed to the scroll step.
-## The landing arc (8 sections, never the same composition twice)
+- **The horizontal Flow:** vertical scroll drives four panels sideways
+  (watch → detect → revoke → refused), with a panel counter and a scaleX
+  progress bar. On narrow screens and under reduced motion it is a plain
+  vertical stack. It replaced the pinned vertical Story.
+- **The rich arc (29 Nov 2026):** the landing is 13 sections, each a
+  different composition — scope table (the only table on the page), threat
+  model (attack → defence pairs), adversarial proof (a dense mono test
+  report, 9 of 9 passed, every row linked to its real tx), run-it-yourself
+  (numbered timeline with the real CLI commands from the watcher README).
+  No two sections share a layout.
+- **The dashboard (/app):** agent status visible at first glance
+  (Watching/Paused), live grant state from the chain (lookup summary:
+  "N live grants found — each is active until revoked or expired"), the
+  decision log with real tx hashes, scope limits stated honestly, and the
+  one action that matters (pause the agent — owner-signed, explained in a
+  focus-managed sheet). No decorative numbers: the four chain counters are
+  one strip with one tag, and the walkthrough is labelled ILLUSTRATION.
+## The landing arc (13 sections, never the same composition twice)
 
-1. **Artefact hero** — asymmetric editorial split (headline left, ByteField
-   right), huge bold headline, 2 CTAs max.
-2. **Proof first** — one static 2-column list of the 8 real recorded tx
-   hashes, each linked to the explorer exactly once (evidence before story).
-3. **Before/after shatter** — 50/50 contrast: dark brittle legacy card whose
-   words disperse on scroll vs the steady revoke-only rule card.
-4. **Full-bleed dark contrast stage** — dark basalt texture backdrop, the
-   revoke SVG diagram (claw swipe → torn grant → REVOKED stamp → hash chain,
-   drawn once on entry) full-width below the decision-log panel.
-5. **Chain context, one quiet sentence** — the four AI counters as a single
+1. **Normal top bar** — plain in-flow bar, no sticky header anywhere.
+2. **The cut (hero)** — centred headline over a generated paper backdrop;
+   a grant slip torn in two on load, REVOKED stamp on the seam.
+3. **Horizontal flow** — vertical scroll drives four panels sideways
+   (watch → detect → revoke → refused); vertical stack on mobile.
+4. **Scope table** — a real table: what Clawback can and cannot revoke,
+   each row proved by its probe transaction.
+5. **Threat model** — attack → defence pairs joined by an arrow (a grant
+   you forgot; the agent's key stolen; the same-block race).
+6. **Dark stage** — decision log revealed line by line + the 31-byte
+   artefact card on a basalt backdrop.
+7. **Chain context, one quiet sentence** — the four AI counters as a single
    sourced sentence with a link, not a number grid.
-6. **Pinned scroll story** — ~300vh sticky track, steps advance left, live
-   grant preview right, scaleY progress bar. Late in the arc, not second.
-7. **Checklist + CLI receipt** — self-drawing SVG checkmarks left, monospace
-   verification receipt right.
-8. **Expanding inset CTA → minimal footer** — accent card that scales in
-   from an inset on scroll, then a 3-column footer with the scope disclaimer.
+8. **Ledger proof** — one ruled column of the 8 real recorded tx hashes.
+9. **Adversarial proof** — dense mono test report, 9 of 9 passed, every
+   row linked to its real tx (P0.1–P0.6, A1–A3).
+10. **Before/after shatter** — 50/50 contrast: dark brittle legacy card
+    whose words disperse on scroll vs the steady revoke-only rule card.
+11. **Run it yourself** — numbered timeline (01/02/03) with the real CLI
+    commands: test, grant the agent, watch.
+12. **Checklist + CLI receipt** — self-drawing SVG checkmarks left,
+    monospace verification receipt right.
+13. **Expanding inset CTA → minimal footer** — accent card that scales in
+    from an inset on scroll, then a 3-column footer with the scope disclaimer.
 
 No two centred-heading grids, no two dark bands, no two heavy tables in a
-row. The revoke drawing lives ONLY in section 4 — there is no second pinned
-scroll scene anywhere on the page. The arc order itself is Clawback-only:
-proof leads, the story comes late, the stats are a sentence.
+row. The arc order itself is Clawback-only: the cut leads, the scope table
+and threat model come before the log, the proof campaign sits between the
+ledger and the shatter, and the run-it-yourself section comes before the
+verify checklist.
 
 ## Card system (one system, three tiers — 29 Nov 2026)
 
@@ -146,10 +189,11 @@ proof leads, the story comes late, the stats are a sentence.
   actions solid ink (`cb-btn--dark`); every interactive element has a
   visible `:focus-visible` outline. No ghost-everywhere buttons.
 
-- **The revoke diagram (`src/components/revoke-motion.tsx`):** claw swipe,
-  torn grant card, REVOKED stamp that draws then floods, three-link
-  decision-log hash chain from real recorded hashes. Plays once on entry;
-  reduced motion shows the finished state.
+- **The cut (`src/components/cut-hero.tsx`):** the grant slip torn in two
+  (jagged clip-path edges, claw tear line drawn with `pathLength=1`,
+  REVOKED stamp that draws then floods) over the generated paper backdrop.
+  Plays on mount — not on scroll-into-view, so the stamp is visible at
+  first paint; reduced motion shows the finished state.
 - **Numbers:** `Count` renders the exact value instantly — no count-up.
   The old 1.6s count-up (restarted from 0 on every live poll) showed a
   different number in the strip from the hero line; one number, one source,
