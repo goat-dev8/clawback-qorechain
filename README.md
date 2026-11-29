@@ -47,6 +47,32 @@ No hand-waving. The moving parts, each with its evidence:
 | **On-chain anchor** | `DecisionLog.anchor(decisionHash, owner, grantee, msgTypeUrl, decision)` — permissionless, first-write-wins, with `anchoredBy[hash]` recording *who* anchored first. The contract holds no funds and grants no permissions. | `LIVE` — both anchors below read back `anchored() == true` with the expected anchorer. |
 | **Front-running, honestly** | Anchoring is permissionless, so a front-runner *could* anchor a hash first with different metadata. The mitigation is attribution, not prevention: the contract records `anchoredBy`, and an auditor **must** check the anchorer is the known watcher/agent address before trusting an anchor. A front-run hash is visible on chain (wrong anchorer + wrong metadata) and the legitimate anchor then reverts. | `RECORDED` — the audit note in `contracts/DecisionLog.sol` itself; see [Audit](#audit). This is the QCAI finding we can ground in code. |
 
+### Agent's own scoped EVM window and spending rules (30 Nov 2026)
+
+- **Scoped EVM window — HELD, anchor blocked.** The watcher opens a
+  window for the agent account scoped to exactly one target
+  (`DecisionLog`), 1,200 blocks, 5 txs, 1 QOR cap
+  (`packages/watcher/src/evmAnchor.ts`), and anchors each revoke
+  decision through it. `LIVE` — the window opened on chain (tx
+  `573D13F0…`, block 10996608, code 0; read-back `live=true`,
+  `allowed_targets: [DecisionLog]`). But no anchor can land from the
+  current agent key: it is a legacy coin-118 key whose address differs
+  from the agent's EVM account id, and the chain recovers the sender
+  from the signature (`sender balance 0` on broadcast). Unblocker:
+  rotate the agent to a unified (coin-60) account — a user/owner
+  decision. Until then the watcher fails fast before opening a window
+  and revokes proceed unaffected. Full evidence: `docs/EVIDENCE.md`
+  §11.
+- **Spending rules — owner-side, ready but unexecuted.** The agent
+  cannot set spending rules (the chain refuses
+  `MsgUpdateSpendingRules` inside authz), so the owner signs them for
+  their own abstract account instead. `RECORDED` —
+  `packages/watcher/src/spending-rules.ts` +
+  `docs/SPENDING_RULES.md`; the `--print` dry run was verified
+  30 Nov 2026 with nothing signed or broadcast. Prerequisite verified
+  live: the owner has no abstract account yet, so the live submission
+  waits on the owner's decision.
+
 The sample decision hash on the landing page (`79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`) is a `RECORDED` sample entry in `apps/web/public/snapshot.json` — SHA-256 of a sample decision, computed locally. It is not a live decision.
 
 ![Architecture](docs/architecture-diagram.svg)

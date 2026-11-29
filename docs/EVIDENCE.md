@@ -406,7 +406,7 @@ Full instructions: `packages/watcher/README.md`. Short version:
 ```bash
 cd packages/watcher
 npm install
-npm test            # vitest: 35/35
+npm test            # vitest: 60/60 (30 Nov 2026: +13 for the agent EVM window + spending rules)
 npm run build
 npx tsx src/cli.ts init                              # agent key, local file chmod 600
 npx tsx src/cli.ts grant-agent --owner-key <owner key file> --owner <qor1...>
@@ -462,3 +462,59 @@ height 10978257, expiry height 10985457, 50 txs, max value
 1,000,000,000,000 uqor) and used 1 tx of it for the DecisionLog anchor
 above. Re-read the window before planning more EVM txs from this
 account.
+
+## 11. Agent's own scoped EVM window + DecisionLog anchor (proposal A, 30 Nov 2026)
+
+Compliance audit § Clawback gap proposals, item A: route the
+`DecisionLog` `anchor()` call through the agent's OWN scoped EVM
+window, so the agent genuinely holds one (audit #8 was PARTIAL — the
+agent made no EVM calls at all). Implemented in
+`packages/watcher/src/evmAnchor.ts`, wired into `watch.ts` (best
+effort after a successful revoke — a failed anchor never blocks the
+revoke), with `clawback anchor-test` as the live probe. Tests:
+`packages/watcher/test/evmAnchor.test.ts` (10 tests).
+
+**Window: OPENED LIVE and correctly scoped.** Tx
+`573D13F066D23063FFC9C857F6779C458D2DE5A01418AE7FEC59E11B5272DA45`,
+block 10996608, code 0, gas 170,047/175,132, fee 26,270 uqor
+(0.02627 QOR, agent balance 844,895 → 818,625 uqor). Read-back:
+`found=true live=true`, opened 10996608, expiry 10997808 (1,200
+blocks), max 5 txs / 1,000,000 uqor, `allowed_targets:
+["0xdd957ebb73fde0697b1faad938b777a3dab56b90"]` (DecisionLog only),
+`used_txs=0`. The agent now HOLDS a scoped EVM window with
+transaction/value/duration/target limits — that half of proposal A
+is done and proven on chain.
+
+**Anchor: BLOCKED — the agent key cannot sign for its own EVM
+account.** The agent key was created with the legacy coin-118
+derivation (`deriveNativeAccount`), so the key's own address
+(`0xA3683F249ec8E8a123E51a7408bD5D9f7B7A9Cc0`, balance 0) differs
+from the agent's EVM account id (`0x5231b8b8ed93f0239ac1cb4aea82f246fbf18383`,
+`qorToEvm` of `qor12gcm3…` — proven live: its EVM nonce is 7, equal
+to the agent's Cosmos sequence; the coin-60 candidate reads 0). The
+chain recovers the EVM sender from the signature, so the anchor tx
+was refused on broadcast with: `failed to check sender balance:
+sender balance < tx cost (0 < 22341060000000000): insufficient funds`.
+The tx was otherwise well-formed (from 0x5231…, to DecisionLog,
+nonce 7, gas 87,612, correct `anchor()` calldata for a real logged
+test decision). No funds were lost beyond the window-open fee above.
+
+**What this means:** proposal A is implemented but cannot land an
+anchor from THIS agent key. The unblocker is rotating the agent to a
+UNIFIED (coin-60) account, whose key address and account id coincide
+— new key, owner re-grant of the revoke-only authority, funding. That
+is a user/owner decision and was NOT done here. Until then
+`anchorDecision()` fails fast with that exact message BEFORE opening
+a window (`canSignForAccount`), so the watcher never burns
+window-open fees on an impossible anchor, and revokes proceed
+unaffected. The live window above expires unused at height 10997808.
+
+**Proposal B (owner-side spending rules): code + docs ONLY.**
+`packages/watcher/src/spending-rules.ts` builds
+`MsgUpdateSpendingRules` via the SDK composer (validation first) and
+`clawback spending-rules --print` prints it with the install steps —
+verified 30 Nov 2026, nothing signed or broadcast. Full install
+guide: `docs/SPENDING_RULES.md`. Prerequisite verified live: neither
+the deployer nor the agent has an abstract account yet, so the chain
+would refuse the message until the owner creates one. The live
+submission is ready-but-unexecuted, pending the owner's decision.
