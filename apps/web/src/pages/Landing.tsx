@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchLiveStats, formatCaptured, formatClockSeconds, getLiveFetchedAt, type AiStats } from '../lib/data';
+import { DECISION_LOG_ADDRESS, EXPLORER_ADDRESS, EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchDecisionLogAnchors, fetchLiveStats, formatCaptured, formatClockSeconds, getLiveFetchedAt, type AiStats, type DecisionLogAnchorStatus } from '../lib/data';
 import { Count, SvgCheck, Tag } from '../components/primitives';
 import { ByteField } from '../components/canvas';
 import { CutHero } from '../components/cut-hero';
@@ -120,6 +120,23 @@ export default function Landing() {
     };
   }, []);
 
+  // DecisionLog anchors, read live on this visit (T-2, 29 Nov 2026):
+  // anchored(hash) + anchoredBy(hash) via eth_call to the Diana EVM
+  // contract; recorded fallback (contracts/anchor-*.json) when the
+  // read fails, tagged RECORDED — same read as the dashboard.
+  const [anchors, setAnchors] = useState<DecisionLogAnchorStatus[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchDecisionLogAnchors()
+      .then((rows) => {
+        if (alive) setAnchors(rows);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const s = stats.data;
   return (
     <main id="main" tabIndex={-1} className="bg-paper text-ink" data-testid="landing">
@@ -197,6 +214,46 @@ export default function Landing() {
                   (<span className="cb-mono">decision_log_sample</span>) — hash that object minus
                   its <span className="cb-mono">sha256</span> field and you get the same hash.
                   The exact command is in the CLI receipt below.
+                </p>
+              </div>
+              {/* DecisionLog contract — the three real anchors, read live (T-2). */}
+              <div className="mt-6 border-t border-white/15 pt-4" data-testid="decision-log-contract">
+                <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">DecisionLog · on-chain anchors</p>
+                <p className="cb-mono mt-2 break-all text-[13px] leading-relaxed">
+                  <a className="text-white underline" href={EXPLORER_ADDRESS(DECISION_LOG_ADDRESS)} target="_blank" rel="noreferrer" title={DECISION_LOG_ADDRESS}>
+                    {DECISION_LOG_ADDRESS}
+                  </a>
+                </p>
+                <p className="mt-1 text-[13px] text-white/60">
+                  Diana EVM · chain 9800 · deployed block 10952634 ·{' '}
+                  <Tag
+                    kind={anchors && anchors.every((a) => a.source === 'live') ? 'LIVE' : 'RECORDED'}
+                    title={
+                      anchors && anchors.every((a) => a.source === 'live')
+                        ? `anchored() + anchoredBy() read live via eth_call on this visit${anchors[0]?.fetchedAt ? `, as of ${formatClockSeconds(anchors[0].fetchedAt)}` : ''}`
+                        : 'Recorded 29 Nov 2026 (contracts/anchor-*.json) — the live eth_call did not land on this visit'
+                    }
+                  />
+                </p>
+                <ul className="mt-3 space-y-2">
+                  {(anchors ?? []).map((a) => (
+                    <li key={a.label} className="cb-mono text-[13px] leading-relaxed text-white/90" data-testid={`decision-log-anchor-${a.label}`}>
+                      <span className="text-white">{a.label}</span>{' '}
+                      <span title={a.hash}>{a.hash.slice(0, 10)}…{a.hash.slice(-6)}</span>{' '}
+                      anchored()={a.anchored ? 'true' : 'false'} · by{' '}
+                      <span title={a.anchoredByLive}>{a.anchoredByLive.slice(0, 10)}…{a.anchoredByLive.slice(-4)}</span>{' '}
+                      ·{' '}
+                      <a className="text-white underline" href={EXPLORER_TX(a.anchorTx)} target="_blank" rel="noreferrer" title={a.anchorTx}>
+                        anchor tx · block {a.anchorBlock}
+                      </a>{' '}
+                      <Tag kind={a.source === 'live' ? 'LIVE' : 'RECORDED'} title={a.source === 'live' ? `Read live on this visit${a.fetchedAt ? `, as of ${formatClockSeconds(a.fetchedAt)}` : ''}` : 'Recorded 29 Nov 2026 — the live eth_call did not land on this visit'} />
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-[14px] leading-relaxed text-white/70">
+                  The second live cycle’s revoke (A153118C…, height 10982398) was not anchored
+                  on DecisionLog — the new owner had no EVM twin in use — so the log shows three
+                  anchors, not four.
                 </p>
               </div>
             </div>

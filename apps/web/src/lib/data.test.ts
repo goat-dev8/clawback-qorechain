@@ -1,6 +1,103 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
-import { MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT, formatCaptured, formatClock, formatClockSeconds } from './data';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DECISION_LOG_ADDRESS, DECISION_LOG_ANCHORS, fetchDecisionLogAnchors, MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT, formatCaptured, formatClock, formatClockSeconds } from './data';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** eth_call stub: anchored() -> 0x...01, anchoredBy() -> the recorded address, keyed by selector. */
+function mockEvmCall(overrides?: { anchored?: string; anchoredBy?: string }) {
+  const anchored = overrides?.anchored ?? `0x${'00'.repeat(31)}01`;
+  return vi.fn(async (_url: string, init: { body?: string }) => {
+    const body = JSON.parse(String(init?.body ?? '{}'));
+    const data = String(body?.params?.[0]?.data ?? '');
+    const hash = data.slice(-64);
+    // anchoredBy differs per hash, as on chain (P0.1/P0.2: deployer, live-unblock: owner EVM).
+    const by = hash.startsWith('dd2dcd79')
+      ? '36326f7c7e66f03cadac25e873bde506fe0c8fd0'
+      : 'b9c49f02fbcfad4390a255f5647410e2e38d0d48';
+    const result = data.startsWith('0xdd649146')
+      ? anchored
+      : data.startsWith('0x95b29602')
+        ? (overrides?.anchoredBy ?? `0x000000000000000000000000${by}`)
+        : `0x${'00'.repeat(32)}`;
+    return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, result }) } as Response;
+  });
+}
+
+describe('fetchDecisionLogAnchors — live DecisionLog reads (T-2)', () => {
+  it('lists the three known anchors with their full hashes and anchor txs', () => {
+    expect(DECISION_LOG_ANCHORS).toHaveLength(3);
+    expect(DECISION_LOG_ANCHORS.map((a) => a.label)).toEqual(['P0.1', 'P0.2', 'live-unblock']);
+    expect(DECISION_LOG_ANCHORS[0].hash).toBe('0xe181e81fa535cc7fda87b4e0493f595c9f9904c5e2e90e3a8d6bfd6449ceb061');
+    expect(DECISION_LOG_ANCHORS[1].hash).toBe('0xbb8203a6f5e1b2d85b62cc355ebc8fafb7f88b627fd889e308024b12ad22d375');
+    expect(DECISION_LOG_ANCHORS[2].hash).toBe('0xdd2dcd791d43abf412531d772127b7948ad6c139a79456ef7f4560a42ca7f1cc');
+    expect(DECISION_LOG_ANCHORS[0].anchorTx).toBe('0x1ec35d6ab1ff079957faa47742dc5b9c478b735c2edd4a6905ed2b1ed0b922b8');
+    expect(DECISION_LOG_ANCHORS[1].anchorTx).toBe('0x7e6cf5878f300bb614e4dae42139c2e9bb6f4bc95aac9cb36d7c1eca99149407');
+    expect(DECISION_LOG_ANCHORS[2].anchorTx).toBe('0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0');
+    expect(DECISION_LOG_ANCHORS[0].anchorBlock).toBe(10952800);
+    expect(DECISION_LOG_ANCHORS[1].anchorBlock).toBe(10952802);
+    expect(DECISION_LOG_ANCHORS[2].anchorBlock).toBe(10978331);
+  });
+
+  it('reads anchored()==true live via eth_call to the DecisionLog address', async () => {
+    const fetchFn = mockEvmCall();
+    vi.stubGlobal('fetch', fetchFn);
+    const rows = await fetchDecisionLogAnchors();
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.source).toBe('live');
+      expect(row.anchored).toBe(true);
+      expect(row.fetchedAt).toBeGreaterThan(0);
+    }
+    expect(rows[0].anchoredByLive).toBe('0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48');
+    expect(rows[2].anchoredByLive).toBe('0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0');
+    // Both selectors went to the contract, with the hash as the argument.
+    const calls = fetchFn.mock.calls.map((c) => JSON.parse(String((c[1] as { body?: string })?.body ?? '{}')));
+    expect(calls.length).toBe(6);
+    for (const call of calls) {
+      expect(call.method).toBe('eth_call');
+      expect(call.params[0].to).toBe(DECISION_LOG_ADDRESS);
+      expect(call.params[0].data).toMatch(/^0x(dd649146|95b29602)[0-9a-f]{64}$/);
+    }
+  });
+
+  it('reports anchored()==false live when the chain says the hash is not anchored', async () => {
+    vi.stubGlobal('fetch', mockEvmCall({ anchored: `0x${'00'.repeat(32)}` }));
+    const rows = await fetchDecisionLogAnchors();
+    expect(rows.every((r) => r.source === 'live')).toBe(true);
+    expect(rows.every((r) => r.anchored === false)).toBe(true);
+  });
+
+  it('falls back to the recorded values, tagged recorded, when the RPC fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
+    const rows = await fetchDecisionLogAnchors();
+    expect(rows).toHaveLength(3);
+    for (const [i, row] of rows.entries()) {
+      expect(row.source).toBe('recorded');
+      expect(row.anchored).toBe(true);
+      expect(row.anchoredByLive).toBe(DECISION_LOG_ANCHORS[i].anchoredBy);
+      expect(row.fetchedAt).toBeNull();
+    }
+  });
+
+  it('falls back to recorded when the RPC answers non-OK or malformed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 502, json: async () => ({}) }) as Response),
+    );
+    const rows = await fetchDecisionLogAnchors();
+    expect(rows.every((r) => r.source === 'recorded')).toBe(true);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ result: '0x' }) }) as Response),
+    );
+    const rows2 = await fetchDecisionLogAnchors();
+    expect(rows2.every((r) => r.source === 'recorded')).toBe(true);
+  });
+});
 
 describe('snapshot.json — recorded data honesty', () => {
   it('carries the recorded AI stats from 29 Nov 2026', () => {

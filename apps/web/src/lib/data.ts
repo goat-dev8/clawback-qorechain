@@ -269,6 +269,149 @@ export function grantRowToInput(
 }
 
 export const EXPLORER_TX = (hash: string) => `https://explore.qore.network/tx/${hash}`;
+export const EXPLORER_ADDRESS = (address: string) => `https://explore.qore.network/address/${address}?network=testnet`;
+
+/**
+ * DecisionLog — the on-chain anchor contract for Clawback decisions
+ * (contracts/DecisionLog.sol, Diana EVM chain 9800, deployed block
+ * 10952634, deploy tx 0x13e5e15d…, 1,679 bytes, byte-identical to the
+ * audited source). It holds no funds and grants no permissions; it
+ * only records that a decision hash existed, and who anchored it
+ * first (anchoredBy — the attribution mitigation for the permissionless
+ * first-write-wins anchor, QCAI ETH-001, by design).
+ *
+ * Until T-2 (29 Nov 2026) this address appeared nowhere on the site
+ * except a comment in lib/agent.ts — the dashboard showed the decision
+ * log as a sample entry only. Now the contract and its three live
+ * anchors are read on every visit (see fetchDecisionLogAnchors).
+ */
+export const DECISION_LOG_ADDRESS = '0xdd957eBb73FDE0697b1fAad938b777A3dab56b90';
+export const DECISION_LOG_DEPLOY_TX = '0x13e5e15dc2c62e42bf971ac7e7b178b6235d87666c94793e3596284c2ccbec2b';
+export const DECISION_LOG_DEPLOY_BLOCK = 10952634;
+/** Diana EVM JSON-RPC endpoint. */
+export const EVM_RPC_URL = 'https://evm-testnet.qore.host';
+
+/** One decision hash ever anchored on DecisionLog. The recorded
+    values come from contracts/anchor-p01.json, anchor-p02.json and
+    anchor-live-unblock.json — verified live 29 Nov 2026 (eth_call:
+    anchored() == true and anchoredBy() matches the recorded address
+    for all three). The second live cycle's revoke (A153118C…, height
+    10982398) is deliberately NOT in this list: it was never anchored
+    — the new owner had no EVM twin in use — and the pages say so
+    instead of hiding it. */
+export interface KnownDecisionLogAnchor {
+  /** Short label used on the pages. */
+  label: string;
+  /** Full decision hash (bytes32). */
+  hash: string;
+  /** The anchor() transaction on Diana EVM. */
+  anchorTx: string;
+  anchorBlock: number;
+  /** Who first anchored it, as recorded at anchor time. */
+  anchoredBy: string;
+}
+
+export const DECISION_LOG_ANCHORS: KnownDecisionLogAnchor[] = [
+  {
+    label: 'P0.1',
+    hash: '0xe181e81fa535cc7fda87b4e0493f595c9f9904c5e2e90e3a8d6bfd6449ceb061',
+    anchorTx: '0x1ec35d6ab1ff079957faa47742dc5b9c478b735c2edd4a6905ed2b1ed0b922b8',
+    anchorBlock: 10952800,
+    anchoredBy: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48',
+  },
+  {
+    label: 'P0.2',
+    hash: '0xbb8203a6f5e1b2d85b62cc355ebc8fafb7f88b627fd889e308024b12ad22d375',
+    anchorTx: '0x7e6cf5878f300bb614e4dae42139c2e9bb6f4bc95aac9cb36d7c1eca99149407',
+    anchorBlock: 10952802,
+    anchoredBy: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48',
+  },
+  {
+    label: 'live-unblock',
+    hash: '0xdd2dcd791d43abf412531d772127b7948ad6c139a79456ef7f4560a42ca7f1cc',
+    anchorTx: '0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0',
+    anchorBlock: 10978331,
+    anchoredBy: '0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0',
+  },
+];
+
+export interface DecisionLogAnchorStatus extends KnownDecisionLogAnchor {
+  /** Live anchored() read (true for all three recorded anchors). */
+  anchored: boolean;
+  /** Live anchoredBy() read; the recorded checksummed spelling when it matches. */
+  anchoredByLive: string;
+  /** 'live' when both eth_calls landed on this visit; 'recorded'
+      when the read failed and the page shows the recorded values. */
+  source: 'live' | 'recorded';
+  fetchedAt: number | null;
+}
+
+// Selectors from the compiled artifact (contracts/out/DecisionLog.sol/DecisionLog.json):
+// anchored(bytes32) = dd649146, anchoredBy(bytes32) = 95b29602.
+const ANCHORED_SELECTOR = 'dd649146';
+const ANCHORED_BY_SELECTOR = '95b29602';
+
+/** One eth_call against the Diana EVM RPC. Returns the raw 32-byte
+    result hex, or null on any failure (never throws — the caller
+    falls back to the recorded values instead). */
+async function evmCall(selector: string, hash: string, signal: AbortSignal): Promise<string | null> {
+  try {
+    const res = await fetch(EVM_RPC_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_call',
+        params: [{ to: DECISION_LOG_ADDRESS, data: `0x${selector}${hash.slice(2)}` }, 'latest'],
+      }),
+      signal,
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const result = typeof json?.result === 'string' ? json.result : null;
+    return result && /^0x[0-9a-fA-F]{64}$/.test(result) ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read DecisionLog live: anchored(hash) + anchoredBy(hash) for the
+ * three known hashes, via eth_call to the Diana EVM RPC. Per-entry
+ * fallback: when either call fails (or returns a malformed result),
+ * that entry shows the recorded values from contracts/anchor-*.json
+ * with source 'recorded' — never a live claim that never happened,
+ * never a blank. A live anchoredBy that matches the recorded address
+ * (case-insensitive) keeps the recorded checksummed spelling.
+ */
+export async function fetchDecisionLogAnchors(signal?: AbortSignal): Promise<DecisionLogAnchorStatus[]> {
+  const { signal: sig, clear } = withDefaultTimeout(signal);
+  try {
+    return await Promise.all(
+      DECISION_LOG_ANCHORS.map(async (known) => {
+        const fetchedAt = Date.now();
+        const [anchoredRaw, anchoredByRaw] = await Promise.all([
+          evmCall(ANCHORED_SELECTOR, known.hash, sig),
+          evmCall(ANCHORED_BY_SELECTOR, known.hash, sig),
+        ]);
+        if (anchoredRaw !== null && anchoredByRaw !== null) {
+          const liveBy = `0x${anchoredByRaw.slice(-40)}`;
+          return {
+            ...known,
+            anchored: anchoredRaw.slice(-2) !== '00',
+            anchoredByLive: liveBy.toLowerCase() === known.anchoredBy.toLowerCase() ? known.anchoredBy : liveBy,
+            source: 'live' as const,
+            fetchedAt,
+          };
+        }
+        return { ...known, anchored: true, anchoredByLive: known.anchoredBy, source: 'recorded' as const, fetchedAt: null };
+      }),
+    );
+  } finally {
+    clear();
+  }
+}
 
 /** One transaction read from the chain, decoded enough to check it. */
 export interface ChainTx {
