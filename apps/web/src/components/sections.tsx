@@ -100,7 +100,7 @@ export function Story({ steps }: { steps: StoryStep[] }) {
   );
   const bar = useTransform(scrollYProgress, [0, 1], [0, 1]);
   return (
-    <section ref={ref} className="cb-story" id="story" aria-label="How Clawback works">
+    <section ref={ref} className="cb-story scroll-mt-[96px]" id="story" aria-label="How Clawback works">
       <div className="cb-story__pin">
         <div className="mx-auto grid w-full max-w-[1200px] gap-10 px-[var(--cb-gut)] md:grid-cols-2">
           <div>
@@ -171,7 +171,7 @@ export function Shatter() {
   const scatter = useTransform(scrollYProgress, [0, 1], [0, 1]);
   const words = 'SendAuthorization · no limit · unknown grantee · still live'.split(' ');
   return (
-    <section ref={ref} id="scope" className="mx-auto max-w-[1200px] px-[var(--cb-gut)] py-24">
+    <section ref={ref} id="scope" className="mx-auto max-w-[1200px] scroll-mt-[96px] px-[var(--cb-gut)] py-24">
       <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
         Before: a grant that stays live. After: taken back.
       </h2>

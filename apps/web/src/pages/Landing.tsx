@@ -49,6 +49,19 @@ const CHECKS = [
   },
 ];
 
+/**
+ * Clawback's arc — deliberately NOT the shared template order:
+ *   1. Artefact hero (claw + 31 real bytes)
+ *   2. Proof first (one static list of real tx hashes — evidence before story)
+ *   3. Threat shatter (before/after)
+ *   4. Dark contrast stage (decision log + revoke diagram)
+ *   5. Chain context, one quiet sentence (was a 4-number grid)
+ *   6. Pinned scroll story (how it works, late in the page)
+ *   7. Checklist + CLI receipt
+ *   8. Expanding CTA + minimal footer
+ * The skeleton itself is Clawback-only: proof leads, the story comes late,
+ * and the stats are a sentence, not a number grid.
+ */
 export default function Landing() {
   const darkBg = useLazyBackground('/stage-bg.webp');
   const [stats, setStats] = useState<{ data: AiStats; source: 'live' | 'snapshot' }>({
@@ -75,9 +88,9 @@ export default function Landing() {
     <div id="top" className="bg-paper text-ink" data-testid="landing">
       <Nav
         links={[
-          ['How it works', '#story'],
-          ['Scope', '#scope'],
           ['Proof', '#proof'],
+          ['Scope', '#scope'],
+          ['How it works', '#story'],
           ['Verify', '#verify'],
         ]}
         appHref="/app"
@@ -126,43 +139,46 @@ export default function Landing() {
         </div>
       </header>
 
-      {/* 2 — Live big-number strip */}
-      <section className="border-y border-hairline bg-surface" aria-label="Chain AI statistics">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-6 px-[var(--cb-gut)] py-10 md:grid-cols-4">
-          {[
-            { label: 'Transactions routed', value: s.txs_routed },
-            { label: 'Transactions flagged', value: s.txs_flagged },
-            { label: 'Transactions rejected', value: s.txs_rejected },
-            { label: 'Contracts scored', value: s.contracts_scored },
-          ].map((c) => (
-            <div key={c.label}>
-              <p className="cb-num font-display text-[clamp(34px,4.5vw,52px)] font-black leading-none">
-                <Count to={c.value} />
-              </p>
-              <p className="mt-2 text-[15px] font-semibold">{c.label}</p>
-            </div>
-          ))}
+      {/* 2 — Proof first: one static list, each real hash exactly once */}
+      <section id="proof" className="scroll-mt-[96px] py-24">
+        <div className="mx-auto max-w-[1200px] px-[var(--cb-gut)]">
+          <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
+            The chain is live. Here are its records.
+          </h2>
+          <p className="mt-4 max-w-[640px] text-[17px] text-inksoft">
+            Real recent transactions from qorechain-diana testnet, captured 29 Nov 2026. These are
+            ordinary chain transactions — not Clawback revocations. No revoke transaction exists yet:
+            the agent probes are still running, and this page will say so until one lands.
+          </p>
+          <ul className="mt-10 grid gap-3 md:grid-cols-2" aria-label="Recent chain transactions">
+            {SNAPSHOT.recent_txs.map((t) => (
+              <li key={t.hash}>
+                <a
+                  href={EXPLORER_TX(t.hash)}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={t.hash}
+                  className="cb-mono flex min-h-[44px] items-center gap-3 rounded-[12px] border border-hairline bg-surface px-4 py-3 text-[13px] text-ink no-underline"
+                >
+                  <span className="shrink-0 text-claw">#{t.height}</span>
+                  <span className="min-w-0 flex-1 truncate">{t.hash.slice(0, 24)}…</span>
+                  <span className="shrink-0 text-kept">code {t.code}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="pt-6 text-[14px] text-inksoft">
+            <Tag kind="RECORDED" title="Read from GET /cosmos/tx/v1beta1/txs on 29 Nov 2026; full list in public/snapshot.json" />{' '}
+            Click any hash to open it in the explorer.
+          </p>
         </div>
-        <p className="mx-auto max-w-[1200px] px-[var(--cb-gut)] pb-6 text-[14px] text-inksoft">
-          {stats.source === 'live' ? (
-            <><Tag kind="LIVE" title="Fetched from the chain API on this visit" /> Live from the QoreChain AI module.</>
-          ) : (
-            <><Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} /> Recorded snapshot captured {SNAPSHOT.captured}. The page retries the live API every minute.</>
-          )}{' '}
-          Source: <a className="text-claw underline" href={SNAPSHOT.source} target="_blank" rel="noreferrer">api-testnet.qore.host/qorechain/ai/v1/stats</a>.
-          Rejected stays at 0 by design — the chain flags transactions but takes no action on them.
-          That gap is why Clawback exists. <Tag kind="RECORDED" title="Snapshot file: public/snapshot.json" />
-        </p>
       </section>
 
-      {/* 3 — Pinned scroll story */}
-      <Story steps={STORY_STEPS} />
-
-      {/* 4 — Threat shatter / scope */}
+      {/* 3 — Threat shatter / scope */}
       <Shatter />
 
-      {/* 5 — Dark contrast stage: decision log */}
-      <section ref={darkBg.ref} className="bg-dark py-24 text-white" data-dark id="log" style={darkBg.style}>
+      {/* 4 — Dark contrast stage: decision log */}
+      <section ref={darkBg.ref} className="scroll-mt-[96px] bg-dark py-24 text-white" data-dark id="log" style={darkBg.style}>
         <div className="mx-auto max-w-[1200px] px-[var(--cb-gut)]">
           <div className="grid gap-10 md:grid-cols-2">
             <div>
@@ -202,44 +218,31 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 6 — Proof wall: one static list, each real hash exactly once.
-          (The old dual marquee repeated every hash 4x in the DOM.) */}
-      <section id="proof" className="py-24">
-        <div className="mx-auto max-w-[1200px] px-[var(--cb-gut)]">
-          <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
-            The chain is live. Here are its records.
-          </h2>
-          <p className="mt-4 max-w-[640px] text-[17px] text-inksoft">
-            Real recent transactions from qorechain-diana testnet, captured 29 Nov 2026. These are
-            ordinary chain transactions — not Clawback revocations. No revoke transaction exists yet:
-            the agent probes are still running, and this page will say so until one lands.
-          </p>
-          <ul className="mt-10 grid gap-3 md:grid-cols-2" aria-label="Recent chain transactions">
-            {SNAPSHOT.recent_txs.map((t) => (
-              <li key={t.hash}>
-                <a
-                  href={EXPLORER_TX(t.hash)}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={t.hash}
-                  className="cb-mono flex min-h-[44px] items-center gap-3 rounded-[12px] border border-hairline bg-surface px-4 py-3 text-[13px] text-ink no-underline"
-                >
-                  <span className="shrink-0 text-claw">#{t.height}</span>
-                  <span className="min-w-0 flex-1 truncate">{t.hash.slice(0, 24)}…</span>
-                  <span className="shrink-0 text-kept">code {t.code}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="pt-6 text-[14px] text-inksoft">
-            <Tag kind="RECORDED" title="Read from GET /cosmos/tx/v1beta1/txs on 29 Nov 2026; full list in public/snapshot.json" />{' '}
-            Click any hash to open it in the explorer.
-          </p>
-        </div>
+      {/* 5 — Chain context, one quiet sentence (was a 4-number grid).
+          Same single live/snapshot state as the hero line — the numbers
+          always agree, because there is only one source. */}
+      <section className="border-y border-hairline bg-surface" aria-label="Chain AI statistics">
+        <p className="cb-num mx-auto max-w-[1200px] px-[var(--cb-gut)] py-6 text-[15px] leading-relaxed text-inksoft">
+          {stats.source === 'live' ? (
+            <><Tag kind="LIVE" title="Fetched from the chain API on this visit" /> Live from the QoreChain AI module.</>
+          ) : (
+            <><Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${SNAPSHOT.captured}`} /> Recorded snapshot captured {SNAPSHOT.captured}. The page retries the live API every minute.</>
+          )}{' '}
+          Chain AI: <strong className="text-ink"><Count to={s.txs_routed} /></strong> transactions routed ·{' '}
+          <strong className="text-ink"><Count to={s.txs_flagged} /></strong> flagged ·{' '}
+          <strong className="text-ink"><Count to={s.txs_rejected} /></strong> rejected ·{' '}
+          <strong className="text-ink"><Count to={s.contracts_scored} /></strong> contracts scored — the
+          chain reports flags; it does not act on them. Rejected stays at 0 by design — that gap
+          is why Clawback exists. Source:{' '}
+          <a className="text-claw underline" href={SNAPSHOT.source} target="_blank" rel="noreferrer">api-testnet.qore.host/qorechain/ai/v1/stats</a>.
+        </p>
       </section>
 
+      {/* 6 — Pinned scroll story (late in the arc, not second) */}
+      <Story steps={STORY_STEPS} />
+
       {/* 7 — Checklist & receipt */}
-      <section id="verify" className="mx-auto grid max-w-[1200px] gap-10 px-[var(--cb-gut)] pb-24 md:grid-cols-2">
+      <section id="verify" className="mx-auto grid max-w-[1200px] scroll-mt-[96px] gap-10 px-[var(--cb-gut)] pb-24 pt-24 md:grid-cols-2">
         <div>
           <h2 className="font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
             Verify it yourself.
