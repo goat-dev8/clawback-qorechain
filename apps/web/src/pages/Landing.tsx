@@ -56,7 +56,8 @@ const LOG_LINES = [
   '  "granter": "qore1owner",',
   '  "grantee": "qore1unknown",',
   '  "msg_type_url": "/cosmos.authz.v1beta1.MsgRevoke",',
-  '  "rule": "unknown-grantee"',
+  '  "rule": "unknown-grantee",',
+  '  "captured": "2026-11-29"',
   '}',
 ];
 
@@ -191,7 +192,11 @@ export default function Landing() {
               <div className="mt-4">
                 <Tag kind="RECORDED" title="Sample entry in public/snapshot.json; hash computed locally with SHA-256" />
                 <p className="mt-2 text-[14px] leading-relaxed text-white/70">
-                  Sample entry — recompute it from the JSON in <span className="cb-mono">public/snapshot.json</span>.
+                  Sample entry — recompute it: minify these six fields to one line, in this
+                  order, and SHA-256 it. The same entry is in <span className="cb-mono">public/snapshot.json</span>{' '}
+                  (<span className="cb-mono">decision_log_sample</span>) — hash that object minus
+                  its <span className="cb-mono">sha256</span> field and you get the same hash.
+                  The exact command is in the CLI receipt below.
                 </p>
               </div>
             </div>
@@ -307,7 +312,7 @@ export default function Landing() {
         </div>
         <div className="rounded-[16px] bg-dark p-5 text-white" data-dark>
           <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">CLI receipt · run these yourself</p>
-          <pre className="cb-mono mt-4 whitespace-pre-wrap text-[13px] leading-relaxed text-white/90">{`# AI stats (chain-reported)
+          <pre className="cb-mono mt-4 overflow-x-auto whitespace-pre text-[13px] leading-relaxed text-white/90">{`# AI stats (chain-reported)
 curl -s https://api-testnet.qore.host/qorechain/ai/v1/stats
 
 # Grants for an owner address
@@ -316,8 +321,8 @@ curl -s https://api-testnet.qore.host/cosmos/authz/v1beta1/grants/granter/<ADDRE
 # AI config: note anomaly_action is empty
 curl -s https://api-testnet.qore.host/qorechain/ai/v1/config
 
-# Decision-log sample hash
-sha256sum apps/web/public/snapshot.json`}</pre>
+# Decision-log sample hash: hash decision_log_sample minus sha256
+node -e "const {sha256,...e}=require('./apps/web/public/snapshot.json').decision_log_sample;console.log(require('crypto').createHash('sha256').update(JSON.stringify(e)).digest('hex'))"`}</pre>
           <p className="mt-4 text-[14px] text-white/70">
             Pass total: 4 checks, 0 hidden steps. The app never asks for a key or a mnemonic.
           </p>

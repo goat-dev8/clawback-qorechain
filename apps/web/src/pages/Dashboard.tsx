@@ -1485,14 +1485,21 @@ export default function Dashboard() {
             <span className="w-[144px] shrink-0 text-right"><Tag kind="RECORDED" title="Sample entry in public/snapshot.json" /></span>
           </div>
           <div className="mt-4 overflow-x-auto rounded-[16px] bg-dark p-5 text-white" data-dark>
-            <p className="cb-mono whitespace-pre-wrap text-[13px] leading-relaxed">{`decision: revoke
+            <p className="cb-mono whitespace-pre text-[13px] leading-relaxed">{`decision: revoke
+granter:  qore1owner
 grantee:  qore1unknown
+msg_type:  /cosmos.authz.v1beta1.MsgRevoke
 rule:      unknown-grantee
+captured:  2026-11-29
 sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p>
             <a className="cb-mono mt-3 inline-block min-h-[44px] py-2 text-[13px] text-white underline" href={EXPLORER_TX(SNAPSHOT.recent_txs[0].hash)} target="_blank" rel="noreferrer">
               Latest chain record: {SNAPSHOT.recent_txs[0].hash.slice(0, 24)}… (height {SNAPSHOT.recent_txs[0].height})
             </a>
           </div>
+          <p className="mt-3 text-[14px] text-inksoft">
+            Recompute it: minify the six fields above, in this order, and SHA-256 them — the
+            landing page’s CLI receipt shows the exact command.
+          </p>
           <p className="mt-3 text-[14px] text-inksoft">
             First real revoke on testnet (probe run, 29 Nov 2026):{' '}
             <a className="cb-mono text-claw underline" href={EXPLORER_TX('ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE')} target="_blank" rel="noreferrer">

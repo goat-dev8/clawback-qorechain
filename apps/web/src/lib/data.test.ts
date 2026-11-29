@@ -4,10 +4,10 @@ import { MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT, formatCaptured, format
 
 describe('snapshot.json — recorded data honesty', () => {
   it('carries the recorded AI stats from 29 Nov 2026', () => {
-    // Re-captured live 29 Nov 2026 08:00 EET; update these if the
+    // Re-captured live 29 Nov 2026 20:21 EET; update these if the
     // snapshot is re-captured again — the numbers must match the file.
-    expect(SNAPSHOT.stats.txs_routed).toBe(89644);
-    expect(SNAPSHOT.stats.txs_flagged).toBe(850);
+    expect(SNAPSHOT.stats.txs_routed).toBe(97876);
+    expect(SNAPSHOT.stats.txs_flagged).toBe(874);
     expect(SNAPSHOT.stats.txs_rejected).toBe(0);
     expect(SNAPSHOT.captured).toContain('2026-11-29');
   });
@@ -30,17 +30,23 @@ describe('snapshot.json — recorded data honesty', () => {
     expect(SNAPSHOT.recent_txs_note).toMatch(/not Clawback revocations/i);
   });
 
-  it('decision-log sample hash matches SHA-256 of the sample entry', () => {
-    const entry = {
-      decision: 'revoke',
-      granter: 'qore1owner',
-      grantee: 'qore1unknown',
-      msg_type_url: '/cosmos.authz.v1beta1.MsgRevoke',
-      rule: 'unknown-grantee',
-      captured: '2026-11-29',
-    };
+  it('decision-log sample hash reproduces from the file object itself', () => {
+    // D7 (harsh QA 29 Nov 2026): the hash only reproduced from one
+    // undocumented 6-field form, while the file object carried a
+    // `note` field that is not part of the hash. Now the file object
+    // IS the hashed entry (plus sha256): hashing it minus sha256,
+    // with its keys in file order, gives the recorded hash.
+    const { sha256, ...entry } = SNAPSHOT.decision_log_sample as { sha256: string; [k: string]: unknown };
+    expect(Object.keys(entry)).toEqual([
+      'decision',
+      'granter',
+      'grantee',
+      'msg_type_url',
+      'rule',
+      'captured',
+    ]);
     const hash = createHash('sha256').update(JSON.stringify(entry)).digest('hex');
-    expect(hash).toBe(SNAPSHOT.decision_log_sample.sha256 as string);
+    expect(hash).toBe(sha256);
   });
 });
 
