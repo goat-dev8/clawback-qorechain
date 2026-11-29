@@ -138,11 +138,11 @@ describe('fetchConnectedGrants + rules verdict (mocked REST)', () => {
     expect(verdict.decision).toBe('revoke');
     expect(verdict.hits.map((h) => h.rule)).toContain('unknown-grantee');
 
-    // Feegrants are GATED (probe D passed 29 Nov 2026, code
-    // re-enablement pending): read-only, on hold —
-    // never a revoke proposal, whatever the grantee.
+    // Feegrants are revoke candidates on the same conditions as authz
+    // grants since the W-1 re-enablement (29 Nov 2026): this unknown
+    // grantee's allowance is a revoke proposal, not read-only.
     const feeVerdict = decideGrant(grantRowToInput(feegrants[0], 'feegrant'), DEFAULT_POLICY);
-    expect(feeVerdict.decision).toBe('hold');
-    expect(feeVerdict.hits.map((h) => h.rule)).toContain('feegrant-suspended');
+    expect(feeVerdict.decision).toBe('revoke');
+    expect(feeVerdict.hits.map((h) => h.rule)).toContain('unknown-grantee');
   });
 });

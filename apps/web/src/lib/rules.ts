@@ -32,14 +32,14 @@ export interface OwnerPolicy {
 export type Decision = 'keep' | 'revoke' | 'hold';
 
 /**
- * 'hold' is the feegrant state: probe D PASSED 29 Nov 2026 (grant
- * 084B728B… / revoke A65CFF0A…, both code 0), so the feegrant
- * grant/revoke path works from QoreX — but Clawback still does not
- * submit feegrant revokes itself: the code re-enablement
- * (agentRevokeFeegrant + the rules/watch gates) is pending. Until it
- * lands, a feegrant is shown read-only with this verdict — never keep
- * (it is not approved) and never revoke (Clawback does not revoke
- * feegrants while gated).
+ * 'hold' is the human-review state for a feegrant to an allow-listed
+ * grantee: the watcher never auto-revokes a trusted party's fee
+ * allowance. Since the W-1 re-enablement (29 Nov 2026) every other
+ * feegrant follows the same rules as an authz grant — unknown grantee
+ * or a limit above the cap is a revoke candidate, and the watcher
+ * submits MsgExec{MsgRevokeAllowance} itself. Before W-1 every
+ * feegrant was held read-only (probe D had passed, code re-enablement
+ * pending); that suspension is lifted.
  */
 
 export interface RuleHit {
@@ -69,9 +69,11 @@ const REVOKE_ALLOWANCE_MSG = '/cosmos.feegrant.v1beta1.MsgRevokeAllowance';
  */
 const AGENT_OWN_MSGS: readonly string[] = [REVOKE_MSG, REVOKE_ALLOWANCE_MSG];
 
-/** The one message type the agent itself is authorised for. */
+/** The message types the agent itself is authorised for: revoke an
+ * authz grant (MsgRevoke) and revoke a feegrant allowance
+ * (MsgRevokeAllowance — re-enabled 29 Nov 2026, W-1). */
 export function isAgentRevocable(msgTypeUrl: string | undefined): boolean {
-  return msgTypeUrl === REVOKE_MSG;
+  return msgTypeUrl === REVOKE_MSG || msgTypeUrl === REVOKE_ALLOWANCE_MSG;
 }
 
 /**
@@ -103,25 +105,6 @@ export function isAgentOwnGrant(grant: GrantInput): boolean {
 }
 
 export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Date()): RuleOutcome {
-  // GATED, not unknown: probe D passed 29 Nov 2026 (grant 084B728B… /
-  // revoke A65CFF0A…), but Clawback still does not submit feegrant
-  // revokes — code re-enablement is pending. Feegrants are read-only
-  // on this page — no revoke is proposed, whatever the rules would
-  // otherwise say.
-  if (grant.kind === 'feegrant') {
-    return {
-      decision: 'hold',
-      hits: [
-        {
-          rule: 'feegrant-suspended',
-          reason: 'Feegrant revokes are not re-enabled yet — probe D passed 29 Nov 2026, but Clawback still does not submit feegrant revokes, so the grant is shown read-only.',
-        },
-      ],
-    };
-  }
-
-  const hits: RuleHit[] = [];
-
   if (grant.expiration && new Date(grant.expiration).getTime() <= now.getTime()) {
     return {
       decision: 'revoke',
@@ -144,6 +127,24 @@ export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Da
       ],
     };
   }
+
+  // W-1 (29 Nov 2026): feegrants are revoke candidates on the same
+  // conditions as authz grants (unknown grantee / large limit, below)
+  // — except an allow-listed grantee's allowance still goes to human
+  // review ('hold'), never auto-revoke.
+  if (grant.kind === 'feegrant' && policy.allowList.includes(grant.grantee)) {
+    return {
+      decision: 'hold',
+      hits: [
+        {
+          rule: 'feegrant-allowlisted',
+          reason: `Grantee ${grant.grantee} is on the owner's allow-list, so this fee allowance goes to human review instead of auto-revoke.`,
+        },
+      ],
+    };
+  }
+
+  const hits: RuleHit[] = [];
 
   if (!policy.allowList.includes(grant.grantee)) {
     hits.push({
@@ -172,7 +173,7 @@ export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Da
 /** Plain-English summary of a decision (deterministic; the LLM rewords this, never replaces it). */
 export function explainDecision(grant: GrantInput, outcome: RuleOutcome): string {
   if (outcome.decision === 'hold') {
-    return `On hold: ${grant.kind} grant to ${grant.grantee} is shown read-only — feegrant revokes are not re-enabled yet (probe D passed 29 Nov 2026, code re-enablement pending), so Clawback does not revoke it.`;
+    return `On hold: ${grant.kind} grant to ${grant.grantee} is allow-listed, so it goes to human review instead of auto-revoke.`;
   }
   if (outcome.decision === 'keep') {
     if (outcome.hits.some((h) => h.rule === 'agent-own-grant')) {

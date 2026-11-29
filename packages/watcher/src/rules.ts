@@ -202,9 +202,10 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
     risk += 30;
   }
 
-  // R-FEEGRANT-LARGE — a feegrant allowance above the threshold.
-  // Informational only while suspended (see R-FEEGRANT-SUSPENDED): the
-  // hit is recorded, but it can never drive a revoke.
+  // R-FEEGRANT-LARGE — a feegrant allowance above the threshold. It is
+  // recorded alongside R-UNKNOWN (any non-allow-listed grantee already
+  // trips that rule), so it documents the size of the allowance rather
+  // than driving the decision on its own.
   if (grant.kind === "feegrant" && max !== null && max > ctx.limitUqor) {
     hits.push({
       id: "R-FEEGRANT-LARGE",
@@ -216,22 +217,12 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
     risk += 20;
   }
 
-  // R-FEEGRANT-SUSPENDED — probe D PASSED 29 Nov 2026 (grant
-  // 084B728B… / revoke A65CFF0A…), so the feegrant grant/revoke path
-  // works from QoreX — but Clawback still does not submit feegrant
-  // revokes: the code re-enablement is pending. No feegrant is ever a
-  // revoke candidate: it goes to human review and the agent never
-  // submits MsgExec{MsgRevokeAllowance}. P0.2 proved the agent-side
-  // revoke twice via the SDK (latest tx 8DF45874…, height 10952704,
-  // redeploy run 29 Nov 2026), but the feature is gated on the
-  // re-enablement, not on those runs.
-  if (grant.kind === "feegrant") {
-    hits.push({
-      id: "R-FEEGRANT-SUSPENDED",
-      summary: "Feegrant revokes are not re-enabled yet — probe D passed 29 Nov 2026, but Clawback still does not submit feegrant revokes; this allowance is shown read-only and is not revoked.",
-    });
-    reasons.push("Feegrant revokes are not re-enabled yet — probe D passed 29 Nov 2026, but the code re-enablement is pending, so this allowance is left alone and flagged for a human.");
-  }
+  // R-FEEGRANT-LARGE is recorded above. The old R-FEEGRANT-SUSPENDED
+  // rule (always "review", never revoke) was REMOVED 29 Nov 2026 (W-1):
+  // probe D passed that morning and the raw agent-side revoke was proven
+  // twice, so feegrants are now revoke candidates on the same conditions
+  // as authz grants (see the decision block below). An allow-listed
+  // grantee's allowance still goes to human review, never auto-revoke.
 
   // R-AI-FLAGGED — the chain's own AI module flagged a tx touching this grant.
   // The flag is aggregate chain output, not proof of wrongdoing; it escalates.
@@ -311,9 +302,20 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
 
   let decision: Decision;
   if (grant.kind === "feegrant") {
-    // Suspension wins over every other rule, including expiry cleanup:
-    // a feegrant is never auto-revoked while the re-enablement is pending.
-    decision = "review";
+    // W-1 re-enablement (29 Nov 2026): a feegrant follows the same
+    // revoke conditions as an authz grant — unknown grantee or large
+    // limit (both in `candidate`) — EXCEPT an allow-listed grantee's
+    // allowance still goes to human review instead of auto-revoke.
+    // Expiry still beats the allow-list: a dead allowance is cleanup.
+    if (allowlisted && expired) {
+      decision = "revoke";
+    } else if (allowlisted) {
+      decision = "review";
+    } else if (candidate) {
+      decision = "revoke";
+    } else {
+      decision = "keep";
+    }
   } else if (allowlisted && grant.aiFlagged) {
     // Never auto-revoke an allow-listed grant; a human decides.
     decision = "review";
@@ -332,10 +334,8 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
 }
 
 /** The message type the agent revokes with for a given grant.
- * NOTE: the feegrant arm is still GATED (probe D passed 29 Nov 2026,
- * code re-enablement pending) — the watcher never calls it (see
- * watch.ts guard + signer.ts). Kept as a pure mapping so re-enabling
- * is one edit, not a redesign. */
+ * Feegrants revoke with MsgRevokeAllowance (re-enabled 29 Nov 2026,
+ * W-1 — the watcher submits it via agentRevokeFeegrant). */
 export function revokeMsgTypeUrl(grant: GrantView): string {
   return grant.kind === "feegrant" ? MSG_REVOKE_ALLOWANCE : "/cosmos.authz.v1beta1.MsgRevoke";
 }

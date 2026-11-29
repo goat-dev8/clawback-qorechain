@@ -71,11 +71,12 @@ export function templateSummary(grant: GrantView, ev: RuleEvaluation): string {
     );
   }
   if (ev.decision === "review") {
-    if (ev.rulesHit.some((h) => h.id === "R-FEEGRANT-SUSPENDED")) {
+    if (grant.kind === "feegrant") {
+      // W-1 (29 Nov 2026): an allow-listed grantee's fee allowance goes
+      // to human review instead of auto-revoke.
       return (
         `This grant lets ${who} ${what}.${limit}${expiry} ` +
-        `Feegrant revokes are not re-enabled yet — probe D passed 29 Nov 2026, but the code re-enablement is pending, so Clawback will not revoke this allowance on its own. ` +
-        `It is shown read-only — please review it yourself.`
+        `${who} is on your allow-list, so Clawback will not revoke this fee allowance on its own — please review it yourself.`
       );
     }
     if (ev.rulesHit.some((h) => h.id === "R-AGENT-GRANT")) {

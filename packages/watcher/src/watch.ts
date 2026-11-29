@@ -8,7 +8,7 @@
 import type { WatcherConfig } from "./config.js";
 import { explainGrant } from "./explainer.js";
 import { scanOnce } from "./indexer.js";
-import { agentRevokeGrant, type AgentConnection } from "./signer.js";
+import { agentRevokeFeegrant, agentRevokeGrant, type AgentConnection } from "./signer.js";
 import { buildDecisionEntry, grantKey, Store, type DecisionEntry } from "./store.js";
 import type { GrantView } from "./rules.js";
 
@@ -69,25 +69,6 @@ export async function runScanPass(
     });
 
     if (explanation.evaluation.decision === "revoke" && agent) {
-      if (grant.kind === "feegrant") {
-        // Defense in depth: feegrant revokes are still GATED — probe D
-        // passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…), but
-        // the code re-enablement is pending. The rules already return
-        // "review" for feegrants, so this should never fire — but if the
-        // rules ever change, no MsgExec{MsgRevokeAllowance} is submitted
-        // from here. Log the hold and keep watching.
-        const held = buildDecisionEntry({
-          ...entry,
-          decision: "review",
-          explanation:
-            entry.explanation +
-            " GATED: feegrant revokes are not re-enabled yet — probe D passed, but the code re-enablement is pending, so the allowance is left live and flagged for a human.",
-          txHash: null,
-        });
-        await store.appendDecision(held);
-        decisions.push(held);
-        continue;
-      }
       if (alreadyRevoked.has(key)) {
         const dup = buildDecisionEntry({
           owner: cfg.owner,
@@ -109,15 +90,18 @@ export async function runScanPass(
         continue;
       }
       try {
-        // Only authz grants reach here: feegrants are held above
-        // (gated pending code re-enablement) and never submitted.
-        const result = await agentRevokeGrant(
-          agent,
-          cfg.owner,
-          grant.grantee,
-          grant.msgTypeUrl,
-          entry.hash,
-        );
+        // Feegrants revoke with MsgExec{MsgRevokeAllowance} (re-enabled
+        // 29 Nov 2026, W-1); authz grants with MsgExec{MsgRevoke}.
+        const result =
+          grant.kind === "feegrant"
+            ? await agentRevokeFeegrant(agent, cfg.owner, grant.grantee, entry.hash)
+            : await agentRevokeGrant(
+                agent,
+                cfg.owner,
+                grant.grantee,
+                grant.msgTypeUrl,
+                entry.hash,
+              );
         const txHash = result.transactionHash;
         entry.txHash = txHash;
         revokesSubmitted.push({ grantee: grant.grantee, msgTypeUrl: grant.msgTypeUrl, txHash });

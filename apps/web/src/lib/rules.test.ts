@@ -33,18 +33,20 @@ describe('decideGrant — rules engine', () => {
     expect(out.hits[0].rule).toBe('expired-grant');
   });
 
-  it('holds a feegrant to an allow-listed grantee — suspended, not kept', () => {
+  it('holds a feegrant to an allow-listed grantee — human review, never auto-revoke (W-1)', () => {
     const g: GrantInput = { kind: 'feegrant', grantee: 'qore1legit' };
     const out = decideGrant(g, policy);
     expect(out.decision).toBe('hold');
-    expect(out.hits.map((h) => h.rule)).toContain('feegrant-suspended');
+    expect(out.hits.map((h) => h.rule)).toContain('feegrant-allowlisted');
   });
 
-  it('holds a feegrant to an unknown grantee — suspended, never a revoke proposal', () => {
-    const g: GrantInput = { kind: 'feegrant', grantee: 'qore1unknown' };
+  it('revokes a feegrant to an unknown grantee — re-enabled (W-1), same conditions as authz grants', () => {
+    const g: GrantInput = { kind: 'feegrant', grantee: 'qore1unknown', limitUqor: 500_000_000 };
     const out = decideGrant(g, policy);
-    expect(out.decision).toBe('hold');
-    expect(explainDecision(g, out)).toContain('On hold');
+    expect(out.decision).toBe('revoke');
+    expect(out.hits.map((h) => h.rule)).toContain('unknown-grantee');
+    expect(out.hits.map((h) => h.rule)).toContain('large-limit');
+    expect(explainDecision(g, out)).toContain('Revoked');
   });
 
   it('keeps a grant with no limit stated when the grantee is allow-listed', () => {
@@ -140,8 +142,9 @@ describe('C-1 — the agent never revokes its own install grant', () => {
 });
 
 describe('isAgentRevocable — agent authority', () => {
-  it('only MsgRevoke is revocable by the agent', () => {
+  it('MsgRevoke and MsgRevokeAllowance are revocable by the agent (W-1)', () => {
     expect(isAgentRevocable('/cosmos.authz.v1beta1.MsgRevoke')).toBe(true);
+    expect(isAgentRevocable('/cosmos.feegrant.v1beta1.MsgRevokeAllowance')).toBe(true);
     expect(isAgentRevocable('/cosmos.bank.v1beta1.MsgSend')).toBe(false);
     expect(isAgentRevocable(undefined)).toBe(false);
   });

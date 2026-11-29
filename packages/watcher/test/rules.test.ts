@@ -65,7 +65,7 @@ describe("rules engine table", () => {
     expect(ev.rulesHit.map((h) => h.id)).toContain("R-GENERIC-EXEC");
   });
 
-  it("holds a large feegrant allowance for human review — gated (probe D passed), never auto-revoked", () => {
+  it("revokes a large feegrant allowance to an unknown grantee — re-enabled (W-1, 29 Nov 2026), same conditions as authz grants", () => {
     const ev = evaluateGrant(
       grant({
         kind: "feegrant",
@@ -75,9 +75,26 @@ describe("rules engine table", () => {
       }),
       ctx,
     );
-    expect(ev.decision).toBe("review");
+    expect(ev.decision).toBe("revoke");
     expect(ev.rulesHit.map((h) => h.id)).toContain("R-FEEGRANT-LARGE");
-    expect(ev.rulesHit.map((h) => h.id)).toContain("R-FEEGRANT-SUSPENDED");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-UNKNOWN");
+    expect(ev.rulesHit.map((h) => h.id)).not.toContain("R-FEEGRANT-SUSPENDED");
+  });
+
+  it("sends an allow-listed grantee's feegrant to human review, never auto-revoke", () => {
+    const ev = evaluateGrant(
+      grant({
+        kind: "feegrant",
+        grantee: FRIEND,
+        msgTypeUrl: "/cosmos.feegrant.v1beta1.MsgGrantAllowance",
+        authorizationType: "/cosmos.feegrant.v1beta1.BasicAllowance",
+        spendLimit: [{ denom: "uqor", amount: "2000000" }],
+      }),
+      ctx,
+    );
+    expect(ev.decision).toBe("review");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-ALLOWLIST");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-FEEGRANT-LARGE");
   });
 
   it("sends an allow-listed grant with an AI flag to human review, never auto-revoke", () => {

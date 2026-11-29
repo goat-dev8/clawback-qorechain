@@ -10,7 +10,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { MsgRevoke } from "cosmjs-types/cosmos/authz/v1beta1/tx";
-import { agentRevokeGrant, type AgentConnection } from "../src/signer.js";
+import { MsgRevokeAllowance } from "cosmjs-types/cosmos/feegrant/v1beta1/tx";
+import { agentRevokeFeegrant, agentRevokeGrant, type AgentConnection } from "../src/signer.js";
 
 const OWNER = "qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp";
 const AGENT = "qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9";
@@ -56,6 +57,29 @@ describe("agentRevokeGrant nested encoding", () => {
     expect(decoded.granter).toBe(OWNER);
     expect(decoded.grantee).toBe(STRANGER);
     expect(decoded.msgTypeUrl).toBe(MSG_SEND);
+    expect(seen[0].memo).toBe("clawback:abcdef0123456789");
+  });
+});
+
+describe("agentRevokeFeegrant nested encoding (W-1, 29 Nov 2026)", () => {
+  it("nests a protobuf-encoded MsgRevokeAllowance (bytes, not a plain object)", async () => {
+    const { agent, seen } = fakeAgent();
+    await agentRevokeFeegrant(agent, OWNER, STRANGER, "abcdef0123456789deadbeef");
+    expect(seen).toHaveLength(1);
+    const [exec] = seen[0].msgs as Array<Record<string, unknown>>;
+    expect(exec.typeUrl).toBe("/cosmos.authz.v1beta1.MsgExec");
+    const execValue = exec.value as { grantee: string; msgs: Array<{ typeUrl: string; value: unknown }> };
+    expect(execValue.grantee).toBe(AGENT);
+    expect(execValue.msgs).toHaveLength(1);
+    const [inner] = execValue.msgs;
+    expect(inner.typeUrl).toBe("/cosmos.feegrant.v1beta1.MsgRevokeAllowance");
+    // Same regression as MsgRevoke: a plain object here encodes as empty
+    // bytes on chain and the chain refuses it.
+    expect(inner.value).toBeInstanceOf(Uint8Array);
+    expect((inner.value as Uint8Array).length).toBeGreaterThan(0);
+    const decoded = MsgRevokeAllowance.decode(inner.value as Uint8Array);
+    expect(decoded.granter).toBe(OWNER);
+    expect(decoded.grantee).toBe(STRANGER);
     expect(seen[0].memo).toBe("clawback:abcdef0123456789");
   });
 });

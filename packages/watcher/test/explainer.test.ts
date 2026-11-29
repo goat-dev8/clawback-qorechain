@@ -48,7 +48,7 @@ describe("explainer", () => {
     expect(ex.summary).toContain("will not revoke it on its own");
   });
 
-  it("writes a review summary for a feegrant — gated, never a revoke", async () => {
+  it("writes a revoke summary for an unknown grantee's feegrant — re-enabled (W-1)", async () => {
     const ex = await explainGrant(
       grant({
         kind: "feegrant",
@@ -58,11 +58,24 @@ describe("explainer", () => {
       }),
       cfg,
     );
+    expect(ex.evaluation.decision).toBe("revoke");
+    expect(ex.summary).toContain("will revoke");
+    expect(ex.summary).toContain("pay transaction fees");
+  });
+
+  it("writes a review summary for an allow-listed grantee's feegrant", async () => {
+    const ex = await explainGrant(
+      grant({
+        kind: "feegrant",
+        grantee: "qor1friend",
+        msgTypeUrl: "/cosmos.feegrant.v1beta1.MsgGrantAllowance",
+        authorizationType: "/cosmos.feegrant.v1beta1.BasicAllowance",
+        spendLimit: [{ denom: "uqor", amount: "2000000" }],
+      }),
+      cfg,
+    );
     expect(ex.evaluation.decision).toBe("review");
-    expect(ex.summary).toContain("probe D passed 29 Nov 2026");
-    expect(ex.summary).toContain("not re-enabled yet");
-    expect(ex.summary).toContain("read-only");
-    expect(ex.summary).not.toContain("will revoke");
+    expect(ex.summary).toContain("will not revoke this fee allowance on its own");
   });
 
   it("falls back to templates when the LLM endpoint fails", async () => {
