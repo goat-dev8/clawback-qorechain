@@ -99,7 +99,8 @@
       "/qorechain.pqc.v1.MsgClearEVMDelegation",
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
-    "explorer": "https://explore.qore.network/tx/D1983EF9FBD2B939CD43E51B2BD3E275BF7578FB2BC7119B2FEFE6E9EA79FE50"
+    "explorer": null,
+    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "error",
@@ -160,7 +161,8 @@
       "/qorechain.pqc.v1.MsgClearEVMDelegation",
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
-    "explorer": "https://explore.qore.network/tx/28DA5A0C22A736F32BB6483FC56B8CC1F6507AD3CCB98C78C8A5F74A64D1428D"
+    "explorer": null,
+    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "error",
@@ -234,7 +236,8 @@
       "/qorechain.pqc.v1.MsgClearEVMDelegation",
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
-    "explorer": "https://explore.qore.network/tx/B61AD8E4714810C30A1261D96EAAD5B38783658545A9CD74B55403624979C3BD"
+    "explorer": null,
+    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "grant-bad-send",
@@ -779,7 +782,8 @@
       "/qorechain.pqc.v1.MsgClearEVMDelegation",
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
-    "explorer": "https://explore.qore.network/tx/C777C6F0CDC56243F3EE98DD4CB69217BCB4039F081CC712B7AC0555F3163158"
+    "explorer": null,
+    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "grant-bad-send",
@@ -1156,7 +1160,8 @@
       "/qorechain.pqc.v1.MsgClearEVMDelegation",
       "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator"
     ],
-    "explorer": "https://explore.qore.network/tx/B8801B32D4A0BD3F40C711CDC9F6A726DDB5908194BFF210DBBEF201CCF27958"
+    "explorer": null,
+    "explorer_note": "CheckTx refusal (code 4) \u2014 the tx was never included in a block, so it has no explorer page. See PROBE_REPORT.md harness note 5."
   },
   {
     "step": "grant-bad-send",
