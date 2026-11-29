@@ -127,10 +127,11 @@ revokes itself when the rules say revoke — it revoked a stranger's
 10-QOR allowance live (`C184A33E…`, height 10986637, code 0,
 `revoke_feegrant` event), rules `R-UNKNOWN` + `R-LARGE-LIMIT` +
 `R-FEEGRANT-LARGE`. An allow-listed grantee's allowance still goes to
-human review, never auto-revoke. The dashboard copy still says
-"On hold" in places — the rules mirror already returns `revoke` for
-unknown-grantee feegrants; the remaining dashboard wording is a
-follow-up for the dashboard pass, not a code gate. Full run:
+human review, never auto-revoke. The dashboard copy now matches the
+live feature — commits `5877327` (dashboard) and `9489682`/`698998d`
+(landing) rewrote the old "On hold" wording; the rules mirror returns
+`revoke` for unknown-grantee feegrants, proven live by `C184A33E…`
+(height 10986637, code 0). Full run:
 `docs/EVIDENCE.md` §4 addendum.
 
 - The install grants `MsgRevoke` ONLY by default — an owner must
@@ -144,9 +145,11 @@ height 10945923) and redeploy run (tx
 `8DF458747DE27779D66BF71FC69FF51DB2E3DB0F3A91238BF2FB05954E3BFC6D`,
 height 10952704) — and probe D then proved the QoreX install flow
 for feegrants (grant `084B728B…`, revoke `A65CFF0A…`, 29 Nov 2026).
-The feature is still NOT a live feature: re-enable by restoring
-`agentRevokeFeegrant` and the rules/watch gates (the code
-re-enablement, not another probe).
+The feature IS live since W-1: `agentRevokeFeegrant` and the
+rules/watch gates were restored the same evening (29 Nov 2026), and
+the watcher proved it live by revoking a stranger's 10-QOR allowance
+(`C184A33E…`, height 10986637, code 0; post-revoke spend refused,
+code 38).
 
 ## Live lab stranger (TEAM)
 

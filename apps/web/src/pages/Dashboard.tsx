@@ -771,8 +771,9 @@ export default function Dashboard() {
               watches grants where you are the granter and revokes the ones that break
               your rules. The install grants it exactly one authorisation — revoke. The live
               agent also holds a second grant, MsgRevokeAllowance, from the live-unblock
-              owner (see the install card below); the watcher never uses it, and the agent
-              can never spend.
+              owner (see the install card below); the watcher uses it to revoke feegrant
+              allowances that break the rules — proven live 29 Nov 2026 (C184A33E…
+              height 10986637, code 0) — and the agent can never spend.
             </p>
             <p className="mt-3 max-w-[620px] text-[14px] text-inksoft">
               Scope: revokes authz grants and feegrant allowances that break
