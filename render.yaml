@@ -1,7 +1,7 @@
 # Demo watcher instance only (read-only unless an operator provisions an agent key).
 # This service never holds owner keys. The owner runs the agent on their own machine.
 services:
-  - type: web
+  - type: worker
     name: clawback-watcher-demo
     env: docker
     dockerfilePath: ./packages/watcher/Dockerfile
