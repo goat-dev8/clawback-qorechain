@@ -5,6 +5,8 @@
  * and never changes this decision.
  */
 
+import { AGENT_ADDRESS } from './agent';
+
 export type GrantKind = 'authz' | 'feegrant';
 
 export interface GrantInput {
@@ -58,6 +60,27 @@ export function isAgentRevocable(msgTypeUrl: string | undefined): boolean {
   return msgTypeUrl === REVOKE_MSG;
 }
 
+/**
+ * The agent's OWN install grant: GenericAuthorization for MsgRevoke,
+ * granted TO the agent (lib/agent.ts) so it can revoke for the owner.
+ * It is pre-allow-listed by the engine, not by the owner: if the rules
+ * flagged it as unknown-grantee, an agent following its own verdicts
+ * would revoke its own authorisation and stop working (C-1, found in
+ * real-wallet test loop 1, 29 Nov 2026 — the live dashboard showed
+ * "Verdict: Revoke — unknown-grantee" on the agent's own grant).
+ * The exemption is narrow on purpose: grantee must be the agent AND
+ * the message must be MsgRevoke. A grant to the agent for anything
+ * else (e.g. MsgSend) is NOT exempt. Expiry still beats the exemption
+ * (see decideGrant): a dead agent grant revokes as cleanup, and the
+ * owner can always remove it deliberately with Pause.
+ */
+export function isAgentOwnGrant(grant: GrantInput): boolean {
+  return (
+    grant.grantee.trim().toLowerCase() === AGENT_ADDRESS.toLowerCase() &&
+    grant.msgTypeUrl === REVOKE_MSG
+  );
+}
+
 export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Date()): RuleOutcome {
   // SUSPENDED pending probe D: feegrant grant/revoke is UNKNOWN (no
   // refusal list, no docs). Feegrants are read-only on this page — no
@@ -80,6 +103,22 @@ export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Da
     return {
       decision: 'revoke',
       hits: [{ rule: 'expired-grant', reason: 'Grant has expired; it can be revoked to keep the list clean.' }],
+    };
+  }
+
+  // C-1: the agent's own install grant is pre-allow-listed — it is
+  // never a revoke candidate while it is live (see isAgentOwnGrant).
+  // This check sits AFTER the expiry return above, so an expired
+  // agent grant still revokes as cleanup.
+  if (isAgentOwnGrant(grant)) {
+    return {
+      decision: 'keep',
+      hits: [
+        {
+          rule: 'agent-own-grant',
+          reason: `This is the agent's own install grant — the GenericAuthorization for MsgRevoke you gave the agent (${AGENT_ADDRESS}) so it can revoke for you. It is pre-allow-listed: revoking it would stop the agent. Use Pause to remove it deliberately.`,
+        },
+      ],
     };
   }
 
@@ -113,6 +152,9 @@ export function explainDecision(grant: GrantInput, outcome: RuleOutcome): string
     return `On hold: ${grant.kind} grant to ${grant.grantee} is shown read-only — feegrant revokes are suspended until probe D passes, so Clawback does not revoke it.`;
   }
   if (outcome.decision === 'keep') {
+    if (outcome.hits.some((h) => h.rule === 'agent-own-grant')) {
+      return `Kept: this is the agent's own install grant — pre-allow-listed so the agent can keep revoking for you. Revoking it would stop the agent; use Pause to remove it deliberately.`;
+    }
     return `Kept: ${grant.kind} grant to ${grant.grantee} matches the owner's policy.`;
   }
   const rules = outcome.hits.map((h) => h.rule).join(', ');

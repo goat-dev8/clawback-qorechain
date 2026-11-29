@@ -76,3 +76,12 @@ is the operator runbook for making all five pass live.
   plainly that the demo watcher watches no owner.
 - The stranger is never presented as a real attacker: it is the
   TEAM's own throwaway, labelled TEAM in every step.
+
+## Pass-2 revoke fixture (separate from this lab)
+
+Test loop 1 pass 2 revokes a deliberately-created risky grant that
+uses ONLY throwaway accounts — never the real owner's wallet as
+granter. Runbook + exact grant: `docs/PASS2_REVOKE_FIXTURE.md`
+(script `packages/watcher/src/pass2fixture.ts`, `npm run
+pass2-fixture`). The fixture is unfunded as of 29 Nov 2026; funding
+both throwaways (≥ 2 QOR each) is an open operator decision.

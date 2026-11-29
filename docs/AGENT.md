@@ -64,6 +64,24 @@ found — running in READ-ONLY mode`. The demo watcher on Render
   working) and labelled PROBE-GATED until probe C passes. The
   `MsgExec{MsgRevoke}` itself is proven on chain (P0.1 above).
 
+## The agent's own grant is pre-allow-listed (C-1)
+
+The rules engine exempts the agent's own install grant from revoke
+verdicts — in the watcher (`R-AGENT-GRANT`, `packages/watcher/src/rules.ts`)
+and on the dashboard (`agent-own-grant`, `apps/web/src/lib/rules.ts`).
+The exemption is narrow: grantee must be the agent AND the message
+must be `MsgRevoke`. A grant to the agent for anything else (e.g.
+`MsgSend`) is judged like any other grant. Expiry still beats the
+exemption: an expired agent grant revokes as cleanup, and an AI flag
+still escalates it to human review.
+
+Why: real-wallet test loop 1 (29 Nov 2026) found the dashboard showing
+the agent's own live install grant as "Verdict: Revoke —
+unknown-grantee", because no allow-list was set. An agent following
+its own verdicts would have revoked its own authorisation. The
+dashboard now reads "Verdict: Keep — the agent's own install grant"
+for it, and Pause is the deliberate way to remove it.
+
 ## Feegrant — SUSPENDED
 
 The feegrant grant/revoke path is UNKNOWN until probe D passes

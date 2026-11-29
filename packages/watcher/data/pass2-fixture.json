@@ -1,0 +1,37 @@
+{
+  "ranAt": "2026-11-29T09:42:50.359Z",
+  "chainId": "qorechain-diana",
+  "granter": "qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm",
+  "stranger": "qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm",
+  "agent": "qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug",
+  "funded": false,
+  "fundingNote": "Pass-2 fixture accounts are unfunded. Fund BOTH throwaway addresses with >= 2 QOR each (the stranger needs gas for pass 2's spend-refusal check) via the dashboard faucet (dashboard.qorechain.io/faucet, sign-in only) or from any funded testnet account, then re-run `npm run pass2-fixture`. Granter: qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm. Stranger: qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm. Keys are in data/pass2-fixture-keys.json (chmod 600, gitignored); only the addresses are printed here. The user's real wallet is never the funder unless the operator decides so explicitly — that decision is open, not made here.",
+  "rulesCheck": {
+    "agentGrant": "keep (R-AGENT-GRANT)",
+    "strangerGrant": "revoke (R-UNKNOWN, R-LARGE-LIMIT)"
+  },
+  "realOwnerGrantUntouched": null,
+  "steps": [
+    {
+      "name": "rules-check",
+      "ok": true,
+      "detail": "Agent grant -> keep (R-AGENT-GRANT); stranger grant -> revoke (R-UNKNOWN, R-LARGE-LIMIT)."
+    },
+    {
+      "name": "funding",
+      "ok": false,
+      "detail": "Pass-2 fixture accounts are unfunded. Fund BOTH throwaway addresses with >= 2 QOR each (the stranger needs gas for pass 2's spend-refusal check) via the dashboard faucet (dashboard.qorechain.io/faucet, sign-in only) or from any funded testnet account, then re-run `npm run pass2-fixture`. Granter: qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm. Stranger: qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm. Keys are in data/pass2-fixture-keys.json (chmod 600, gitignored); only the addresses are printed here. The user's real wallet is never the funder unless the operator decides so explicitly — that decision is open, not made here."
+    }
+  ],
+  "pass2": {
+    "watcherCommand": "CLAWBACK_OWNER=qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm CLAWBACK_AGENT_KEY=data/keys/agent.json npx tsx src/cli.ts watch --owner qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm",
+    "dashboardLookup": "Paste qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm into the /app grants lookup: the stranger grant reads Verdict: Revoke, the agent's own grant reads Verdict: Keep.",
+    "expectedEvidence": [
+      "Watcher flags the stranger grant (revoke: R-UNKNOWN, R-LARGE-LIMIT) and keeps the agent's own grant (keep: R-AGENT-GRANT). The dashboard shows the same stranger grant as Revoke (unknown-grantee, send-to-unknown).",
+      "Agent submits MsgExec{MsgRevoke} for the stranger grant; tx returns code 0.",
+      "GET /cosmos/authz/v1beta1/grants/granter/<test granter> no longer lists the stranger grant.",
+      "Stranger spend under the revoked grant is refused on chain (authorization not found, code 2).",
+      "The agent's own install grant for the real owner is untouched (still expiring 2026-12-06T09:21:16Z)."
+    ]
+  }
+}

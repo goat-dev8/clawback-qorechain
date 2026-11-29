@@ -48,7 +48,12 @@ export async function runScanPass(
     state.seenGrants[key] = firstSeen;
     const viewed: GrantView = { ...grant, firstSeen };
 
-    const explanation = await explainGrant(viewed, cfg);
+    // The connected agent's own address is passed through so the
+    // rules engine pre-allow-lists the agent's own install grant
+    // (R-AGENT-GRANT, C-1) — the agent must never revoke its own
+    // authorisation. In read-only mode (no agent connected) the
+    // engine falls back to the production agent address.
+    const explanation = await explainGrant(viewed, cfg, undefined, agent?.agentAddress);
     const entry = buildDecisionEntry({
       owner: cfg.owner,
       grantee: grant.grantee,

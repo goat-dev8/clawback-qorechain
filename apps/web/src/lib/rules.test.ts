@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decideGrant, explainDecision, isAgentRevocable, DEFAULT_POLICY, type GrantInput } from './rules';
+import { decideGrant, explainDecision, isAgentOwnGrant, isAgentRevocable, DEFAULT_POLICY, type GrantInput } from './rules';
+import { AGENT_ADDRESS } from './agent';
 
 const policy = { allowList: ['qore1legit'], largeLimitUqor: 100_000_000 };
 
@@ -71,6 +72,57 @@ describe('decideGrant — rules engine', () => {
     const out = decideGrant(g, policy);
     expect(explainDecision(g, out)).toContain('unknown-grantee');
     expect(explainDecision(g, out)).toContain('Revoked');
+  });
+});
+
+describe('C-1 — the agent never revokes its own install grant', () => {
+  // The exact live grant from real-wallet test loop 1 (29 Nov 2026):
+  // owner qor1h8zf7… granted the agent GenericAuthorization(MsgRevoke),
+  // expiring 2026-12-06T09:21:16Z. The dashboard showed it as
+  // "Verdict: Revoke — unknown-grantee" because no allow-list was set.
+  const agentGrant: GrantInput = {
+    kind: 'authz',
+    grantee: AGENT_ADDRESS,
+    msgTypeUrl: '/cosmos.authz.v1beta1.MsgRevoke',
+    expiration: '2026-12-06T09:21:16.476Z',
+  };
+
+  it('keeps the agent’s own live install grant — never a revoke candidate', () => {
+    const out = decideGrant(agentGrant, DEFAULT_POLICY, new Date('2026-11-29T12:00:00Z'));
+    expect(out.decision).toBe('keep');
+    expect(out.hits.map((h) => h.rule)).toEqual(['agent-own-grant']);
+    expect(out.hits.map((h) => h.rule)).not.toContain('unknown-grantee');
+    expect(isAgentOwnGrant(agentGrant)).toBe(true);
+    expect(explainDecision(agentGrant, out)).toContain('pre-allow-listed');
+  });
+
+  it('matches the agent address case-insensitively', () => {
+    const g: GrantInput = { ...agentGrant, grantee: AGENT_ADDRESS.toUpperCase() };
+    expect(decideGrant(g, DEFAULT_POLICY, new Date('2026-11-29T12:00:00Z')).decision).toBe('keep');
+  });
+
+  it('does NOT exempt a MsgSend grant to the agent address', () => {
+    // The exemption is the install grant only: agent + MsgRevoke.
+    // If the agent somehow held a send authorisation, it is judged
+    // like any other grant.
+    const g: GrantInput = { ...agentGrant, msgTypeUrl: '/cosmos.bank.v1beta1.MsgSend', limitUqor: 100_000 };
+    expect(isAgentOwnGrant(g)).toBe(false);
+    const out = decideGrant(g, DEFAULT_POLICY, new Date('2026-11-29T12:00:00Z'));
+    expect(out.decision).toBe('revoke');
+    expect(out.hits.map((h) => h.rule)).toContain('unknown-grantee');
+  });
+
+  it('does NOT exempt another grantee’s MsgRevoke grant', () => {
+    const g: GrantInput = { ...agentGrant, grantee: 'qore1someoneelse' };
+    expect(isAgentOwnGrant(g)).toBe(false);
+    expect(decideGrant(g, DEFAULT_POLICY, new Date('2026-11-29T12:00:00Z')).decision).toBe('revoke');
+  });
+
+  it('an expired agent grant still revokes as cleanup (expiry beats the exemption)', () => {
+    const g: GrantInput = { ...agentGrant, expiration: '2026-11-28T00:00:00Z' };
+    const out = decideGrant(g, DEFAULT_POLICY, new Date('2026-11-29T12:00:00Z'));
+    expect(out.decision).toBe('revoke');
+    expect(out.hits.map((h) => h.rule)).toEqual(['expired-grant']);
   });
 });
 

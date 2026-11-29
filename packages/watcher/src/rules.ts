@@ -12,7 +12,7 @@
  *               logs it and does NOT auto-revoke an allow-listed grant.
  */
 
-import { formatQor, MSG_EXEC, MSG_REVOKE_ALLOWANCE, MSG_SEND } from "./config.js";
+import { AGENT_ADDRESS, formatQor, MSG_EXEC, MSG_REVOKE, MSG_REVOKE_ALLOWANCE, MSG_SEND } from "./config.js";
 
 export interface SpendLimit {
   denom: string;
@@ -59,6 +59,33 @@ export interface RuleContext {
   now?: Date;
   /** Revoke grants first seen longer ago than this (ms). Undefined = rule off. */
   maxAgeMs?: number;
+  /**
+   * Address of the agent account this watcher runs as (from its
+   * connected key). The agent's OWN install grant — GenericAuthorization
+   * for MsgRevoke granted TO this address — is pre-allow-listed (see
+   * isAgentOwnGrant). Undefined = fall back to the production agent
+   * address (AGENT_ADDRESS): read-only verdicts still show the
+   * installed agent's grant as kept.
+   */
+  agentAddress?: string;
+}
+
+/**
+ * The agent's OWN install grant: GenericAuthorization for MsgRevoke,
+ * granted TO the agent so it can revoke for the owner. Pre-allow-listed
+ * by the engine, not by the owner: if the rules flagged it as
+ * unknown-grantee, the agent would revoke its own authorisation and
+ * stop working (C-1, found in real-wallet test loop 1, 29 Nov 2026 —
+ * the live dashboard showed "Verdict: Revoke — unknown-grantee" on
+ * the agent's own grant). The exemption is narrow: grantee must be
+ * the agent AND the message must be MsgRevoke. A grant to the agent
+ * for anything else (e.g. MsgSend) is NOT exempt. Expiry still beats
+ * the exemption: a dead agent grant revokes as cleanup, and the owner
+ * can always remove it deliberately with Pause.
+ */
+export function isAgentOwnGrant(grant: GrantView, agentAddress?: string): boolean {
+  const agent = (agentAddress ?? AGENT_ADDRESS).trim().toLowerCase();
+  return grant.grantee.trim().toLowerCase() === agent && grant.msgTypeUrl === MSG_REVOKE;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -89,11 +116,25 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
   const reasons: string[] = [];
   let risk = 0;
 
-  const allowlisted = isAllowlisted(grant.grantee, ctx.allowlist);
+  const agentOwn = isAgentOwnGrant(grant, ctx.agentAddress);
+  const allowlisted = isAllowlisted(grant.grantee, ctx.allowlist) || agentOwn;
 
-  // R-ALLOWLIST — explicit owner trust. Wins over every rule except an AI flag,
-  // which escalates an allow-listed grant to human review instead of auto-revoke.
-  if (allowlisted) {
+  // R-AGENT-GRANT — the agent's own install grant. Pre-allow-listed
+  // (C-1): the agent must never revoke its own authorisation. It is
+  // treated as allow-listed from here on, so expiry still revokes it
+  // as cleanup and an AI flag still escalates it to human review —
+  // exactly like an owner-trusted grant.
+  if (agentOwn) {
+    hits.push({
+      id: "R-AGENT-GRANT",
+      summary: `Grantee ${grant.grantee} is the agent itself (install grant for ${MSG_REVOKE}); pre-allow-listed so the agent can keep revoking for the owner.`,
+    });
+    reasons.push(
+      "This is the agent's own install grant, so it is pre-allow-listed: revoking it would stop the agent. Use Pause to remove it deliberately.",
+    );
+  } else if (allowlisted) {
+    // R-ALLOWLIST — explicit owner trust. Wins over every rule except an AI flag,
+    // which escalates an allow-listed grant to human review instead of auto-revoke.
     hits.push({
       id: "R-ALLOWLIST",
       summary: `Grantee ${grant.grantee} is on the owner's allow-list.`,

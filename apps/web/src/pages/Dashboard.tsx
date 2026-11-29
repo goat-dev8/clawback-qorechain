@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EXPLORER_TX, SNAPSHOT, fetchConnectedGrants, fetchGrants, fetchLiveStats, fetchTxByHash, findAgentRevokeTx, formatUqor, formatCaptured, formatClockSeconds, getLiveFetchedAt, grantRowToInput, verifySpendRefusal, type AiStats, type AuthzGrantRow, type ConnectedGrants, type FeegrantRow } from '../lib/data';
-import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput, type OwnerPolicy } from '../lib/rules';
+import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput, type OwnerPolicy, type RuleOutcome } from '../lib/rules';
 import { AGENT_ADDRESS, AGENT_GRANT_MSG, AGENT_PROOF_HEIGHT, AGENT_PROOF_TX, INSTALL_EXPIRY_DAYS, LAB_GRANT_LIMIT_UQOR, LAB_STRANGER_ADDRESS } from '../lib/agent';
 import { InstallError, requestInstallInQorex, requestLabGrantInQorex, verifyAgentGrantLive } from '../lib/install';
 import { clearReconnectPreference, collectEip6963Providers, connectWallet, getNativeLane, pickWalletSource, refreshNativeAddress, silentReconnect, WalletError, type QorexWindow, type WalletConnection, type WalletSource } from '../lib/wallet';
@@ -41,6 +41,28 @@ const SOURCE_LABEL: Record<Exclude<WalletSource, 'none'>, string> = {
   'ethereum-fallback': 'Browser wallet (window.ethereum — not QoreX)',
 };
 
+/** One verdict line for a live grant row. The agent's own install
+ * grant gets its own wording (C-1, real-wallet test loop 1): it must
+ * never read "Revoke" — it is pre-allow-listed so the agent can keep
+ * revoking for the owner, and Pause is the deliberate way to remove it. */
+function GrantVerdictLine({ outcome }: { outcome: RuleOutcome }) {
+  const isAgentGrant = outcome.hits.some((h) => h.rule === 'agent-own-grant');
+  if (isAgentGrant) {
+    return (
+      <p className="mt-2 text-[15px]">
+        <strong>Verdict: Keep — the agent’s own install grant</strong>
+        <span className="text-inksoft"> — pre-allow-listed so the agent can keep revoking for you; use Pause to remove it deliberately. Rules hit: agent-own-grant.</span>
+      </p>
+    );
+  }
+  return (
+    <p className="mt-2 text-[15px]">
+      <strong>Verdict: {outcome.decision === 'keep' ? 'Keep' : 'Revoke'}</strong>
+      {outcome.hits.length > 0 && <span className="text-inksoft"> — rules hit: {outcome.hits.map((h) => h.rule).join(', ')}</span>}
+    </p>
+  );
+}
+
 /** Live grants + rules verdicts, shared by the QoreX panel and the
  * read-only browser identity panel: one rendering, one rule. */
 function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
@@ -56,11 +78,14 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
       <p className="mt-2 text-[14px] text-inksoft">
         {data.authz.length} live authz grant{data.authz.length === 1 ? '' : 's'} ·{' '}
         {data.feegrants.length} live feegrant{data.feegrants.length === 1 ? '' : 's'}.
-        Each verdict is computed by the rules engine from the live grant — no
-        allow-list is set on this page, so every grantee reads as unknown until
-        you list it. The agent only proposes revokes for authz grants;
-        feegrants are shown read-only, on hold until probe D passes. The agent
-        never signs from this page.
+        Each verdict is computed by the rules engine from the live grant. The
+        agent’s own install grant — the GenericAuthorization for MsgRevoke you
+        gave it so it can revoke for you — is pre-allow-listed and always reads
+        Keep while it is live: revoking it would stop the agent, so Pause is
+        the deliberate way to remove it. Every other grantee reads as unknown
+        until you list it, because no allow-list is set on this page. The agent
+        only proposes revokes for authz grants; feegrants are shown read-only,
+        on hold until probe D passes. The agent never signs from this page.
       </p>
       <ul className="mt-3 space-y-3">
         {data.authz.map((g: AuthzGrantRow, i: number) => {
@@ -72,7 +97,7 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
               {g.msgTypeUrl && <p className="cb-mono text-[14px]"><strong>msg:</strong> {g.msgTypeUrl}</p>}
               {g.spendLimitText && <p className="cb-mono text-[14px]"><strong>limit:</strong> {g.spendLimitText}</p>}
               {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
-              <p className="mt-2 text-[15px]"><strong>Verdict: {outcome.decision === 'keep' ? 'Keep' : 'Revoke'}</strong>{outcome.hits.length > 0 && <span className="text-inksoft"> — rules hit: {outcome.hits.map((h) => h.rule).join(', ')}</span>}</p>
+              <GrantVerdictLine outcome={outcome} />
             </li>
           );
         })}
@@ -1261,6 +1286,8 @@ export default function Dashboard() {
                   <p className="rounded-[12px] border border-hairline bg-surface p-4" role="status" data-testid="grants-summary">
                     <Tag kind="LIVE" /> {lookup.grants.length} live grant{lookup.grants.length === 1 ? '' : 's'} found — each is
                     active until revoked or expired. A revoked grant disappears from this list.
+                    Each grant below carries the rules engine’s verdict — the agent’s own install
+                    grant reads Keep (pre-allow-listed), every other unknown grantee reads Revoke.
                   </p>
                   <ul className="mt-3 space-y-3">
                     {lookup.grants.map((g, i) => (
@@ -1270,6 +1297,7 @@ export default function Dashboard() {
                         {g.msgTypeUrl && <p className="cb-mono text-[14px]"><strong>msg:</strong> {g.msgTypeUrl}</p>}
                         {g.spendLimitText && <p className="cb-mono text-[14px]"><strong>limit:</strong> {g.spendLimitText}</p>}
                         {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
+                        <GrantVerdictLine outcome={decideGrant(grantRowToInput(g, 'authz'), DEFAULT_POLICY)} />
                       </li>
                     ))}
                   </ul>

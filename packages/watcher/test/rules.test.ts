@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { evaluateGrant, type GrantView } from "../src/rules.js";
+import { AGENT_ADDRESS } from "../src/config.js";
+import { evaluateGrant, isAgentOwnGrant, type GrantView } from "../src/rules.js";
 
 const OWNER = "qor1owner";
 const STRANGER = "qor1stranger";
@@ -163,5 +164,71 @@ describe("rules engine table", () => {
     const a = evaluateGrant(g, ctx);
     const b = evaluateGrant(g, ctx);
     expect(b).toEqual(a);
+  });
+});
+
+describe("C-1 — the agent never revokes its own install grant", () => {
+  // The exact live grant from real-wallet test loop 1 (29 Nov 2026):
+  // owner qor1h8zf7… granted the agent GenericAuthorization(MsgRevoke),
+  // expiring 2026-12-06T09:21:16Z. The dashboard showed it as
+  // "Verdict: Revoke — unknown-grantee" because no allow-list was set.
+  const agentGrant = (): GrantView => ({
+    kind: "authz",
+    granter: OWNER,
+    grantee: AGENT_ADDRESS,
+    msgTypeUrl: "/cosmos.authz.v1beta1.MsgRevoke",
+    authorizationType: "/cosmos.authz.v1beta1.GenericAuthorization",
+    expiration: "2026-12-06T09:21:16.476Z",
+  });
+
+  it("keeps the agent's own live install grant — never a revoke candidate", () => {
+    const ev = evaluateGrant(agentGrant(), ctx);
+    expect(ev.decision).toBe("keep");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-AGENT-GRANT");
+    expect(ev.rulesHit.map((h) => h.id)).not.toContain("R-UNKNOWN");
+    expect(isAgentOwnGrant(agentGrant())).toBe(true);
+  });
+
+  it("exempts the connected agent's own address, not just the production one", () => {
+    // The watcher runs as whichever key it was given (e.g. the e2e
+    // throwaway agent): that key's own grant must be exempt too.
+    const otherAgent = "qor1runningagent";
+    const g = agentGrant();
+    g.grantee = otherAgent;
+    expect(isAgentOwnGrant(g, otherAgent)).toBe(true);
+    const ev = evaluateGrant(g, { ...ctx, agentAddress: otherAgent });
+    expect(ev.decision).toBe("keep");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-AGENT-GRANT");
+    // …but the same grant is NOT exempt under a different agent address.
+    expect(evaluateGrant(g, { ...ctx, agentAddress: "qor1different" }).decision).toBe("revoke");
+  });
+
+  it("does NOT exempt a MsgSend grant to the agent address", () => {
+    const g = agentGrant();
+    g.msgTypeUrl = "/cosmos.bank.v1beta1.MsgSend";
+    g.authorizationType = "/cosmos.bank.v1beta1.SendAuthorization";
+    g.spendLimit = [{ denom: "uqor", amount: "100000" }];
+    expect(isAgentOwnGrant(g)).toBe(false);
+    const ev = evaluateGrant(g, ctx);
+    expect(ev.decision).toBe("revoke");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-UNKNOWN");
+  });
+
+  it("an expired agent grant still revokes as cleanup (expiry beats the exemption)", () => {
+    const g = agentGrant();
+    g.expiration = "2026-11-28T02:00:00Z";
+    const ev = evaluateGrant(g, ctx);
+    expect(ev.decision).toBe("revoke");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-EXPIRED");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-AGENT-GRANT");
+  });
+
+  it("an AI-flagged agent grant goes to human review, never auto-revoke", () => {
+    const g = agentGrant();
+    g.aiFlagged = true;
+    const ev = evaluateGrant(g, ctx);
+    expect(ev.decision).toBe("review");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-AGENT-GRANT");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-AI-FLAGGED");
   });
 });

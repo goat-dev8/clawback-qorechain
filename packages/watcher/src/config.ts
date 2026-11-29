@@ -42,6 +42,13 @@ export const MSG_CLEAR_EVM_DELEGATION = "/qorechain.pqc.v1.MsgClearEVMDelegation
 export const MSG_REVOKE_AUTHENTICATOR =
   "/qorechain.abstractaccount.v1.MsgRevokeAuthenticator";
 
+/** The production agent account (public address — never a key).
+ * The install flow grants THIS address GenericAuthorization(MsgRevoke);
+ * see apps/web/src/lib/agent.ts for the live proof (P0.1). The rules
+ * engine pre-allow-lists it (R-AGENT-GRANT in rules.ts, C-1): an agent
+ * following its own verdicts must never revoke its own authorisation. */
+export const AGENT_ADDRESS = "qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug";
+
 /** Message types the chain refuses inside an authz MsgExec (see README scope table).
  * The agent never attempts these; they are listed so the explainer can name them. */
 export const REFUSED_VIA_AUTHZ: readonly string[] = [

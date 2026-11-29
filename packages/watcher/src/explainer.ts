@@ -78,6 +78,13 @@ export function templateSummary(grant: GrantView, ev: RuleEvaluation): string {
         `It is shown read-only — please review it yourself.`
       );
     }
+    if (ev.rulesHit.some((h) => h.id === "R-AGENT-GRANT")) {
+      return (
+        `This grant lets ${who} ${what}.${limit}${expiry} ` +
+        `This is the agent's own install grant, pre-allow-listed so the agent can keep working, ` +
+        `but the chain's AI module flagged a transaction touching it. Clawback will not revoke its own authorisation on its own — please review it yourself.`
+      );
+    }
     return (
       `This grant lets ${who} ${what}.${limit}${expiry} ` +
       `${who} is on your allow-list, so Clawback will not revoke it on its own, ` +
@@ -95,10 +102,16 @@ export async function explainGrant(
   grant: GrantView,
   cfg: WatcherConfig,
   fetchFn: typeof fetch = fetch,
+  /** Address of the agent account this watcher runs as (from its
+   * connected key). Passed through to the rules engine so the agent's
+   * own install grant is pre-allow-listed (R-AGENT-GRANT, C-1).
+   * Undefined = the engine falls back to the production agent. */
+  agentAddress?: string,
 ): Promise<Explanation> {
   const ev = evaluateGrant(grant, {
     allowlist: cfg.allowlist,
     limitUqor: cfg.limitUqor,
+    agentAddress,
   });
   const summary = templateSummary(grant, ev);
 

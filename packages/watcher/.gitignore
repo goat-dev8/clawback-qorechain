@@ -4,6 +4,7 @@
 !.env.example
 data/keys/
 data/e2e-keys.json
+data/pass2-fixture-keys.json
 data/state.json
 data/decisions.jsonl
 data/*.jsonl
