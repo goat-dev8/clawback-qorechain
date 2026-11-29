@@ -4,6 +4,8 @@ import { Count, Rise, Tag } from './primitives';
 import { Lattice } from './canvas';
 import { EXPLORER_TX, SNAPSHOT, formatCaptured, formatClock, type AiStats } from '../lib/data';
 
+import { ClawStrokes } from './claw-strokes';
+
 /**
  * CutHero — the spine of the page. Not a left/right split: one centred
  * column, and below it a grant slip being CUT in front of the visitor.
@@ -15,10 +17,12 @@ import { EXPLORER_TX, SNAPSHOT, formatCaptured, formatClock, type AiStats } from
  * a REVOKED stamp. The halves part only a little (8px each way) so they
  * still read as ONE slip with a tear seam, not two separate cards.
  *
- * The backdrop (hero-bg.webp, regenerated 29 Nov 2026) keeps its claw
- * strokes on the far right edge only — the left 80% is empty paper, so
- * no stroke can ever cross the headline, the subheading, or the status
- * line. The status sentence is still capped at 560px as a second guard.
+ * The claw marks are pure vector (ClawStrokes): the old generated raster
+ * backdrop pixelated and yellowed the whole hero, so it was deleted.
+ * The strokes live on the far right edge only — the left 80% is empty
+ * paper, so no stroke can ever cross the headline, the subheading, or
+ * the status line. The status sentence is still capped at 560px as a
+ * second guard.
  */
 export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 'snapshot'; fetchedAt: number | null } }) {
   const s = stats.data;
@@ -26,6 +30,7 @@ export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 's
     <header
       className="cb-hero-bg relative overflow-hidden"
     >
+      <ClawStrokes />
       <Lattice variant="paper" />
       <div className="relative mx-auto max-w-[1160px] px-[var(--cb-gut)] pb-12 pt-10 text-center">
         <Rise
