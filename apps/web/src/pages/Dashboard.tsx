@@ -8,6 +8,7 @@ import { clearReconnectPreference, collectEip6963Providers, connectWallet, getNa
 import { PauseError, requestPauseInQorex } from '../lib/pause';
 import { clearStoredIdentity, decryptMnemonic, deriveAddresses, encryptMnemonic, generateReadOnlyIdentity, hasStoredIdentity, loadStoredIdentity, MIN_PASSWORD_LENGTH, parseIdentityBackupFile, saveEncryptedIdentity, type ReadOnlyIdentity } from '../lib/browserWallet';
 import { Card, Count, FactRow, StatusChip, Tag } from '../components/primitives';
+import { FlowStepper, TxChip, computeFlowSteps } from '../components/flow';
 import { ClawMark } from '../components/sections';
 
 /** The two REAL grants from the probe run (29 Nov 2026, heights
@@ -720,6 +721,14 @@ export default function Dashboard() {
 
   const s = stats.data;
 
+  /** The visible flow's real states — computed from live page state,
+   * never hardcoded (see components/flow.tsx). */
+  const flowSteps = computeFlowSteps({
+    connected: wallet.state === 'connected',
+    installed: installed || installTx !== null,
+    labRevoked: labPhase === 'revoked',
+  });
+
   /** The agent status this page can honestly claim. It NEVER shows a
    * green "Watching" dot to a visitor with no watcher: this page
    * cannot see whether a watcher process is running for anyone, and
@@ -755,33 +764,22 @@ export default function Dashboard() {
       </header>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1200px] px-[var(--cb-gut)] py-10">
+        {/* Hero: one claim, one line, the live status. The two dense
+            paragraphs that used to live here are gone — what they said
+            now lives where it is acted on: the install card (one grant,
+            revoke only, never spends) and the proof band below. */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="font-display text-[clamp(34px,5vw,56px)] font-black leading-[1.02] tracking-tight">Your grants, checked live.</h1>
-            {/* Agent status, visible at first glance — the one state that
-                matters before anything else on this page. It shows the
-                real state only: never a green "Watching" for a visitor
-                no watcher is watching (see agentStatus above). */}
+            <p className="mt-3 max-w-[620px] text-[17px] text-inksoft">
+              The agent takes permissions away — never gives them. One grant: revoke. It can never spend.
+            </p>
             <p className="mt-3 flex items-center gap-2 text-[15px] font-semibold" role="status" data-testid="agent-status">
               <span className={`inline-block h-2.5 w-2.5 rounded-full ${agentStatus.dot}`} aria-hidden />
               Agent status: {agentStatus.label}
             </p>
-            <p className="mt-3 max-w-[620px] text-[17px] text-inksoft">
-              When the agent is installed for you and a watcher is running for your address, it
-              watches grants where you are the granter and revokes the ones that break
-              your rules. The install grants it exactly one authorisation — revoke. The live
-              agent also holds a second grant, MsgRevokeAllowance, from the live-unblock
-              owner (see the install card below); the watcher uses it to revoke feegrant
-              allowances that break the rules — proven live 29 Nov 2026 (C184A33E…
-              height 10986637, code 0) — and the agent can never spend.
-            </p>
-            <p className="mt-3 max-w-[620px] text-[14px] text-inksoft">
-              Scope: revokes authz grants and feegrant allowances that break
-              your rules. Proven live 29 Nov 2026 — the watcher revoked a stranger’s
-              10-QOR allowance (C184A33E… height 10986637, code 0).
-              It cannot close EVM windows or remove EIP-7702 delegations — those need
-              your own signature.{' '}
-              <a href="#install-agent" className="text-claw underline">Protect me — install the agent</a>
+            <p className="mt-2 text-[15px]">
+              <a href="#install-agent" className="font-semibold text-claw underline">Protect me — install the agent</a>
             </p>
           </div>
           <button
@@ -809,105 +807,161 @@ export default function Dashboard() {
           </p>
         )}
 
-        {/* Wallet: connect QoreX, read YOUR live grants from the chain. */}
-        <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Wallet" data-testid="wallet-section">
-          <h2 className="text-[24px] font-black">Connect wallet</h2>
-          <div className="mt-3 rounded-[12px] border border-hairline bg-paper p-4" data-testid="judge-fast-path">
-            <h3 className="text-[17px] font-bold">One minute, start to finish</h3>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-inksoft">
-              <li>Connect QoreX — or create a read-only browser identity below.</li>
-              <li>Your live grants load from the chain (authz grants and feegrants).</li>
-              <li>Read the keep / revoke verdicts, computed by the rules engine (feegrants included — the watcher revokes rule-breaking allowances live).</li>
-            </ol>
-            <p className="mt-2 text-[14px] text-inksoft">
-              No wallet is needed for the product itself: the watcher and the signed log below
-              work without one. Connecting only reads your own live grants.
-            </p>
-          </div>
-          <div className="mt-4 text-[15px]">
-            <FactRow label="Reads" value="Your live grants from the chain — authz grants and feegrants" />
-            <FactRow label="Shares" value="Only your public address" />
-            <FactRow label="Signing" value="Only when you press Protect me or run the live lab — QoreX shows each message first" />
-          </div>
-          {detected === 'none' && wallet.state === 'idle' && (
-            <p className="mt-3 text-[14px] text-inksoft" role="status">
-              No wallet detected in this browser yet. Install QoreX (extension or app) and open
-              this page from it. QoreX never sets <span className="cb-mono">window.ethereum</span>,
-              so this page looks for it by EIP-6963 first.
-            </p>
-          )}
-          {detected !== null && detected !== 'none' && wallet.state === 'idle' && (
-            <p className="mt-3 text-[14px] text-inksoft" role="status">
-              Detected: {detected === 'ethereum-fallback' ? 'a browser wallet (not QoreX)' : 'QoreX'}.
-            </p>
-          )}
-          {wallet.state !== 'connected' && (
-            <button
-              type="button"
-              className="cb-btn cb-btn--primary mt-4"
-              data-testid="connect-wallet"
-              disabled={wallet.state === 'connecting'}
-              onClick={() => void runConnect()}
-            >
-              {wallet.state === 'connecting' ? 'Waiting for the wallet…' : 'Connect wallet'}
-            </button>
-          )}
-          {wallet.state === 'error' && (
-            <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert" data-testid="wallet-error">
-              {wallet.error}
-            </p>
-          )}
-          {wallet.state === 'connected' && wallet.connection && (
-            <div className="mt-4" data-testid="wallet-connected">
-              <div className="mt-4 text-[15px]">
-                <FactRow label="Wallet" value={`${wallet.connection.walletName} · ${SOURCE_LABEL[wallet.connection.source]}`} />
-                {wallet.connection.evmAddress && (
-                  <FactRow label="EVM address" value={wallet.connection.evmAddress} mono />
-                )}
-                {wallet.connection.nativeAddress && (
-                  <FactRow label="Native address" value={wallet.connection.nativeAddress} mono />
-                )}
-                {!wallet.connection.nativeAddress && (
-                  <FactRow label="Native address" value="Not shared by this account — use the manual lookup below for live grants" />
-                )}
-                <FactRow
-                  label="Chain"
-                  value={wallet.connection.chainLabel}
-                  detail={!wallet.connection.chainOk ? 'Switch to Diana testnet in QoreX; this page cannot switch it for you.' : undefined}
-                />
-              </div>
-              <button type="button" className="cb-btn cb-btn--ghost mt-4" data-testid="disconnect-wallet" onClick={runDisconnect}>
-                Disconnect
-              </button>
-              <p className="mt-3 text-[13px] text-inksoft">
-                Disconnect clears this page only. To stop this site seeing your address, remove it
-                under QoreX → Connected sites.
-              </p>
+        <FlowStepper steps={flowSteps} />
 
-              {/* Live grants for the connected address. */}
-              <div className="mt-6" data-testid="connected-grants">
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-[18px] font-bold">Your live grants</h3>
-                  <span className="w-[144px] shrink-0 pt-1 text-right"><Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></span>
-                </div>
-                {connectedGrants.state === 'loading' && <p className="mt-2 text-inksoft" role="status">Reading live grants…</p>}
-                {connectedGrants.state === 'error' && (
-                  <p className="mt-2 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
-                    Live grants lookup failed: {connectedGrants.error}. The chain API may be
-                    unreachable from this browser. The manual lookup below uses the same path.
-                  </p>
-                )}
-                {connectedGrants.state === 'done' && connectedGrants.data && (
-                  <GrantsVerdictList data={connectedGrants.data} />
-                )}
+        {/* Proof band: the dark slab. Live chain counters on top, the
+            three revokes the watcher did itself below — each a copyable
+            chip with its explorer link. Nothing here is typed in: the
+            counters are read live on this visit (or labelled snapshot),
+            the hashes were verified live from the chain 29 Nov 2026. */}
+        <section id="proof-band" data-testid="proof-band" className="mt-8 scroll-mt-6 rounded-[20px] bg-dark p-6 text-white" aria-label="Proof on chain">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h2 className="text-[24px] font-black">Proof on chain — not a promise.</h2>
+            <span className="w-[144px] shrink-0 pt-1 text-right">
+              {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClockSeconds(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
+            </span>
+          </div>
+          <p className="mt-1 max-w-[680px] text-[15px] text-white/70">
+            The chain reports flags but takes no action — 0 rejected by design. Clawback is the action.
+            {stats.source === 'live' && stats.fetchedAt ? ` Live as of ${formatClockSeconds(stats.fetchedAt)}.` : ` Snapshot captured ${formatCaptured(SNAPSHOT.captured)}.`}
+          </p>
+          <div className="mt-5 grid grid-cols-2 gap-4 md:grid-cols-4" aria-label="Chain AI statistics">
+            {(
+              [
+                { label: 'Transactions routed', value: s.txs_routed },
+                { label: 'Transactions flagged', value: s.txs_flagged },
+                { label: 'Transactions rejected', value: s.txs_rejected, note: '0 by design — flags, no action' },
+                { label: 'Contracts scored', value: s.contracts_scored, note: '0 — the chain reports none scored' },
+              ] as { label: string; value: number; note?: string }[]
+            ).map((c) => (
+              <div key={c.label} className="rounded-[12px] border border-white/15 bg-white/5 p-4">
+                <p className="cb-proof-num font-display text-[32px] font-black leading-none">
+                  <Count to={c.value} />
+                </p>
+                <p className="mt-2 text-[14px] font-semibold text-white/90">{c.label}</p>
+                {c.note && <p className="mt-1 text-[12px] leading-snug text-white/60">{c.note}</p>}
               </div>
+            ))}
+          </div>
+          <h3 className="mt-6 text-[17px] font-bold">Three revokes the watcher did itself</h3>
+          <div className="mt-3 space-y-2">
+            <TxChip label="Watcher revoke · 10-QOR allowance" hash="C184A33EA70867B828DCD3856261FF56D6EF2D74AF25E8F92599F06DF24130CB" height={10986637} />
+            <TxChip label="Watcher revoke · run 1" hash={AGENT_PROOF_TX} height={AGENT_PROOF_HEIGHT} />
+            <TxChip label="Watcher revoke · run 2" hash={AGENT_PROOF_TX_2} height={AGENT_PROOF_HEIGHT_2} />
+          </div>
+          <p className="mt-4 text-[14px] text-white/70">
+            Every decision is hashed and anchored in{' '}
+            <a className="cb-mono text-white underline" href={EXPLORER_ADDRESS(DECISION_LOG_ADDRESS)} target="_blank" rel="noreferrer" title={DECISION_LOG_ADDRESS}>
+              DecisionLog
+            </a>{' '}
+            (block {DECISION_LOG_DEPLOY_BLOCK}) — the three anchors are listed in the log below, read live on this visit.
+          </p>
+        </section>
+
+        {/* Action row: connect on the left, install on the right. One
+            card each — the wallet section no longer swallows the install
+            card and the browser identity as nested sub-cards. */}
+        <div className="mt-10 grid items-start gap-6 lg:grid-cols-2">
+          {/* Wallet: connect QoreX, read YOUR live grants from the chain. */}
+          <section className="min-w-0 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Wallet" data-testid="wallet-section">
+            <h2 className="text-[24px] font-black">Connect wallet</h2>
+            <div className="mt-3 rounded-[12px] border border-hairline bg-paper p-4" data-testid="judge-fast-path">
+              <h3 className="text-[17px] font-bold">One minute, start to finish</h3>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-inksoft">
+                <li>Connect QoreX — or create a read-only browser identity below.</li>
+                <li>Your live grants load from the chain (authz grants and feegrants).</li>
+                <li>Read the keep / revoke verdicts, computed by the rules engine (feegrants included — the watcher revokes rule-breaking allowances live).</li>
+              </ol>
+              <p className="mt-2 text-[14px] text-inksoft">
+                No wallet is needed for the product itself: the watcher and the signed log below
+                work without one. Connecting only reads your own live grants.
+              </p>
             </div>
-          )}
+            <div className="mt-4 text-[15px]">
+              <FactRow label="Reads" value="Your live grants from the chain — authz grants and feegrants" />
+              <FactRow label="Shares" value="Only your public address" />
+              <FactRow label="Signing" value="Only when you press Protect me or run the live lab — QoreX shows each message first" />
+            </div>
+            {detected === 'none' && wallet.state === 'idle' && (
+              <p className="mt-3 text-[14px] text-inksoft" role="status">
+                No wallet detected in this browser yet. Install QoreX (extension or app) and open
+                this page from it. QoreX never sets <span className="cb-mono">window.ethereum</span>,
+                so this page looks for it by EIP-6963 first.
+              </p>
+            )}
+            {detected !== null && detected !== 'none' && wallet.state === 'idle' && (
+              <p className="mt-3 text-[14px] text-inksoft" role="status">
+                Detected: {detected === 'ethereum-fallback' ? 'a browser wallet (not QoreX)' : 'QoreX'}.
+              </p>
+            )}
+            {wallet.state !== 'connected' && (
+              <button
+                type="button"
+                className="cb-btn cb-btn--primary mt-4"
+                data-testid="connect-wallet"
+                disabled={wallet.state === 'connecting'}
+                onClick={() => void runConnect()}
+              >
+                {wallet.state === 'connecting' ? 'Waiting for the wallet…' : 'Connect wallet'}
+              </button>
+            )}
+            {wallet.state === 'error' && (
+              <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert" data-testid="wallet-error">
+                {wallet.error}
+              </p>
+            )}
+            {wallet.state === 'connected' && wallet.connection && (
+              <div className="mt-4" data-testid="wallet-connected">
+                <div className="mt-4 text-[15px]">
+                  <FactRow label="Wallet" value={`${wallet.connection.walletName} · ${SOURCE_LABEL[wallet.connection.source]}`} />
+                  {wallet.connection.evmAddress && (
+                    <FactRow label="EVM address" value={wallet.connection.evmAddress} mono />
+                  )}
+                  {wallet.connection.nativeAddress && (
+                    <FactRow label="Native address" value={wallet.connection.nativeAddress} mono />
+                  )}
+                  {!wallet.connection.nativeAddress && (
+                    <FactRow label="Native address" value="Not shared by this account — use the manual lookup below for live grants" />
+                  )}
+                  <FactRow
+                    label="Chain"
+                    value={wallet.connection.chainLabel}
+                    detail={!wallet.connection.chainOk ? 'Switch to Diana testnet in QoreX; this page cannot switch it for you.' : undefined}
+                  />
+                </div>
+                <button type="button" className="cb-btn cb-btn--ghost mt-4" data-testid="disconnect-wallet" onClick={runDisconnect}>
+                  Disconnect
+                </button>
+                <p className="mt-3 text-[13px] text-inksoft">
+                  Disconnect clears this page only. To stop this site seeing your address, remove it
+                  under QoreX → Connected sites.
+                </p>
+
+                {/* Live grants for the connected address. */}
+                <div className="mt-6" data-testid="connected-grants">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-[18px] font-bold">Your live grants</h3>
+                    <span className="w-[144px] shrink-0 pt-1 text-right"><Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></span>
+                  </div>
+                  {connectedGrants.state === 'loading' && <p className="mt-2 text-inksoft" role="status">Reading live grants…</p>}
+                  {connectedGrants.state === 'error' && (
+                    <p className="mt-2 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
+                      Live grants lookup failed: {connectedGrants.error}. The chain API may be
+                      unreachable from this browser. The manual lookup below uses the same path.
+                    </p>
+                  )}
+                  {connectedGrants.state === 'done' && connectedGrants.data && (
+                    <GrantsVerdictList data={connectedGrants.data} />
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
 
           {/* Install ("Protect me"): grant the agent revoke-only authority, via QoreX (Pattern B). */}
-          <div id="install-agent" className="mt-6 scroll-mt-6 rounded-[12px] border border-hairline bg-paper p-4" data-testid="install-agent">
-            <h3 className="text-[17px] font-bold">Protect me — install the agent</h3>
-            <Card size="inner" className="mt-2" role="status" data-testid="install-live-verified">
+          <div id="install-agent" className="min-w-0 scroll-mt-6 rounded-[16px] border border-hairline bg-surface p-5" data-testid="install-agent">
+            <h2 className="text-[24px] font-black">Protect me — install the agent</h2>
+            <Card size="inner" className="mt-3" role="status" data-testid="install-live-verified">
               <div className="text-[14px]">
                 <FactRow label="Status" value="Verified 29 Nov 2026 — the install works from this page" status={<StatusChip tone="live">LIVE</StatusChip>} />
                 <FactRow label="Install grants" value="GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)" mono detail="The install grants MsgRevoke only — never MsgRevokeAllowance." />
@@ -1018,177 +1072,21 @@ export default function Dashboard() {
             </div>
             <p className="mt-3 text-[13px] text-inksoft">
               Uninstall is the same owner-signed flow as Pause: it revokes the agent’s own grant
-              in QoreX (the Pause sheet — opened from the Pause the agent button at the top of
-              this page — prefilled with the agent’s address). No feegrant
-              is granted here — the install grants MsgRevoke only. Feegrant revokes need
-              a separate MsgRevokeAllowance grant (the live-unblock owner granted one
-              separately, and the watcher revoked a stranger’s 10-QOR allowance live
-              29 Nov 2026, C184A33E… height 10986637, code 0).
+              in QoreX. No feegrant is granted here — the install grants MsgRevoke only. Feegrant
+              revokes need a separate MsgRevokeAllowance grant (the live-unblock owner granted
+              one separately; the watcher revoked a stranger’s 10-QOR allowance live 29 Nov 2026,
+              C184A33E… height 10986637, code 0).
             </p>
           </div>
+        </div>
 
-          {/* Read-only browser identity: an address to read grants for, not a wallet. */}
-          <div className="mt-6 rounded-[12px] border border-hairline bg-paper p-4" data-testid="browser-identity">
-            <h3 className="text-[17px] font-bold">Or use a browser identity (read-only)</h3>
-            <div className="mt-2 text-[15px]">
-              <FactRow label="What it is" value="A fresh seed phrase generated here; two public addresses derived from it (EVM and qor1…); the phrase is stored encrypted with your password — never as plaintext" />
-              <FactRow label="What it does" value="Reads the live grants of its own address only, like the lookup below" />
-              <FactRow label="What it cannot do" value="Grant, pause, revoke or send anything on chain. It is not the agent’s wallet, and it cannot pause for a real owner — pausing needs the owner’s hybrid signature in QoreX" />
-              <FactRow label="Your keys" value="No owner key or seed phrase ever enters this page — we never ask for yours" />
-              <FactRow label="Later" value="The same seed phrase can be imported into QoreX, where it becomes a real wallet with the same addresses" />
-            </div>
-            {identity.error && (
-              <p className="mt-3 rounded-[12px] border border-claw bg-[#fbeae8] p-3 text-[15px]" role="alert">
-                {identity.error}
-              </p>
-            )}
-            {identity.status === 'none' && (
-              <form
-                className="mt-4 space-y-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void runCreateIdentity();
-                }}
-              >
-                <div className="flex flex-wrap gap-3">
-                  <label className="sr-only" htmlFor="identity-password">Password for the browser identity</label>
-                  <input
-                    id="identity-password"
-                    type="password"
-                    value={identityPw}
-                    onChange={(e) => setIdentityPw(e.target.value)}
-                    placeholder={`Password (at least ${MIN_PASSWORD_LENGTH} characters)`}
-                    className="min-h-[48px] min-w-[240px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
-                    autoComplete="new-password"
-                    data-testid="identity-password"
-                  />
-                  <label className="sr-only" htmlFor="identity-password-confirm">Repeat the password</label>
-                  <input
-                    id="identity-password-confirm"
-                    type="password"
-                    value={identityPw2}
-                    onChange={(e) => setIdentityPw2(e.target.value)}
-                    placeholder="Repeat the password"
-                    className="min-h-[48px] min-w-[240px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
-                    autoComplete="new-password"
-                    data-testid="identity-password-confirm"
-                  />
-                </div>
-                <button type="submit" className="cb-btn cb-btn--primary" disabled={identityBusy} data-testid="create-identity">
-                  {identityBusy ? 'Creating…' : 'Create a read-only identity in this browser'}
-                </button>
-              </form>
-            )}
-            {identity.status === 'locked' && (
-              <form
-                className="mt-4 space-y-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void runUnlockIdentity();
-                }}
-              >
-                <p className="text-[15px] text-inksoft">This browser holds an encrypted identity. Unlock it with its password to read its live grants.</p>
-                <div className="flex flex-wrap gap-3">
-                  <label className="sr-only" htmlFor="identity-unlock-password">Identity password</label>
-                  <input
-                    id="identity-unlock-password"
-                    type="password"
-                    value={identityPw}
-                    onChange={(e) => setIdentityPw(e.target.value)}
-                    placeholder="Identity password"
-                    className="min-h-[48px] min-w-[240px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
-                    autoComplete="current-password"
-                    data-testid="identity-unlock-password"
-                  />
-                  <button type="submit" className="cb-btn cb-btn--primary" disabled={identityBusy} data-testid="unlock-identity">
-                    {identityBusy ? 'Unlocking…' : 'Unlock identity'}
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  <label className="cb-btn cb-btn--ghost mt-1 inline-flex min-h-[44px] cursor-pointer items-center px-4" htmlFor="identity-import-file">
-                    Import a backup file
-                  </label>
-                  <input
-                    id="identity-import-file"
-                    type="file"
-                    accept="application/json,.json"
-                    className="sr-only"
-                    data-testid="import-identity-file"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) void runImportIdentityFile(file);
-                      e.target.value = '';
-                    }}
-                  />
-                  <button type="button" className="cb-btn cb-btn--ghost mt-1" data-testid="forget-identity" onClick={runForgetIdentity}>
-                    Forget this identity
-                  </button>
-                </div>
-              </form>
-            )}
-            {identity.status === 'created' && (
-              <div className="mt-4" data-testid="identity-created">
-                <p className="rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
-                  <strong>Write these 12 words down now.</strong> They are shown once, here only.
-                  Anyone with them can take over this identity — and if you lose them, this
-                  identity cannot be recovered. Never paste them into any site.
-                </p>
-                <p className="cb-mono mt-3 break-words rounded-[12px] border border-hairline bg-surface p-4 text-[15px] leading-relaxed" data-testid="identity-seed">
-                  {identity.mnemonic}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-3">
-                  <button type="button" className="cb-btn cb-btn--ghost" data-testid="copy-seed" onClick={() => void copySeed()}>
-                    {copiedSeed ? 'Copied' : 'Copy seed phrase'}
-                  </button>
-                  <button
-                    type="button"
-                    className="cb-btn cb-btn--primary"
-                    data-testid="hide-seed"
-                    onClick={() => setIdentity({ status: 'unlocked', addresses: identity.addresses })}
-                  >
-                    I saved my seed phrase — hide it
-                  </button>
-                </div>
-              </div>
-            )}
-            {(identity.status === 'created' || identity.status === 'unlocked') && (
-              <div className="mt-4" data-testid="identity-connected">
-                <div className="text-[15px]">
-                  <FactRow label="EVM address" value={identity.addresses.evmAddress} mono />
-                  <FactRow label="Native address" value={identity.addresses.nativeAddress} mono />
-                </div>
-                <div className="mt-3 flex flex-wrap gap-3">
-                  <button type="button" className="cb-btn cb-btn--ghost" data-testid="export-identity" onClick={runExportIdentity}>
-                    Export encrypted backup
-                  </button>
-                  <button type="button" className="cb-btn cb-btn--ghost" data-testid="forget-identity" onClick={runForgetIdentity}>
-                    Forget this identity
-                  </button>
-                </div>
-                <div className="mt-4" data-testid="identity-grants">
-                  <div className="flex items-start justify-between gap-3">
-                    <h4 className="text-[16px] font-bold">This identity&rsquo;s live grants</h4>
-                    <span className="w-[144px] shrink-0 pt-0.5 text-right"><Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></span>
-                  </div>
-                  {identityGrants.state === 'loading' && <p className="mt-2 text-inksoft" role="status">Reading live grants…</p>}
-                  {identityGrants.state === 'error' && (
-                    <p className="mt-2 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
-                      Live grants lookup failed: {identityGrants.error}.
-                    </p>
-                  )}
-                  {identityGrants.state === 'done' && identityGrants.data && (
-                    <GrantsVerdictList data={identityGrants.data} />
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Live lab: make a risky grant, watch the agent revoke it, prove the refusal. */}
+        {/* Live lab: make a risky grant, watch the agent revoke it, prove the refusal.
+            Same three steps as before, now as a visible mini-flow — each step
+            carries its live state (Next / Signing… / Waiting… / Done) and its
+            transaction hash the moment it exists. */}
         <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Live lab" data-testid="live-lab">
           <h2 className="text-[24px] font-black">Live lab: make a risky grant, watch it get revoked</h2>
-          <Card size="inner" className="mt-2" role="status" data-testid="lab-live-verified">
+          <Card size="inner" className="mt-3" role="status" data-testid="lab-live-verified">
             <div className="text-[14px]">
               <FactRow label="Status" value="Proven — the MsgGrant-from-this-page mechanism works" status={<StatusChip tone="live">LIVE</StatusChip>} />
               <FactRow label="Verified" value="29 Nov 2026 — QoreX MsgGrant from the page, grant on chain" />
@@ -1200,13 +1098,17 @@ export default function Dashboard() {
           <div className="mt-3 text-[15px]">
             <FactRow label="Grantee" value={<>TEAM stranger — <span className="cb-mono break-all">{LAB_STRANGER_ADDRESS}</span></>} />
             <FactRow label="Grant" value={`SendAuthorization, capped at ${formatUqor(LAB_GRANT_LIMIT_UQOR)}`} />
-            <FactRow label="Then" value={<>The watcher explains why it is dangerous; the agent revokes it with <span className="cb-mono">MsgExec{'{MsgRevoke}'}</span>. Every step shows its live transaction hash.</>} />
             <FactRow label="Watcher" value={<>Run <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the agent key (see the lab runbook in the repo, docs/LAB.md). The demo watcher watches no owner by default, so a lab grant from this page waits for a watcher — the two recorded runs in the card above are the proof the loop works end to end.</>} />
             <FactRow label="Wait" value="Up to 2 minutes. If nothing revokes the grant, it says so and the grant stays live — remove it yourself from QoreX (MsgRevoke)." />
           </div>
           <ol className="mt-4 space-y-3">
             <li className="rounded-[12px] border border-hairline bg-paper p-4">
-              <p className="font-bold">1. Create the risky test grant</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold">1. Create the risky test grant</p>
+                <StatusChip tone={labGrantTx ? 'kept' : labPhase === 'granting' ? 'hold' : 'muted'}>
+                  {labGrantTx ? 'Done' : labPhase === 'granting' ? 'Signing…' : 'Next'}
+                </StatusChip>
+              </div>
               <p className="mt-1 text-[14px] text-inksoft">
                 QoreX signs the MsgGrant above — SendAuthorization, limit {formatUqor(LAB_GRANT_LIMIT_UQOR)}, to the TEAM stranger.
               </p>
@@ -1224,7 +1126,12 @@ export default function Dashboard() {
               )}
             </li>
             <li className="rounded-[12px] border border-hairline bg-paper p-4">
-              <p className="font-bold">2. The agent revokes it</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold">2. The agent revokes it</p>
+                <StatusChip tone={labPhase === 'revoked' ? 'kept' : labPhase === 'waiting' ? 'hold' : 'muted'}>
+                  {labPhase === 'revoked' ? 'Done' : labPhase === 'waiting' ? 'Waiting…' : 'Next'}
+                </StatusChip>
+              </div>
               {labPhase === 'revoked' && labRevokeTx && (
                 <div role="status">
                   <p className="mt-1 text-[15px] font-bold text-kept">Revoked.</p>
@@ -1251,7 +1158,12 @@ export default function Dashboard() {
               )}
             </li>
             <li className="rounded-[12px] border border-hairline bg-paper p-4">
-              <p className="font-bold">3. The stranger tries to use it — and the chain refuses the spend</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold">3. The stranger tries to use it — and the chain refuses the spend</p>
+                <StatusChip tone={labSpendResult?.refused ? 'kept' : 'muted'}>
+                  {labSpendResult?.refused ? 'Done' : 'Next'}
+                </StatusChip>
+              </div>
               <p className="mt-1 text-[14px] text-inksoft">
                 The team — playing the stranger — spends 0.01 QOR under the (now revoked) grant from the
                 stranger key. Paste that attempt&rsquo;s transaction hash — this page only reads
@@ -1321,37 +1233,163 @@ export default function Dashboard() {
           </div>
         </section>
 
-        {/* Live strip: four chain counters, one source tag for the whole strip
-            (not one per card — the repetition was clutter, not information). */}
-        <section className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4" aria-label="Chain AI statistics">
-          {(
-            [
-              { label: 'Transactions routed', value: s.txs_routed },
-              { label: 'Transactions flagged', value: s.txs_flagged },
-              { label: 'Transactions rejected', value: s.txs_rejected, note: '0 by design — the chain reports flags but takes no action' },
-              { label: 'Contracts scored', value: s.contracts_scored, note: '0 — the chain reports none scored' },
-            ] as { label: string; value: number; note?: string }[]
-          ).map((c) => (
-            <Card key={c.label} size="section">
-              <p className="cb-num font-display text-[32px] font-black leading-none">
-                <Count to={c.value} />
+        {/* Read-only browser identity: an address to read grants for, not a wallet. */}
+        <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" data-testid="browser-identity">
+          <h3 className="text-[20px] font-black">Or use a browser identity (read-only)</h3>
+          <div className="mt-2 text-[15px]">
+            <FactRow label="What it is" value="A fresh seed phrase generated here; two public addresses derived from it (EVM and qor1…); the phrase is stored encrypted with your password — never as plaintext" />
+            <FactRow label="What it cannot do" value="Grant, pause, revoke or send anything on chain. It is not the agent’s wallet, and it cannot pause for a real owner — pausing needs the owner’s hybrid signature in QoreX" />
+            <FactRow label="Your keys" value="No owner key or seed phrase ever enters this page — we never ask for yours" />
+          </div>
+          {identity.error && (
+            <p className="mt-3 rounded-[12px] border border-claw bg-[#fbeae8] p-3 text-[15px]" role="alert">
+              {identity.error}
+            </p>
+          )}
+          {identity.status === 'none' && (
+            <form
+              className="mt-4 space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runCreateIdentity();
+              }}
+            >
+              <div className="flex flex-wrap gap-3">
+                <label className="sr-only" htmlFor="identity-password">Password for the browser identity</label>
+                <input
+                  id="identity-password"
+                  type="password"
+                  value={identityPw}
+                  onChange={(e) => setIdentityPw(e.target.value)}
+                  placeholder={`Password (at least ${MIN_PASSWORD_LENGTH} characters)`}
+                  className="min-h-[48px] min-w-[240px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                  autoComplete="new-password"
+                  data-testid="identity-password"
+                />
+                <label className="sr-only" htmlFor="identity-password-confirm">Repeat the password</label>
+                <input
+                  id="identity-password-confirm"
+                  type="password"
+                  value={identityPw2}
+                  onChange={(e) => setIdentityPw2(e.target.value)}
+                  placeholder="Repeat the password"
+                  className="min-h-[48px] min-w-[240px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                  autoComplete="new-password"
+                  data-testid="identity-password-confirm"
+                />
+              </div>
+              <button type="submit" className="cb-btn cb-btn--primary" disabled={identityBusy} data-testid="create-identity">
+                {identityBusy ? 'Creating…' : 'Create a read-only identity in this browser'}
+              </button>
+            </form>
+          )}
+          {identity.status === 'locked' && (
+            <form
+              className="mt-4 space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runUnlockIdentity();
+              }}
+            >
+              <p className="text-[15px] text-inksoft">This browser holds an encrypted identity. Unlock it with its password to read its live grants.</p>
+              <div className="flex flex-wrap gap-3">
+                <label className="sr-only" htmlFor="identity-unlock-password">Identity password</label>
+                <input
+                  id="identity-unlock-password"
+                  type="password"
+                  value={identityPw}
+                  onChange={(e) => setIdentityPw(e.target.value)}
+                  placeholder="Identity password"
+                  className="min-h-[48px] min-w-[240px] flex-1 rounded-[12px] border border-hairline bg-surface px-4 text-[15px]"
+                  autoComplete="current-password"
+                  data-testid="identity-unlock-password"
+                />
+                <button type="submit" className="cb-btn cb-btn--primary" disabled={identityBusy} data-testid="unlock-identity">
+                  {identityBusy ? 'Unlocking…' : 'Unlock identity'}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <label className="cb-btn cb-btn--ghost mt-1 inline-flex min-h-[44px] cursor-pointer items-center px-4" htmlFor="identity-import-file">
+                  Import a backup file
+                </label>
+                <input
+                  id="identity-import-file"
+                  type="file"
+                  accept="application/json,.json"
+                  className="sr-only"
+                  data-testid="import-identity-file"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void runImportIdentityFile(file);
+                    e.target.value = '';
+                  }}
+                />
+                <button type="button" className="cb-btn cb-btn--ghost mt-1" data-testid="forget-identity" onClick={runForgetIdentity}>
+                  Forget this identity
+                </button>
+              </div>
+            </form>
+          )}
+          {identity.status === 'created' && (
+            <div className="mt-4" data-testid="identity-created">
+              <p className="rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
+                <strong>Write these 12 words down now.</strong> They are shown once, here only.
+                Anyone with them can take over this identity — and if you lose them, this
+                identity cannot be recovered. Never paste them into any site.
               </p>
-              <p className="mt-2 text-[14px] font-semibold">{c.label}</p>
-              {c.note && <p className="mt-1 text-[12px] leading-snug text-inksoft">{c.note}</p>}
-            </Card>
-          ))}
+              <p className="cb-mono mt-3 break-words rounded-[12px] border border-hairline bg-surface p-4 text-[15px] leading-relaxed" data-testid="identity-seed">
+                {identity.mnemonic}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <button type="button" className="cb-btn cb-btn--ghost" data-testid="copy-seed" onClick={() => void copySeed()}>
+                  {copiedSeed ? 'Copied' : 'Copy seed phrase'}
+                </button>
+                <button
+                  type="button"
+                  className="cb-btn cb-btn--primary"
+                  data-testid="hide-seed"
+                  onClick={() => setIdentity({ status: 'unlocked', addresses: identity.addresses })}
+                >
+                  I saved my seed phrase — hide it
+                </button>
+              </div>
+            </div>
+          )}
+          {(identity.status === 'created' || identity.status === 'unlocked') && (
+            <div className="mt-4" data-testid="identity-connected">
+              <div className="text-[15px]">
+                <FactRow label="EVM address" value={identity.addresses.evmAddress} mono />
+                <FactRow label="Native address" value={identity.addresses.nativeAddress} mono />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <button type="button" className="cb-btn cb-btn--ghost" data-testid="export-identity" onClick={runExportIdentity}>
+                  Export encrypted backup
+                </button>
+                <button type="button" className="cb-btn cb-btn--ghost" data-testid="forget-identity" onClick={runForgetIdentity}>
+                  Forget this identity
+                </button>
+              </div>
+              <div className="mt-4" data-testid="identity-grants">
+                <div className="flex items-start justify-between gap-3">
+                  <h4 className="text-[16px] font-bold">This identity&rsquo;s live grants</h4>
+                  <span className="w-[144px] shrink-0 pt-0.5 text-right"><Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></span>
+                </div>
+                {identityGrants.state === 'loading' && <p className="mt-2 text-inksoft" role="status">Reading live grants…</p>}
+                {identityGrants.state === 'error' && (
+                  <p className="mt-2 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
+                    Live grants lookup failed: {identityGrants.error}.
+                  </p>
+                )}
+                {identityGrants.state === 'done' && identityGrants.data && (
+                  <GrantsVerdictList data={identityGrants.data} />
+                )}
+              </div>
+            </div>
+          )}
         </section>
-        <div className="mt-3 flex items-start justify-between gap-3 text-[14px] text-inksoft">
-          <p>
-            Chain-reported counters only. The flag count is not protection.
-            {stats.source === 'live' && stats.fetchedAt ? ` Live as of ${formatClockSeconds(stats.fetchedAt)}.` : ''}
-          </p>
-          <span className="w-[144px] shrink-0 text-right">
-            {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClockSeconds(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
-          </span>
-        </div>
 
-        {/* Grants lookup */}
+        {/* Grants lookup + walkthrough + decisions: check any address, then
+            see how the rules read two real probe-run grants. */}
         <section className="mt-10" aria-label="Grants">
           <h2 className="text-[24px] font-black">Grants</h2>
           <p className="mt-1 text-inksoft">
@@ -1441,67 +1479,65 @@ export default function Dashboard() {
             </div>
           )}
 
-          <div className="mt-8 flex items-start justify-between gap-3">
-            <h3 className="text-[18px] font-bold">Walkthrough: two grants</h3>
-            <span className="w-[144px] shrink-0 pt-1 text-right"><Tag kind="RECORDED" title="Real grants from the probe run, 29 Nov 2026 (heights 10940996–10940998); each status is computed by the rules engine, not typed in" /></span>
-          </div>
-          <p className="mt-1 text-[14px] text-inksoft">
-            The good grantee is on the owner's allow-list; the unknown one is not. One rule,
-            applied the same way here and in Decisions below.
-          </p>
-          <ul className="mt-3 space-y-3">
-            {SAMPLE_GRANTS.map((g) => {
-              const outcome = decideGrant(g, WALKTHROUGH_POLICY);
-              return (
-                <li key={g.grantee} className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-hairline bg-surface p-4">
-                  <div>
-                    <p className="cb-mono text-[15px] font-bold" title={g.grantee}>{truncAddr(g.grantee)}</p>
-                    <p className="cb-mono text-[14px] text-inksoft">SendAuthorization · MsgSend · limit {g.limit}</p>
-                    <p className="mt-1 text-[13px] text-inksoft">
-                      Grant tx{' '}
-                      <a className="cb-mono text-claw underline" href={EXPLORER_TX(g.grantTx)} target="_blank" rel="noreferrer">
-                        {g.grantTx.slice(0, 8)}…
-                      </a>{' '}
-                      · height {g.grantHeight}
-                    </p>
-                  </div>
-                  <span className={`rounded-full px-3 py-1 text-[13px] font-bold ${outcome.decision === 'keep' ? 'bg-[#e7f2ea] text-kept' : 'bg-[#fbeae8] text-claw'}`}>
-                    {outcome.decision === 'keep' ? 'Kept' : 'Revoked'}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+          <div className="mt-8 grid gap-6 lg:grid-cols-2">
+            <div aria-label="Walkthrough" className="min-w-0">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-[18px] font-bold">Walkthrough: two grants</h3>
+                <span className="w-[144px] shrink-0 pt-1 text-right"><Tag kind="RECORDED" title="Real grants from the probe run, 29 Nov 2026 (heights 10940996–10940998); each status is computed by the rules engine, not typed in" /></span>
+              </div>
+              <p className="mt-1 text-[14px] text-inksoft">
+                The good grantee is on the owner's allow-list; the unknown one is not. One rule,
+                applied the same way here and in Decisions.
+              </p>
+              <ul className="mt-3 space-y-3">
+                {SAMPLE_GRANTS.map((g) => {
+                  const outcome = decideGrant(g, WALKTHROUGH_POLICY);
+                  return (
+                    <li key={g.grantee} className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-hairline bg-surface p-4">
+                      <div>
+                        <p className="cb-mono text-[15px] font-bold" title={g.grantee}>{truncAddr(g.grantee)}</p>
+                        <p className="cb-mono text-[14px] text-inksoft">SendAuthorization · MsgSend · limit {g.limit}</p>
+                        <p className="mt-1 text-[13px] text-inksoft">
+                          Grant tx{' '}
+                          <a className="cb-mono text-claw underline" href={EXPLORER_TX(g.grantTx)} target="_blank" rel="noreferrer">
+                            {g.grantTx.slice(0, 8)}…
+                          </a>{' '}
+                          · height {g.grantHeight}
+                        </p>
+                      </div>
+                      <span className={`rounded-full px-3 py-1 text-[13px] font-bold ${outcome.decision === 'keep' ? 'bg-[#e7f2ea] text-kept' : 'bg-[#fbeae8] text-claw'}`}>
+                        {outcome.decision === 'keep' ? 'Kept' : 'Revoked'}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
 
-        {/* Decisions */}
-        <section className="mt-10" aria-label="Decisions">
-          <h2 className="text-[24px] font-black">Decisions</h2>
-          <div className="mt-1 flex items-start justify-between gap-3">
-            <p className="text-inksoft">Rules run first; the plain-English summary is written for you.</p>
-            <span className="w-[144px] shrink-0 text-right"><Tag kind="RECORDED" title="Decisions computed by the rules engine in src/lib/rules.ts from the real probe-run grants" /></span>
+            <div aria-label="Decisions" className="min-w-0">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-[18px] font-bold">Decisions</h3>
+                <span className="w-[144px] shrink-0 pt-1 text-right"><Tag kind="RECORDED" title="Decisions computed by the rules engine in src/lib/rules.ts from the real probe-run grants" /></span>
+              </div>
+              <p className="mt-1 text-[14px] text-inksoft">Rules run first; the plain-English summary is written for you.</p>
+              <ul className="mt-3 space-y-3">
+                {SAMPLE_GRANTS.map((g) => {
+                  const outcome = decideGrant(g, WALKTHROUGH_POLICY);
+                  return (
+                    <li key={g.grantee} className="rounded-[12px] border border-hairline bg-surface p-4">
+                      <p className="font-bold">{outcome.decision === 'revoke' ? 'Revoke' : 'Keep'} — <span className="cb-mono text-[15px]" title={g.grantee}>{truncAddr(g.grantee)}</span></p>
+                      <div className="mt-1 text-inksoft">
+                        <FactRow label="Why" value={<span className="break-words">{explainDecision(g, outcome)}</span>} />
+                        {outcome.hits.length > 0 && (
+                          <FactRow label="rules hit" value={outcome.hits.map((h) => h.rule).join(', ')} mono />
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
-          <ul className="mt-4 space-y-3">
-            {SAMPLE_GRANTS.map((g) => {
-              const outcome = decideGrant(g, WALKTHROUGH_POLICY);
-              return (
-                <li key={g.grantee} className="rounded-[12px] border border-hairline bg-surface p-4">
-                  <p className="font-bold">{outcome.decision === 'revoke' ? 'Revoke' : 'Keep'} — <span className="cb-mono text-[15px]" title={g.grantee}>{truncAddr(g.grantee)}</span></p>
-                  {/* break-words: the plain-English summary prints the full
-                      44-char grantee address, one unbreakable token — at
-                      390px it overflowed the card (and the viewport) by
-                      17px. overflow-wrap breaks it only when it alone
-                      exceeds the line. */}
-                  <div className="mt-1 text-inksoft">
-                    <FactRow label="Why" value={<span className="break-words">{explainDecision(g, outcome)}</span>} />
-                    {outcome.hits.length > 0 && (
-                      <FactRow label="rules hit" value={outcome.hits.map((h) => h.rule).join(', ')} mono />
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
         </section>
 
         {/* Log */}
@@ -1561,42 +1597,31 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
               />
               <FactRow label="Chain" value="qorechain-diana · EVM chain 9800 · 1,679 bytes, byte-identical to the audited source" />
             </div>
-            <ul className="mt-3 space-y-3">
+            <ul className="mt-3 grid gap-3 md:grid-cols-3">
               {(anchors ?? []).map((a) => (
                 <li key={a.label} className="rounded-[12px] border border-hairline bg-paper p-4" data-testid={`decision-log-anchor-${a.label}`}>
-                  <div className="text-[15px]">
-                    <FactRow
-                      label={a.label}
-                      value={
-                        <span className="cb-mono break-all" title={a.hash}>
-                          {a.hash.slice(0, 10)}…{a.hash.slice(-6)}
-                        </span>
-                      }
-                      status={
-                        <Tag
-                          kind={a.source === 'live' ? 'LIVE' : 'RECORDED'}
-                          title={
-                            a.source === 'live'
-                              ? `anchored() read live on this visit${a.fetchedAt ? `, as of ${formatClockSeconds(a.fetchedAt)}` : ''}`
-                              : 'Recorded 29 Nov 2026 — the live eth_call did not land on this visit'
-                          }
-                        />
-                      }
-                    />
-                    <FactRow label="anchored()" value={a.anchored ? 'true' : 'false'} mono />
-                    <FactRow label="anchoredBy()" value={a.anchoredByLive} mono />
-                    <FactRow
-                      label="Anchor tx"
-                      value={
-                        <>
-                          <a className="cb-mono text-claw underline" href={EXPLORER_TX(a.anchorTx)} target="_blank" rel="noreferrer" title={a.anchorTx}>
-                            {a.anchorTx.slice(0, 10)}…
-                          </a>{' '}
-                          (block {a.anchorBlock})
-                        </>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold">{a.label}</p>
+                    <Tag
+                      kind={a.source === 'live' ? 'LIVE' : 'RECORDED'}
+                      title={
+                        a.source === 'live'
+                          ? `anchored() read live on this visit${a.fetchedAt ? `, as of ${formatClockSeconds(a.fetchedAt)}` : ''}`
+                          : 'Recorded 29 Nov 2026 — the live eth_call did not land on this visit'
                       }
                     />
                   </div>
+                  <p className="cb-mono mt-2 break-all text-[13px]" title={a.hash}>
+                    {a.hash.slice(0, 10)}…{a.hash.slice(-6)}
+                  </p>
+                  <p className="mt-1 text-[14px]">anchored(): <span className="cb-mono">{a.anchored ? 'true' : 'false'}</span></p>
+                  <p className="cb-mono mt-1 break-all text-[13px] text-inksoft" title={a.anchoredByLive}>{a.anchoredByLive}</p>
+                  <p className="mt-1 text-[14px]">
+                    <a className="cb-mono text-claw underline" href={EXPLORER_TX(a.anchorTx)} target="_blank" rel="noreferrer" title={a.anchorTx}>
+                      {a.anchorTx.slice(0, 10)}…
+                    </a>{' '}
+                    (block {a.anchorBlock})
+                  </p>
                 </li>
               ))}
             </ul>
@@ -1614,11 +1639,8 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             (height 10941003) — the grant is gone, 1 → 0. Probe D passed 29 Nov 2026
             (grant <a className="cb-mono text-claw underline" href={EXPLORER_TX(PROBE_D_GRANT_TX)} target="_blank" rel="noreferrer">{PROBE_D_GRANT_TX.slice(0, 8)}…</a>
             {' '}· revoke <a className="cb-mono text-claw underline" href={EXPLORER_TX(PROBE_D_REVOKE_TX)} target="_blank" rel="noreferrer">{PROBE_D_REVOKE_TX.slice(0, 8)}…</a>)
-            — the feegrant path works from QoreX, and since W-1 (29 Nov 2026 evening)
-            the watcher submits feegrant revokes itself: it revoked a stranger’s 10-QOR
-            allowance live (<a className="cb-mono text-claw underline" href={EXPLORER_TX('C184A33EA70867B828DCD3856261FF56D6EF2D74AF25E8F92599F06DF24130CB')} target="_blank" rel="noreferrer">C184A33E…</a> height 10986637, code 0);
-            the P0.2 revoke (linked in the adversarial report on the landing
-            page) is the earlier agent-side proof, not a live feature.
+            — and since W-1 the watcher submits feegrant revokes itself: it revoked a stranger’s 10-QOR
+            allowance live (<a className="cb-mono text-claw underline" href={EXPLORER_TX('C184A33EA70867B828DCD3856261FF56D6EF2D74AF25E8F92599F06DF24130CB')} target="_blank" rel="noreferrer">C184A33E…</a> height 10986637, code 0).
           </p>
         </section>
       </main>

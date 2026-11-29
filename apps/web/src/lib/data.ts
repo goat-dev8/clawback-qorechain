@@ -288,8 +288,13 @@ export const EXPLORER_ADDRESS = (address: string) => `https://explore.qore.netwo
 export const DECISION_LOG_ADDRESS = '0xdd957eBb73FDE0697b1fAad938b777A3dab56b90';
 export const DECISION_LOG_DEPLOY_TX = '0x13e5e15dc2c62e42bf971ac7e7b178b6235d87666c94793e3596284c2ccbec2b';
 export const DECISION_LOG_DEPLOY_BLOCK = 10952634;
-/** Diana EVM JSON-RPC endpoint. */
-export const EVM_RPC_URL = 'https://evm-testnet.qore.host';
+/** Diana EVM JSON-RPC endpoint — same-origin proxy, not the direct
+ * host: the browser used to fetch https://evm-testnet.qore.host
+ * directly, and that direct fetch fails intermittently with
+ * net::ERR_TUNNEL_CONNECTION_FAILED in sandboxed browsers (see
+ * vite.config.ts). The proxy forwards to evm-testnet.qore.host
+ * (vercel.json rewrite in production, vite middleware locally). */
+export const EVM_RPC_URL = '/api/qore-evm';
 
 /** One decision hash ever anchored on DecisionLog. The recorded
     values come from contracts/anchor-p01.json, anchor-p02.json and

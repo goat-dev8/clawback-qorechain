@@ -1,1 +1,1 @@
-{"rewrites":[{"destination":"https://api-testnet.qore.host/:path*","source":"/api/qore/:path*"},{"destination":"https://rpc-testnet.qore.host/:path*","source":"/api/qore-rpc/:path*"},{"destination":"/index.html","source":"/(.*)"}]}
+{"rewrites":[{"destination":"https://api-testnet.qore.host/:path*","source":"/api/qore/:path*"},{"destination":"https://evm-testnet.qore.host/:path*","source":"/api/qore-evm/:path*"},{"destination":"https://rpc-testnet.qore.host/:path*","source":"/api/qore-rpc/:path*"},{"destination":"/index.html","source":"/(.*)"}]}

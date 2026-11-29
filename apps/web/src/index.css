@@ -263,8 +263,43 @@ a, button, summary { cursor: pointer; touch-action: manipulation; }
   content-visibility: auto;
   contain-intrinsic-size: auto 800px;
 }
+/* ---- Flow stepper (dashboard /app): the visitor's path, drawn as a
+   claw slash that fills red as steps complete. The connector is the
+   li's ::after — a horizontal line from this node's right edge to the
+   next node's left edge on desktop, a vertical line down the left rail
+   on mobile. It turns claw-red when THIS step is done, so the line
+   fills as the visitor progresses. The current node pulses — live
+   only; reduced motion kills it (see the media query at the end of
+   this file). ---- */
+.flow-step::after { content: ""; position: absolute; background: var(--cb-hairline); transition: background 0.6s var(--cb-ease); }
+.flow-step--done::after { background: var(--cb-claw); }
+.flow-step:last-child::after { display: none; }
+@media (min-width: 768px) {
+  .flow-step::after { top: 29px; left: calc(50% + 26px); right: calc(-50% + 26px); height: 2px; }
+}
+@media (max-width: 767px) {
+  .flow-step::after { left: 26px; top: 52px; bottom: -16px; width: 2px; }
+}
+.flow-node { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--cb-hairline); background: var(--cb-surface); color: var(--cb-inksoft); }
+.flow-node--done { border-color: var(--cb-claw); background: var(--cb-claw); color: var(--cb-surface); }
+.flow-node--current { border-color: var(--cb-claw); background: var(--cb-surface); color: var(--cb-claw); position: relative; }
+.flow-node--current::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--cb-claw); animation: cb-flow-pulse 1.8s ease-in-out infinite; }
+@keyframes cb-flow-pulse {
+  0% { opacity: 0.7; transform: scale(0.92); }
+  50% { opacity: 0.15; transform: scale(1.08); }
+  100% { opacity: 0.7; transform: scale(0.92); }
+}
+.flow-step__link:focus-visible { outline: 3px solid var(--cb-claw); outline-offset: 2px; }
+
+/* ---- Proof band: the dark slab on the cream page. Big live numbers
+   in white, tx chips as dark rows. The dark is the same ink as the
+   decision-log card below, so the page has one dark moment, not two. ---- */
+.cb-proof-num { font-variant-numeric: tabular-nums; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .cb-dot { animation: none; }
   .cb-btn::before, .cb-btn__arrow { transition: none; }
+  .flow-node--current::after { animation: none; }
+  .flow-step::after { transition: none; }
 }
