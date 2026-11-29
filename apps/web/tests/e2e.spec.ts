@@ -863,6 +863,21 @@ test.describe('dashboard tabs', () => {
     await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('the selected tab stays fully visible in the scrollable tab bar', async ({ page }) => {
+    await page.goto('/app?nolenis');
+    // Scroll the bar right by opening the last tab, then deep-link back
+    // to Install (same-document navigation — the bar keeps its scroll).
+    await openTab(page, 'Proof log');
+    await page.goto('/app?nolenis#install-agent');
+    await expect(page.getByRole('tab', { name: 'Install the agent' })).toHaveAttribute('aria-selected', 'true');
+    const box = await page.getByRole('tab', { name: 'Install the agent' }).boundingBox();
+    const vw = page.viewportSize()?.width ?? 1280;
+    expect(box).not.toBeNull();
+    // ±1px tolerance: the scroll lands on a sub-pixel boundary.
+    expect(box!.x).toBeGreaterThanOrEqual(-1);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(vw + 1);
+  });
+
   test('no horizontal overflow on any tab', async ({ page }) => {
     await page.goto('/app?nolenis');
     for (const name of ['Overview', 'Install the agent', 'Live lab', 'Grants', 'Proof log']) {

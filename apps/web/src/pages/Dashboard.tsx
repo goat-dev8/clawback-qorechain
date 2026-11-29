@@ -752,6 +752,14 @@ export default function Dashboard() {
     document.getElementById(`tab-${id}`)?.focus();
   };
 
+  // Keep the selected tab visible in the scrollable tab bar: on a
+  // narrow screen the bar scrolls horizontally, and switching tabs
+  // (tap, deep link, back/forward) must never leave the active tab
+  // scrolled out of sight. block:'nearest' never moves the page.
+  useEffect(() => {
+    document.getElementById(`tab-${activeTab}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeTab]);
+
   // Sync the tab with the URL hash: deep links, flow-stepper links, and
   // browser back/forward all land on the right tab. The panel only
   // exists once the tab renders, so scroll after paint — a deep link
