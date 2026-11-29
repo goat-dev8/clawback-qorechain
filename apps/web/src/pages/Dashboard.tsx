@@ -1075,34 +1075,26 @@ export default function Dashboard() {
         {/* Live lab: make a risky grant, watch the agent revoke it, prove the refusal. */}
         <section className="mt-10 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Live lab" data-testid="live-lab">
           <h2 className="text-[24px] font-black">Live lab: make a risky grant, watch it get revoked</h2>
-          <p className="mt-2 rounded-[12px] border border-hairline bg-paper p-3 text-[14px] font-semibold" role="status" data-testid="lab-live-verified">
-            LIVE — the MsgGrant-from-this-page mechanism is proven: the install was verified
-            live 29 Nov 2026 (QoreX MsgGrant from the page, grant on chain, expiring
-            2026-12-06T09:21:16.476Z). If QoreX refuses, nothing changes.
-          </p>
-          <p className="mt-3 text-[15px] leading-relaxed text-inksoft">
-            You grant a <strong>TEAM stranger</strong> —{' '}
-            <span className="cb-mono">{LAB_STRANGER_ADDRESS}</span>, the probe run’s unknown
-            grantee, held by the team — a SendAuthorization capped at{' '}
-            {formatUqor(LAB_GRANT_LIMIT_UQOR)}. The watcher reads the new grant, explains why
-            it is dangerous, and the agent revokes it with{' '}
-            <span className="cb-mono">MsgExec{'{MsgRevoke}'}</span>. Every step shows its live
-            transaction hash. Nothing here is a demo: if a step has no live hash, it says so.
-          </p>
-          <p className="mt-2 text-[14px] leading-relaxed text-inksoft">
-            The agent must be watching your address for the revoke to happen. The demo watcher
-            watches no owner by default — run{' '}
-            <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the
-            agent key (see the lab runbook in the repo, docs/LAB.md). The lab waits up to 2
-            minutes; if nothing revokes the grant, it says so and the grant stays live — remove
-            it yourself from QoreX (MsgRevoke) and try again once the agent is watching.
-          </p>
+          <Card size="inner" className="mt-2" role="status" data-testid="lab-live-verified">
+            <div className="text-[14px]">
+              <FactRow label="Status" value="Proven — the MsgGrant-from-this-page mechanism works" status={<StatusChip tone="live">LIVE</StatusChip>} />
+              <FactRow label="Verified" value="29 Nov 2026 — QoreX MsgGrant from the page, grant on chain" />
+              <FactRow label="Expires" value="2026-12-06T09:21:16.476Z" mono />
+              <FactRow label="If QoreX refuses" value="Nothing changes" />
+            </div>
+          </Card>
+          <div className="mt-3 text-[15px]">
+            <FactRow label="Grantee" value={<>TEAM stranger — <span className="cb-mono break-all">{LAB_STRANGER_ADDRESS}</span></>} />
+            <FactRow label="Grant" value={`SendAuthorization, capped at ${formatUqor(LAB_GRANT_LIMIT_UQOR)}`} />
+            <FactRow label="Then" value={<>The watcher explains why it is dangerous; the agent revokes it with <span className="cb-mono">MsgExec{'{MsgRevoke}'}</span>. Every step shows its live transaction hash.</>} />
+            <FactRow label="Watcher" value={<>Run <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the agent key (see the lab runbook in the repo, docs/LAB.md). The demo watcher watches no owner by default.</>} />
+            <FactRow label="Wait" value="Up to 2 minutes. If nothing revokes the grant, it says so and the grant stays live — remove it yourself from QoreX (MsgRevoke)." />
+          </div>
           <ol className="mt-4 space-y-3">
             <li className="rounded-[12px] border border-hairline bg-paper p-4">
               <p className="font-bold">1. Create the risky test grant</p>
               <p className="mt-1 text-[14px] text-inksoft">
-                QoreX signs a MsgGrant: SendAuthorization, limit {formatUqor(LAB_GRANT_LIMIT_UQOR)},
-                to the TEAM stranger <span className="cb-mono">{LAB_STRANGER_ADDRESS.slice(0, 9)}…{LAB_STRANGER_ADDRESS.slice(-5)}</span>.
+                QoreX signs the MsgGrant above — SendAuthorization, limit {formatUqor(LAB_GRANT_LIMIT_UQOR)}, to the TEAM stranger.
               </p>
               {labGrantTx && (
                 <p className="mt-2 text-[15px]" role="status">
@@ -1148,8 +1140,8 @@ export default function Dashboard() {
               <p className="font-bold">3. The stranger tries to use it — and the chain refuses <span className="rounded-full bg-[#e7f2ea] px-2 py-0.5 text-[12px] font-bold text-kept">TEAM</span></p>
               <p className="mt-1 text-[14px] text-inksoft">
                 TEAM step: the team spends 0.01 QOR under the (now revoked) grant from the
-                stranger key. Paste that attempt’s transaction hash here — this page only reads
-                the chain’s verdict. It must be refused with “authorization not found”.
+                stranger key. Paste that attempt&rsquo;s transaction hash — this page only reads
+                the chain&rsquo;s verdict, which must be &ldquo;authorization not found&rdquo;.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
                 <label className="sr-only" htmlFor="lab-spend-tx">Refusal transaction hash</label>
@@ -1225,23 +1217,25 @@ export default function Dashboard() {
               { label: 'Contracts scored', value: s.contracts_scored, note: '0 — the chain reports none scored' },
             ] as { label: string; value: number; note?: string }[]
           ).map((c) => (
-            <div key={c.label} className="rounded-[16px] border border-hairline bg-surface p-5">
+            <Card key={c.label} size="section">
               <p className="cb-num font-display text-[32px] font-black leading-none">
                 <Count to={c.value} />
               </p>
               <p className="mt-2 text-[14px] font-semibold">{c.label}</p>
               {c.note && <p className="mt-1 text-[12px] leading-snug text-inksoft">{c.note}</p>}
-            </div>
+            </Card>
           ))}
         </section>
-        <p className="mt-3 text-[14px] text-inksoft">
-          <span className="mr-2 inline-block w-[144px] shrink-0 align-middle">
+        <div className="mt-3 flex items-start justify-between gap-3 text-[14px] text-inksoft">
+          <p>
+            Chain-reported counters only. The chain flags transactions but takes no action on them.
+            The flag count is not protection.
+            {stats.source === 'live' && stats.fetchedAt ? ` Live as of ${formatClockSeconds(stats.fetchedAt)}.` : ''}
+          </p>
+          <span className="w-[144px] shrink-0 text-right">
             {stats.source === 'live' ? <Tag kind="LIVE" title={`Fetched from the chain API on this visit${stats.fetchedAt ? `, live as of ${formatClockSeconds(stats.fetchedAt)}` : ''}`} /> : <Tag kind="SNAPSHOT" title={`Recorded snapshot captured ${formatCaptured(SNAPSHOT.captured)}`} />}
-          </span>{' '}
-          Chain-reported counters only. The chain flags transactions but takes no action on them
-          (rejected is 0 by design). The flag count is not protection.
-          {stats.source === 'live' && stats.fetchedAt ? ` Live as of ${formatClockSeconds(stats.fetchedAt)}.` : ''}
-        </p>
+          </span>
+        </div>
 
         {/* Grants lookup */}
         <section className="mt-10" aria-label="Grants">
@@ -1281,12 +1275,13 @@ export default function Dashboard() {
               Use a real testnet address
             </button>
           </form>
-          <p className="mt-2 text-[13px] text-inksoft">
-            Sample address <span className="cb-mono">qor1f5yzt…60x2m</span> is the poster of real
-            testnet transaction <span className="cb-mono">60F48A26…</span> —{' '}
-            <Tag kind="RECORDED" title="Address taken from a real transaction in public/snapshot.json" />{' '}
-            it shows the live lookup path working against the chain, even when that account holds no grants.
-          </p>
+          <div className="mt-2 text-[13px] text-inksoft">
+            <FactRow
+              label="Sample address"
+              value={<><span className="cb-mono">qor1f5yzt…60x2m</span> — poster of real testnet transaction <span className="cb-mono">60F48A26…</span>; it shows the live lookup path working against the chain, even when that account holds no grants.</>}
+              status={<Tag kind="RECORDED" title="Address taken from a real transaction in public/snapshot.json" />}
+            />
+          </div>
           {lookup.state === 'error' && (
             <p className="mt-4 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
               Live lookup failed: {lookup.error}. The chain API may be unreachable from this browser
@@ -1296,27 +1291,33 @@ export default function Dashboard() {
           {lookup.state === 'done' && (
             <div className="mt-4" data-testid="live-grants">
               {lookup.grants.length === 0 ? (
-                <p className="rounded-[12px] border border-hairline bg-surface p-4" role="status">
-                  <Tag kind="LIVE" /> No authz grants found for this address. That is a clean result — nothing to revoke.
-                </p>
+                <div className="rounded-[12px] border border-hairline bg-surface p-4" role="status">
+                  <FactRow
+                    label="Live grants"
+                    value="No authz grants found for this address. That is a clean result — nothing to revoke."
+                    status={<Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" />}
+                  />
+                </div>
               ) : (
                 <>
-                  {/* Grant state at a glance: grants present in the query
-                      are live — a revoked grant disappears from the list. */}
-                  <p className="rounded-[12px] border border-hairline bg-surface p-4" role="status" data-testid="grants-summary">
-                    <Tag kind="LIVE" /> {lookup.grants.length} live grant{lookup.grants.length === 1 ? '' : 's'} found — each is
-                    active until revoked or expired. A revoked grant disappears from this list.
-                    Each grant below carries the rules engine’s verdict — the agent’s own install
-                    grant reads Keep (pre-allow-listed), every other unknown grantee reads Revoke.
-                  </p>
+                  <div className="rounded-[12px] border border-hairline bg-surface p-4" role="status" data-testid="grants-summary">
+                    <FactRow
+                      label="Live grants"
+                      value={`${lookup.grants.length} live grant${lookup.grants.length === 1 ? '' : 's'} found — each is active until revoked or expired.`}
+                      status={<Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" />}
+                      detail="A revoked grant disappears from this list. Each grant below carries the rules engine’s verdict — the agent’s own install grant reads Keep (pre-allow-listed), every other unknown grantee reads Revoke."
+                    />
+                  </div>
                   <ul className="mt-3 space-y-3">
                     {lookup.grants.map((g, i) => (
                       <li key={i} className="rounded-[12px] border border-hairline bg-surface p-4">
-                        <p className="cb-mono text-[14px]"><strong>grantee:</strong> {g.grantee}</p>
-                        <p className="cb-mono text-[14px]"><strong>type:</strong> {g.authorizationType}</p>
-                        {g.msgTypeUrl && <p className="cb-mono text-[14px]"><strong>msg:</strong> {g.msgTypeUrl}</p>}
-                        {g.spendLimitText && <p className="cb-mono text-[14px]"><strong>limit:</strong> {g.spendLimitText}</p>}
-                        {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
+                        <div className="text-[15px]">
+                          <FactRow label="Grantee" value={g.grantee} mono />
+                          <FactRow label="Type" value={g.authorizationType} mono />
+                          {g.msgTypeUrl && <FactRow label="Msg" value={g.msgTypeUrl} mono />}
+                          {g.spendLimitText && <FactRow label="Limit" value={g.spendLimitText} />}
+                          {g.expiration && <FactRow label="Expires" value={g.expiration} mono />}
+                        </div>
                         <GrantVerdictLine outcome={decideGrant(grantRowToInput(g, 'authz'), DEFAULT_POLICY)} />
                       </li>
                     ))}
@@ -1326,9 +1327,10 @@ export default function Dashboard() {
             </div>
           )}
 
-          <h3 className="mt-8 text-[18px] font-bold">
-            Walkthrough: two grants <Tag kind="RECORDED" title="Real grants from the probe run, 29 Nov 2026 (heights 10940996–10940998); each status is computed by the rules engine, not typed in" />
-          </h3>
+          <div className="mt-8 flex items-start justify-between gap-3">
+            <h3 className="text-[18px] font-bold">Walkthrough: two grants</h3>
+            <span className="w-[144px] shrink-0 pt-1 text-right"><Tag kind="RECORDED" title="Real grants from the probe run, 29 Nov 2026 (heights 10940996–10940998); each status is computed by the rules engine, not typed in" /></span>
+          </div>
           <p className="mt-1 text-[14px] text-inksoft">
             The good grantee is on the owner's allow-list; the unknown one is not. One rule,
             applied the same way here and in Decisions below.
@@ -1361,11 +1363,10 @@ export default function Dashboard() {
         {/* Decisions */}
         <section className="mt-10" aria-label="Decisions">
           <h2 className="text-[24px] font-black">Decisions</h2>
-          <p className="mt-1 text-inksoft">
-            Rules run first; the plain-English summary is written for you. Computed by the rules
-            engine from the same two probe-run grants above —{' '}
-            <Tag kind="RECORDED" title="Decisions computed by the rules engine in src/lib/rules.ts from the real probe-run grants" />
-          </p>
+          <div className="mt-1 flex items-start justify-between gap-3">
+            <p className="text-inksoft">Rules run first; the plain-English summary is written for you.</p>
+            <span className="w-[144px] shrink-0 text-right"><Tag kind="RECORDED" title="Decisions computed by the rules engine in src/lib/rules.ts from the real probe-run grants" /></span>
+          </div>
           <ul className="mt-4 space-y-3">
             {SAMPLE_GRANTS.map((g) => {
               const outcome = decideGrant(g, WALKTHROUGH_POLICY);
@@ -1377,10 +1378,12 @@ export default function Dashboard() {
                       390px it overflowed the card (and the viewport) by
                       17px. overflow-wrap breaks it only when it alone
                       exceeds the line. */}
-                  <p className="mt-1 break-words text-inksoft">{explainDecision(g, outcome)}</p>
-                  {outcome.hits.length > 0 && (
-                    <p className="cb-mono mt-2 text-[13px] text-inksoft">rules hit: {outcome.hits.map((h) => h.rule).join(', ')}</p>
-                  )}
+                  <div className="mt-1 text-inksoft">
+                    <FactRow label="Why" value={<span className="break-words">{explainDecision(g, outcome)}</span>} />
+                    {outcome.hits.length > 0 && (
+                      <FactRow label="rules hit" value={outcome.hits.map((h) => h.rule).join(', ')} mono />
+                    )}
+                  </div>
                 </li>
               );
             })}
@@ -1390,10 +1393,10 @@ export default function Dashboard() {
         {/* Log */}
         <section className="mt-10" aria-label="Decision log">
           <h2 className="text-[24px] font-black">Decision log</h2>
-          <p className="mt-1 text-inksoft">
-            Every decision is hashed and logged. Sample entry —{' '}
-            <Tag kind="RECORDED" title="Sample entry in public/snapshot.json" />
-          </p>
+          <div className="mt-1 flex items-start justify-between gap-3">
+            <p className="text-inksoft">Every decision is hashed and logged.</p>
+            <span className="w-[144px] shrink-0 text-right"><Tag kind="RECORDED" title="Sample entry in public/snapshot.json" /></span>
+          </div>
           <div className="mt-4 overflow-x-auto rounded-[16px] bg-dark p-5 text-white" data-dark>
             <p className="cb-mono whitespace-pre-wrap text-[13px] leading-relaxed">{`decision: revoke
 grantee:  qore1unknown
@@ -1432,18 +1435,16 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             onKeyDown={onSheetKeyDown}
           >
             <h2 id="pause-title" className="text-[22px] font-black">Pause the agent?</h2>
-            <p className="mt-2 text-inksoft">
-              Pausing revokes the agent’s own grant. The agent then cannot revoke anything until
-              you grant it again. This is an <strong>owner-signed</strong> action: QoreX shows
-              you the revoke and adds your hybrid signature — it is signed in your own wallet,
-              never in this browser tab. No key or mnemonic is entered here.
-            </p>
-            <dl className="mt-4 space-y-2 text-[15px]">
-              <div className="flex justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Action</dt><dd className="cb-mono text-right">MsgRevoke (agent grant)</dd></div>
-              <div className="flex justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Agent authority</dt><dd className="cb-mono text-right">GenericAuthorization(MsgRevoke)</dd></div>
-              <div className="flex justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Effect</dt><dd className="text-right">Agent stops revoking</dd></div>
-              <div className="flex justify-between gap-4"><dt className="font-semibold">Your funds</dt><dd className="text-right">Untouched — the agent can never spend</dd></div>
-            </dl>
+            <div className="mt-2 text-[15px]">
+              <FactRow label="Signed" value="Owner-signed in QoreX — never in this browser tab" />
+              <FactRow label="Keys" value="No key or mnemonic is entered here" />
+            </div>
+            <div className="mt-4 text-[15px]">
+              <FactRow label="Action" value="MsgRevoke (agent grant)" mono />
+              <FactRow label="Agent authority" value="GenericAuthorization(MsgRevoke)" mono />
+              <FactRow label="Effect" value="Agent stops revoking" />
+              <FactRow label="Your funds" value="Untouched — the agent can never spend" />
+            </div>
             <details className="mt-4 rounded-[12px] border border-hairline p-3">
               <summary className="cursor-pointer font-semibold">Exact message (raw)</summary>
               <pre className="cb-mono mt-2 whitespace-pre-wrap text-[13px]">{`MsgRevoke {
@@ -1475,8 +1476,7 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             )}
             {wallet.state !== 'connected' && (
               <p className="mt-4 rounded-[12px] border border-hairline bg-paper p-4 text-[15px]" role="status">
-                QoreX is not connected, so there is no wallet to sign the pause. Connect QoreX
-                from the wallet section above — the pause is then signed there, not here.
+                QoreX is not connected — connect it from the wallet section above to sign the pause.
               </p>
             )}
             <div className="mt-6 flex flex-wrap gap-3">
@@ -1511,8 +1511,7 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             </div>
             <p className="mt-3 text-[13px] text-inksoft">
               After QoreX broadcasts, this page re-reads your live grants to verify the
-              agent&rsquo;s grant is gone. A read-only browser identity cannot pause — pausing
-              needs the owner&rsquo;s hybrid signature in QoreX.
+              agent&rsquo;s grant is gone.
             </p>
           </div>
         </div>
