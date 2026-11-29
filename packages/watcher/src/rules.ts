@@ -71,21 +71,31 @@ export interface RuleContext {
 }
 
 /**
- * The agent's OWN install grant: GenericAuthorization for MsgRevoke,
- * granted TO the agent so it can revoke for the owner. Pre-allow-listed
- * by the engine, not by the owner: if the rules flagged it as
- * unknown-grantee, the agent would revoke its own authorisation and
- * stop working (C-1, found in real-wallet test loop 1, 29 Nov 2026 —
- * the live dashboard showed "Verdict: Revoke — unknown-grantee" on
- * the agent's own grant). The exemption is narrow: grantee must be
- * the agent AND the message must be MsgRevoke. A grant to the agent
- * for anything else (e.g. MsgSend) is NOT exempt. Expiry still beats
- * the exemption: a dead agent grant revokes as cleanup, and the owner
- * can always remove it deliberately with Pause.
+ * The agent's OWN install grant: GenericAuthorization for MsgRevoke
+ * (or MsgRevokeAllowance) granted TO the agent so it can revoke for
+ * the owner. Pre-allow-listed by the engine, not by the owner: if the
+ * rules flagged it as unknown-grantee, the agent would revoke its own
+ * authorisation and stop working (C-1, found in real-wallet test loop
+ * 1, 29 Nov 2026 — the live dashboard showed "Verdict: Revoke —
+ * unknown-grantee" on the agent's own grant). The exemption is narrow:
+ * grantee must be the agent AND the message must be one of the
+ * agent's own authority types (MsgRevoke / MsgRevokeAllowance). A
+ * grant to the agent for anything else (e.g. MsgSend) is NOT exempt.
+ * Expiry still beats the exemption: a dead agent grant revokes as
+ * cleanup, and the owner can always remove it deliberately with Pause.
+ * Note the agent holds TWO such grants live from the owner —
+ * MsgRevoke (exp 2026-12-06T09:21:16Z) and MsgRevokeAllowance (exp
+ * 2026-12-06T03:03:36Z) — both are exempt. The second one matters:
+ * the authz grants endpoint returns it as an authz row, so without
+ * this the watcher would submit MsgExec{MsgRevoke} against its own
+ * feegrant authority.
  */
 export function isAgentOwnGrant(grant: GrantView, agentAddress?: string): boolean {
   const agent = (agentAddress ?? AGENT_ADDRESS).trim().toLowerCase();
-  return grant.grantee.trim().toLowerCase() === agent && grant.msgTypeUrl === MSG_REVOKE;
+  return (
+    grant.grantee.trim().toLowerCase() === agent &&
+    (grant.msgTypeUrl === MSG_REVOKE || grant.msgTypeUrl === MSG_REVOKE_ALLOWANCE)
+  );
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -127,7 +137,7 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
   if (agentOwn) {
     hits.push({
       id: "R-AGENT-GRANT",
-      summary: `Grantee ${grant.grantee} is the agent itself (install grant for ${MSG_REVOKE}); pre-allow-listed so the agent can keep revoking for the owner.`,
+      summary: `Grantee ${grant.grantee} is the agent itself (install grant for ${grant.msgTypeUrl}); pre-allow-listed so the agent can keep revoking for the owner.`,
     });
     reasons.push(
       "This is the agent's own install grant, so it is pre-allow-listed: revoking it would stop the agent. Use Pause to remove it deliberately.",

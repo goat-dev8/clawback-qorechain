@@ -203,6 +203,21 @@ describe("C-1 — the agent never revokes its own install grant", () => {
     expect(evaluateGrant(g, { ...ctx, agentAddress: "qor1different" }).decision).toBe("revoke");
   });
 
+  it("also keeps the agent's MsgRevokeAllowance grant — its second live install grant", () => {
+    // The authz grants endpoint returns this as an authz row, so the
+    // watcher would otherwise submit MsgExec{MsgRevoke} against its
+    // own feegrant authority. Live: grantee the agent, msg
+    // MsgRevokeAllowance, exp 2026-12-06T03:03:36Z.
+    const g = agentGrant();
+    g.msgTypeUrl = "/cosmos.feegrant.v1beta1.MsgRevokeAllowance";
+    g.expiration = "2026-12-06T03:03:36Z";
+    expect(isAgentOwnGrant(g)).toBe(true);
+    const ev = evaluateGrant(g, ctx);
+    expect(ev.decision).toBe("keep");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-AGENT-GRANT");
+    expect(ev.rulesHit.map((h) => h.id)).not.toContain("R-UNKNOWN");
+  });
+
   it("does NOT exempt a MsgSend grant to the agent address", () => {
     const g = agentGrant();
     g.msgTypeUrl = "/cosmos.bank.v1beta1.MsgSend";

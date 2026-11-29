@@ -54,6 +54,16 @@ export const DEFAULT_POLICY: OwnerPolicy = {
 };
 
 const REVOKE_MSG = '/cosmos.authz.v1beta1.MsgRevoke';
+const REVOKE_ALLOWANCE_MSG = '/cosmos.feegrant.v1beta1.MsgRevokeAllowance';
+
+/**
+ * The message types that make up the agent's own authority: revoke an
+ * authz grant (MsgRevoke) and revoke a feegrant allowance
+ * (MsgRevokeAllowance). The owner grants the agent the first at
+ * install; the second is the team's earlier install, still live on
+ * chain. Both are the agent's OWN authority — never a revoke target.
+ */
+const AGENT_OWN_MSGS: readonly string[] = [REVOKE_MSG, REVOKE_ALLOWANCE_MSG];
 
 /** The one message type the agent itself is authorised for. */
 export function isAgentRevocable(msgTypeUrl: string | undefined): boolean {
@@ -61,23 +71,28 @@ export function isAgentRevocable(msgTypeUrl: string | undefined): boolean {
 }
 
 /**
- * The agent's OWN install grant: GenericAuthorization for MsgRevoke,
- * granted TO the agent (lib/agent.ts) so it can revoke for the owner.
- * It is pre-allow-listed by the engine, not by the owner: if the rules
- * flagged it as unknown-grantee, an agent following its own verdicts
- * would revoke its own authorisation and stop working (C-1, found in
- * real-wallet test loop 1, 29 Nov 2026 — the live dashboard showed
- * "Verdict: Revoke — unknown-grantee" on the agent's own grant).
- * The exemption is narrow on purpose: grantee must be the agent AND
- * the message must be MsgRevoke. A grant to the agent for anything
- * else (e.g. MsgSend) is NOT exempt. Expiry still beats the exemption
- * (see decideGrant): a dead agent grant revokes as cleanup, and the
- * owner can always remove it deliberately with Pause.
+ * The agent's OWN install grant: a GenericAuthorization for MsgRevoke
+ * (or MsgRevokeAllowance) granted TO the agent (lib/agent.ts) so it
+ * can revoke for the owner. It is pre-allow-listed by the engine, not
+ * by the owner: if the rules flagged it as unknown-grantee, an agent
+ * following its own verdicts would revoke its own authorisation and
+ * stop working (C-1, found in real-wallet test loop 1, 29 Nov 2026 —
+ * the live dashboard showed "Verdict: Revoke — unknown-grantee" on
+ * the agent's own grant). The exemption is narrow on purpose: grantee
+ * must be the agent AND the message must be one of the agent's own
+ * authority types (MsgRevoke / MsgRevokeAllowance). A grant to the
+ * agent for anything else (e.g. MsgSend) is NOT exempt. Expiry still
+ * beats the exemption (see decideGrant): a dead agent grant revokes
+ * as cleanup, and the owner can always remove it deliberately with
+ * Pause. Note the agent holds TWO such grants live from the owner —
+ * MsgRevoke (exp 2026-12-06T09:21:16Z) and MsgRevokeAllowance (exp
+ * 2026-12-06T03:03:36Z) — both are exempt.
  */
 export function isAgentOwnGrant(grant: GrantInput): boolean {
   return (
     grant.grantee.trim().toLowerCase() === AGENT_ADDRESS.toLowerCase() &&
-    grant.msgTypeUrl === REVOKE_MSG
+    grant.msgTypeUrl !== undefined &&
+    AGENT_OWN_MSGS.includes(grant.msgTypeUrl)
   );
 }
 
@@ -116,7 +131,7 @@ export function decideGrant(grant: GrantInput, policy: OwnerPolicy, now = new Da
       hits: [
         {
           rule: 'agent-own-grant',
-          reason: `This is the agent's own install grant — the GenericAuthorization for MsgRevoke you gave the agent (${AGENT_ADDRESS}) so it can revoke for you. It is pre-allow-listed: revoking it would stop the agent. Use Pause to remove it deliberately.`,
+          reason: `This is one of the agent's own install grants — the revoke-only authority you gave the agent (${AGENT_ADDRESS}) so it can revoke for you. It is pre-allow-listed: revoking it would stop the agent. Use Pause to remove it deliberately.`,
         },
       ],
     };

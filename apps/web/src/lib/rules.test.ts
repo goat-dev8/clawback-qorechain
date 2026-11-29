@@ -101,6 +101,18 @@ describe('C-1 — the agent never revokes its own install grant', () => {
     expect(decideGrant(g, DEFAULT_POLICY, new Date('2026-11-29T12:00:00Z')).decision).toBe('keep');
   });
 
+  it('also keeps the agent’s MsgRevokeAllowance grant — its second live install grant', () => {
+    // The authz grants endpoint returns this as an authz row, so the
+    // dashboard would otherwise show it as "Revoke — unknown-grantee"
+    // too. Live: grantee the agent, msg MsgRevokeAllowance, exp
+    // 2026-12-06T03:03:36Z.
+    const g: GrantInput = { ...agentGrant, msgTypeUrl: '/cosmos.feegrant.v1beta1.MsgRevokeAllowance', expiration: '2026-12-06T03:03:36Z' };
+    expect(isAgentOwnGrant(g)).toBe(true);
+    const out = decideGrant(g, DEFAULT_POLICY, new Date('2026-11-29T12:00:00Z'));
+    expect(out.decision).toBe('keep');
+    expect(out.hits.map((h) => h.rule)).toEqual(['agent-own-grant']);
+  });
+
   it('does NOT exempt a MsgSend grant to the agent address', () => {
     // The exemption is the install grant only: agent + MsgRevoke.
     // If the agent somehow held a send authorisation, it is judged

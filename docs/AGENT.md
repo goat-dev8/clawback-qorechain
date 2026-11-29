@@ -70,10 +70,16 @@ The rules engine exempts the agent's own install grant from revoke
 verdicts — in the watcher (`R-AGENT-GRANT`, `packages/watcher/src/rules.ts`)
 and on the dashboard (`agent-own-grant`, `apps/web/src/lib/rules.ts`).
 The exemption is narrow: grantee must be the agent AND the message
-must be `MsgRevoke`. A grant to the agent for anything else (e.g.
-`MsgSend`) is judged like any other grant. Expiry still beats the
-exemption: an expired agent grant revokes as cleanup, and an AI flag
-still escalates it to human review.
+must be one of the agent's own authority types — `MsgRevoke` or
+`MsgRevokeAllowance`. The agent holds TWO such grants live from the
+owner (MsgRevoke, exp 2026-12-06T09:21:16Z; MsgRevokeAllowance, exp
+2026-12-06T03:03:36Z) and both are exempt: the authz grants endpoint
+returns the second one as an authz row, so without it the watcher
+would submit `MsgExec{MsgRevoke}` against its own feegrant authority.
+A grant to the agent for anything else (e.g. `MsgSend`) is judged
+like any other grant. Expiry still beats the exemption: an expired
+agent grant revokes as cleanup, and an AI flag still escalates it to
+human review.
 
 Why: real-wallet test loop 1 (29 Nov 2026) found the dashboard showing
 the agent's own live install grant as "Verdict: Revoke —
