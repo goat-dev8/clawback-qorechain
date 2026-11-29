@@ -161,7 +161,7 @@ expires: 2026-12-06`}</p>
               <a className="cb-mono inline-flex min-h-[44px] items-center text-[13px] text-white underline" href={EXPLORER_TX('ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE')} target="_blank" rel="noreferrer">ED4B77B7… · height 10941003 ↗</a>
             </li>
             <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <p className="text-[15px]"><strong className="cb-mono">P0.2</strong> · Revoked a feegrant allowance — allowance gone · probe D passed 29 Nov 2026; auto-revoke not re-enabled yet</p>
+              <p className="text-[15px]"><strong className="cb-mono">P0.2</strong> · Revoked a feegrant allowance — allowance gone · watcher revokes feegrants live since W-1, 29 Nov 2026 (C184A33E… height 10986637, code 0)</p>
               <a className="cb-mono inline-flex min-h-[44px] items-center text-[13px] text-white underline" href={EXPLORER_TX('DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4')} target="_blank" rel="noreferrer">DACEE91B… · height 10941007 ↗</a>
             </li>
           </ul>

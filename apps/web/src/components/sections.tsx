@@ -228,7 +228,7 @@ export function ExpandingCta({ appHref }: { appHref: string }) {
         </div>
         <div>
           <p className="font-bold">Scope</p>
-          <p className="mt-2 text-inksoft">Revokes Cosmos authz grants. Probe D passed 29 Nov 2026, but feegrant revokes are still not re-enabled. Cannot close EVM windows or remove EIP-7702 delegations.</p>
+          <p className="mt-2 text-inksoft">Revokes Cosmos authz grants and feegrant allowances that break your rules — proven live 29 Nov 2026 (C184A33E… height 10986637, code 0). Cannot close EVM windows or remove EIP-7702 delegations.</p>
         </div>
         <div>
           <p className="font-bold">Links</p>
