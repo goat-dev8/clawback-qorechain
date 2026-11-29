@@ -201,6 +201,32 @@ describe('connectWallet', () => {
     }
   });
 
+  it('times out instead of hanging forever when the wallet never answers', async () => {
+    const provider = evmProvider({
+      request: () => new Promise(() => undefined), // never resolves
+    });
+    await expect(
+      connectWallet(fakeWindow({ qorex: { evm: provider } }), { announceTimeoutMs: 10, connectTimeoutMs: 50 }),
+    ).rejects.toMatchObject({ kind: 'timeout', message: expect.stringMatching(/didn't answer/) });
+  });
+
+  it('still connects when the wallet answers slowly but inside the timeout', async () => {
+    const provider = evmProvider({
+      request: async ({ method }: { method: string }) => {
+        await new Promise((r) => setTimeout(r, 30));
+        if (method === 'eth_requestAccounts') return ['0xAbC1230000000000000000000000000000000001'];
+        if (method === 'eth_chainId') return '0x2648';
+        return null;
+      },
+    });
+    const conn = await connectWallet(fakeWindow({ qorex: { evm: provider } }), {
+      announceTimeoutMs: 10,
+      connectTimeoutMs: 500,
+    });
+    expect(conn.evmAddress).toMatch(/^0x/);
+    expect(conn.chainOk).toBe(true);
+  });
+
   it('throws rejected (4001) when the user refuses in the wallet', async () => {
     const provider = evmProvider({
       request: async () => {

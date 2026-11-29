@@ -191,7 +191,7 @@ export interface WalletConnection {
   chainOk: boolean;
 }
 
-export type WalletFailureKind = 'not-detected' | 'rejected' | 'failed';
+export type WalletFailureKind = 'not-detected' | 'rejected' | 'failed' | 'timeout';
 
 export class WalletError extends Error {
   kind: WalletFailureKind;
@@ -292,6 +292,28 @@ function firstAccount(value: unknown): string | undefined {
 }
 
 /**
+ * How long eth_requestAccounts may go unanswered before the connect
+ * gives up (D5, harsh QA 29 Nov 2026): the old code awaited it
+ * forever, so a sleeping, locked or broken wallet left the button
+ * stuck on "Waiting for the wallet…" with no message and no retry.
+ * 20 s is long enough for a healthy wallet popup + unlock, short
+ * enough that a dead wallet fails loudly instead of hanging the page.
+ * The native enable() call is deliberately NOT timed out: unlocking
+ * a locked wallet can legitimately take longer than this.
+ */
+export const CONNECT_TIMEOUT_MS = 20_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => Error): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((_, reject) => {
+    timer = setTimeout(() => reject(onTimeout()), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
+
+/**
  * Connect: detect QoreX, ask for the EVM account (when an EVM provider
  * exists), then best-effort ask the native lane for the qor1… address
  * (enable + getKey on qorechain-diana). A missing native lane is not a
@@ -300,7 +322,7 @@ function firstAccount(value: unknown): string | undefined {
  */
 export async function connectWallet(
   win: QorexWindow,
-  opts: { announceTimeoutMs?: number } = {},
+  opts: { announceTimeoutMs?: number; connectTimeoutMs?: number } = {},
 ): Promise<WalletConnection> {
   const details = await collectEip6963Providers(win, opts.announceTimeoutMs ?? 400);
   const picked = pickWalletSource(details, win);
@@ -315,11 +337,21 @@ export async function connectWallet(
   let chain: ChainStatus = { label: 'Chain unknown', ok: false };
   if (picked.provider) {
     try {
-      const accounts = await picked.provider.request({ method: 'eth_requestAccounts' });
+      const timeoutMs = opts.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
+      const accounts = await withTimeout(
+        picked.provider.request({ method: 'eth_requestAccounts' }),
+        timeoutMs,
+        () =>
+          new WalletError(
+            'timeout',
+            `The wallet didn't answer in ${Math.round(timeoutMs / 1000)} seconds — check the extension (it may be locked, asleep or broken) and try again.`,
+          ),
+      );
       evmAddress = firstAccount(accounts);
       const chainId = await picked.provider.request({ method: 'eth_chainId' }).catch(() => undefined);
       chain = chainStatusFromEvmChainId(chainId);
     } catch (e) {
+      if (e instanceof WalletError) throw e;
       if (isUserRejection(e)) {
         throw new WalletError('rejected', 'You closed the wallet without connecting. Nothing changed.');
       }
