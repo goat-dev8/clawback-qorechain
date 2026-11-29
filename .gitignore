@@ -3,6 +3,9 @@ node_modules/
 *.key
 *.pem
 *.mnemonic
+e2e-keys.json
+**/e2e-keys.json
+data/e2e-keys.json
 keys/
 dist/
 contracts/out/
