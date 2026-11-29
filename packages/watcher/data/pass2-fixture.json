@@ -1,16 +1,16 @@
 {
-  "ranAt": "2026-11-29T09:42:50.359Z",
+  "ranAt": "2026-11-29T09:53:29.264Z",
   "chainId": "qorechain-diana",
   "granter": "qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm",
   "stranger": "qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm",
   "agent": "qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug",
-  "funded": false,
-  "fundingNote": "Pass-2 fixture accounts are unfunded. Fund BOTH throwaway addresses with >= 2 QOR each (the stranger needs gas for pass 2's spend-refusal check) via the dashboard faucet (dashboard.qorechain.io/faucet, sign-in only) or from any funded testnet account, then re-run `npm run pass2-fixture`. Granter: qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm. Stranger: qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm. Keys are in data/pass2-fixture-keys.json (chmod 600, gitignored); only the addresses are printed here. The user's real wallet is never the funder unless the operator decides so explicitly — that decision is open, not made here.",
+  "funded": true,
+  "fundingNote": "",
   "rulesCheck": {
     "agentGrant": "keep (R-AGENT-GRANT)",
     "strangerGrant": "revoke (R-UNKNOWN, R-LARGE-LIMIT)"
   },
-  "realOwnerGrantUntouched": null,
+  "realOwnerGrantUntouched": true,
   "steps": [
     {
       "name": "rules-check",
@@ -19,8 +19,37 @@
     },
     {
       "name": "funding",
+      "ok": true,
+      "detail": "Test granter and stranger each hold >= 2 QOR."
+    },
+    {
+      "name": "connect-hybrid",
+      "ok": true,
+      "detail": "Test granter connected with hybrid signatures (PQC registered)."
+    },
+    {
+      "name": "grant-agent",
+      "ok": true,
+      "detail": "Test granter granted the real agent ONLY GenericAuthorization(MsgRevoke), 7-day expiry.",
+      "txHash": "994916C030D0552EBE857624D8DE6FEA9B872CEB4FD916BC1D5A4A5185C55388",
+      "height": 10962745
+    },
+    {
+      "name": "plant-grant",
+      "ok": true,
+      "detail": "Test granter granted the stranger a BROAD SendAuthorization, limit 10 QOR.",
+      "txHash": "965F6B5C3A73A01CE026D48B8D566279DDF9DA37D7A78B649F96ABF8DADD8064",
+      "height": 10962748
+    },
+    {
+      "name": "verify-grants-live",
       "ok": false,
-      "detail": "Pass-2 fixture accounts are unfunded. Fund BOTH throwaway addresses with >= 2 QOR each (the stranger needs gas for pass 2's spend-refusal check) via the dashboard faucet (dashboard.qorechain.io/faucet, sign-in only) or from any funded testnet account, then re-run `npm run pass2-fixture`. Granter: qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm. Stranger: qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm. Keys are in data/pass2-fixture-keys.json (chmod 600, gitignored); only the addresses are printed here. The user's real wallet is never the funder unless the operator decides so explicitly — that decision is open, not made here."
+      "detail": "Agent grant live: true; stranger grant live: false. Re-check in a block or two."
+    },
+    {
+      "name": "real-owner-untouched",
+      "ok": true,
+      "detail": "The real owner's install grant is untouched (still expiring 2026-12-06T09:21:16.476Z)."
     }
   ],
   "pass2": {

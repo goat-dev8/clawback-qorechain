@@ -1,8 +1,14 @@
 # Pass-2 revoke fixture — deliberately-created risky grant (test loop 1)
 
-Status (29 Nov 2026, ~09:40 UTC): **keys created, grant NOT yet planted —
-the throwaways are unfunded.** The creation script is ready and its
-rules self-check passes. What remains is one funding decision (see §3).
+Status (29 Nov 2026, 19:26 UTC, block 10986185): **FUNDED — both grants
+planted live.** `grant-agent` tx `994916C030D0552EBE857624D8DE6FEA9B872CEB4FD916BC1D5A4A5185C55388`
+(height 10962745, code 0) and `plant-grant` tx `965F6B5C3A73A01CE026D48B8D566279DDF9DA37D7A78B649F96ABF8DADD8064`
+(height 10962748, code 0), both from the 29 Nov ~09:53 UTC run
+(`packages/watcher/data/pass2-fixture.json`, `funded: true`). The
+fixture's `verify-grants-live` step read the stranger grant as
+not-yet-live at 09:53 (propagation lag); re-checked live 19:26 UTC,
+BOTH grants are listed (see §3). What remains is the pass-2 watcher
+run (§2 step 2) — it needs the operator-held agent key.
 
 ## 1. The fixture (exact grant)
 
@@ -42,7 +48,10 @@ confirm it is untouched — never written. The existing live-lab stranger
    Expect: `grant-agent` tx code 0, `plant-grant` tx code 0,
    `verify-grants-live` ok, `real-owner-untouched` ok. Tx hashes and
    heights land in `data/pass2-fixture.json`. The script stops there —
-   it does NOT revoke anything.
+   it does NOT revoke anything. Recorded 29 Nov ~09:53 UTC run:
+   `grant-agent` and `plant-grant` both code 0; `verify-grants-live`
+   read the stranger grant as not-yet-live (propagation lag — confirmed
+   live on re-check, §3); `real-owner-untouched` ok.
 2. Start the watcher with the operator-held agent key, watching the
    TEST granter (not the real owner):
    ```bash
@@ -62,24 +71,40 @@ confirm it is untouched — never written. The existing live-lab stranger
    Paste the attempt's tx hash into the dashboard lab's step-3 field;
    the page reads the chain's verdict.
 
-## 3. What remains: funding (open decision)
+## 3. Funding — DONE 29 Nov 2026
 
-The throwaways hold **0 QOR** (checked live 29 Nov 2026 ~09:40 UTC).
+The throwaways were funded before the 29 Nov ~09:53 UTC fixture run
+(who funded them is not recorded in the fixture — do not claim a
+funder). Live balances, checked 29 Nov 19:26 UTC (block 10986185):
+
+- Granter `qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm`: **1,364,533 uqor
+  (1.364533 QOR)** — below the original ≥ 2 QOR target after paying
+  gas for the two `MsgGrant` txs, still funded.
+- Stranger `qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm`: **2,000,000 uqor
+  (2.0 QOR)**.
+
+Both grants are listed live for the test granter:
+
+- Agent: `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)`,
+  grantee `qor1rs0t…`, expiry `2026-12-06T09:53:38Z`.
+- Stranger: `SendAuthorization`, spend limit 10 QOR (10,000,000 uqor),
+  grantee `qor1q5j6…`, expiry `2026-12-06T09:53:43Z`.
+
 There is no public faucet endpoint — the dashboard faucet
-(dashboard.qorechain.io/faucet) is sign-in only. Fund **BOTH**
-addresses with **≥ 2 QOR each** (the stranger needs gas for pass 2's
-spend-refusal check), then re-run `npm run pass2-fixture`:
+(dashboard.qorechain.io/faucet) is sign-in only. If the throwaways ever
+need topping up, fund BOTH addresses with ≥ 2 QOR each (the stranger
+needs gas for pass 2's spend-refusal check), then re-run
+`npm run pass2-fixture`:
 
 - Granter: `qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm`
 - Stranger: `qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm`
 
-Who funds them is an operator decision this fix deliberately does NOT
-make: it could be the dashboard faucet or any funded testnet account.
 Funding them from the user's real wallet would be a ~4 QOR testnet
 spend, not a grant of any authority — but that spend is the operator's
-call, not this script's. Until funded, the script exits non-zero after
-its rules self-check with the exact funding instruction (see
-`data/pass2-fixture.json`, `funded: false`).
+call, not this script's. (History: before funding, the script exited
+non-zero after its rules self-check with the funding instruction and
+`data/pass2-fixture.json` recorded `funded: false`; the 09:53 UTC run
+recorded `funded: true`.)
 
 The pass-2 watcher run also needs the operator-held agent key
 (`data/keys/agent.json`); the demo watcher on Render watches no owner
@@ -87,8 +112,12 @@ and cannot run this.
 
 ## 4. Expected on-chain evidence (pass 2 must collect)
 
-- [ ] `grant-agent` tx: `MsgGrant` (test granter → agent, MsgRevoke), code 0.
-- [ ] `plant-grant` tx: `MsgGrant` (test granter → stranger, SendAuthorization 10 QOR), code 0.
+- [x] `grant-agent` tx: `MsgGrant` (test granter → agent, MsgRevoke), code 0.
+      `994916C030D0552EBE857624D8DE6FEA9B872CEB4FD916BC1D5A4A5185C55388`,
+      height 10962745 (29 Nov ~09:53 UTC).
+- [x] `plant-grant` tx: `MsgGrant` (test granter → stranger, SendAuthorization 10 QOR), code 0.
+      `965F6B5C3A73A01CE026D48B8D566279DDF9DA37D7A78B649F96ABF8DADD8064`,
+      height 10962748 (29 Nov ~09:53 UTC).
 - [ ] Watcher decision log: stranger grant `revoke` (R-UNKNOWN, R-LARGE-LIMIT);
       agent grant `keep` (R-AGENT-GRANT).
 - [ ] Revoke tx: `MsgExec{MsgRevoke}` from the agent, **code 0**, memo
@@ -98,9 +127,10 @@ and cannot run this.
 - [ ] Stranger spend attempt after the revoke: refused on chain
       (`authorization not found`, code 2 — same refusal shape as the
       P0.1 proof tx `59AAD1D2…` / refusal tx `CC6D939B…`).
-- [ ] Real owner's install grant untouched: still listed for granter
+- [x] Real owner's install grant untouched: still listed for granter
       `qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz`, grantee the agent,
-      expiry `2026-12-06T09:21:16.476Z`.
+      expiry `2026-12-06T09:21:16.476Z` — confirmed live 29 Nov 19:26 UTC
+      (block 10986185); the fixture's 09:53 run also verified it.
 
 ## 5. Files
 

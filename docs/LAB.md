@@ -85,5 +85,10 @@ Test loop 1 pass 2 revokes a deliberately-created risky grant that
 uses ONLY throwaway accounts — never the real owner's wallet as
 granter. Runbook + exact grant: `docs/PASS2_REVOKE_FIXTURE.md`
 (script `packages/watcher/src/pass2fixture.ts`, `npm run
-pass2-fixture`). The fixture is unfunded as of 29 Nov 2026; funding
-both throwaways (≥ 2 QOR each) is an open operator decision.
+pass2-fixture`). The fixture was funded 29 Nov 2026 ~09:53 UTC and both
+grants are planted live — `grant-agent` tx `994916C0…` (height 10962745,
+code 0) and `plant-grant` tx `965F6B5C…` (height 10962748, code 0).
+Live-checked 29 Nov 19:26 UTC (block 10986185): granter holds 1.364533
+QOR, stranger holds 2.0 QOR, and both grants are listed live. Full
+record: `docs/PASS2_REVOKE_FIXTURE.md` §3 and
+`packages/watcher/data/pass2-fixture.json`.
