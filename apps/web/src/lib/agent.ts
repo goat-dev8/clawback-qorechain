@@ -50,15 +50,16 @@
  * A65CFF0AD6F2483370663C98DE1D3F0A54C7E4EE0B1DBFEEDEB3A3202FEADEA6,
  * height 10957486, code 0, revoke_feegrant — both read live from the
  * chain), so the feegrant grant/revoke path itself works from QoreX,
- * but Clawback still does NOT submit feegrant revokes: the code
- * re-enablement (agentRevokeFeegrant + the rules/watch gates) is
- * still pending — see docs/AGENT.md. (The live-unblock owner ALSO
- * granted MsgRevokeAllowance so the agent holds the authority for the
- * day the suspension lifts; the watcher still never submits a
- * feegrant revoke. That second grant was granted by the owner
- * directly, OUTSIDE the install flow — the install flow itself
- * grants MsgRevoke only. The live agent therefore holds TWO grants;
- * the dashboard install card discloses both, with expiries.)
+ * and since W-1 (29 Nov 2026 evening) the watcher submits feegrant
+ * revokes itself: it revoked a stranger's 10-QOR allowance live
+ * (C184A33E… height 10986637, code 0; post-revoke spend refused
+ * code 38) — see docs/AGENT.md. (The live-unblock owner ALSO
+ * granted MsgRevokeAllowance so the agent holds the authority; the
+ * watcher uses it to revoke rule-breaking allowances. That second
+ * grant was granted by the owner directly, OUTSIDE the install flow
+ * — the install flow itself grants MsgRevoke only. The live agent
+ * therefore holds TWO grants; the dashboard install card discloses
+ * both, with expiries.)
  */
 
 /** The agent account. Public address — never a key. */
@@ -87,8 +88,9 @@ export const AGENT_PROOF_HEIGHT_2 = 10982398;
  * 29 Nov 2026 morning. Both txs code 0, read live from the chain:
  * grant of a 1-QOR BasicAllowance (set_feegrant event), then revoke
  * (revoke_feegrant event; the allowance query afterwards returns
- * "fee-grant not found"). The path works; Clawback still does not
- * submit feegrant revokes itself — code re-enablement is pending.
+ * "fee-grant not found"). The path works; since W-1 (29 Nov 2026
+ * evening) the watcher submits feegrant revokes itself — proven live
+ * by C184A33E… (height 10986637, code 0).
  */
 export const PROBE_D_GRANT_TX = '084B728BD31A86C6E4185F75C4BD3E1A986BBA5252D8AF22FC5D4E5D332B66C8';
 export const PROBE_D_GRANT_HEIGHT = 10957482;

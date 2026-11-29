@@ -37,7 +37,7 @@ function TxLink({ hash, label }: { hash: string; label?: string }) {
 
 const SCOPE_ROWS: {
   permission: string;
-  can: boolean | 'suspended';
+  can: boolean;
   note: string;
   evidence: React.ReactNode;
 }[] = [
@@ -53,11 +53,11 @@ const SCOPE_ROWS: {
   },
   {
     permission: 'Feegrant allowance (MsgRevokeAllowance via MsgExec)',
-    can: 'suspended',
-    note: 'Probe D passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…): the feegrant grant/revoke path works from QoreX, but Clawback still never revokes a feegrant — code re-enablement is pending, so the install grants MsgRevoke only. The live agent also holds a MsgRevokeAllowance grant from the live-unblock owner (expires 2026-12-06T16:05:32Z); the watcher never uses it — see the dashboard install card.',
+    can: true,
+    note: 'Probe D passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…), and since W-1 (29 Nov 2026 evening) the watcher revokes feegrant allowances that break the rules — proven live (C184A33E… height 10986637, code 0; post-revoke spend refused code 38). The install grants MsgRevoke only; the live agent also holds a MsgRevokeAllowance grant from the live-unblock owner (expires 2026-12-06T16:05:32Z), which the watcher uses for rule-breaking allowances — see the dashboard install card.',
     evidence: (
       <>
-        P0.2 · <TxLink hash="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4" /> · code 0 · height 10941007 · allowance gone — the one historical agent-side proof, not a live feature
+        P0.2 · <TxLink hash="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4" /> · code 0 · height 10941007 · allowance gone — the earlier agent-side proof; the watcher revokes feegrants live since W-1 (<TxLink hash="C184A33EA70867B828DCD3856261FF56D6EF2D74AF25E8F92599F06DF24130CB" label="C184A33E…" /> · code 0 · height 10986637)
       </>
     ),
   },
@@ -125,9 +125,7 @@ export function ScopeTable() {
                   <span className="mt-1 block text-[14px] font-normal text-inksoft">{row.note}</span>
                 </th>
                 <td className="py-4 pr-4">
-                  {row.can === 'suspended' ? (
-                    <span className="inline-flex min-h-[28px] items-center rounded-full bg-[#f3efe4] px-3 text-[13px] font-bold text-inksoft">Suspended</span>
-                  ) : row.can ? (
+                  {row.can ? (
                     <span className="inline-flex min-h-[28px] items-center rounded-full bg-[#e7f2ea] px-3 text-[13px] font-bold text-kept">Yes</span>
                   ) : (
                     <span className="inline-flex min-h-[28px] items-center rounded-full bg-[#fbeae8] px-3 text-[13px] font-bold text-claw">No</span>

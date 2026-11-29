@@ -34,7 +34,7 @@ const FLOW_STEPS: FlowStep[] = [
 const CHECKS = [
   {
     title: 'Read the scope table first',
-    body: 'Authz grants: revocable. Feegrants: probe D passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…), but Clawback still does not revoke feegrants — the code re-enablement is pending. EVM windows and EIP-7702 delegations: not revocable through authz. The limit is on this page, not buried in a doc.',
+    body: 'Authz grants: revocable. Feegrants: revocable by the watcher — proven live 29 Nov 2026 (C184A33E… height 10986637, code 0). EVM windows and EIP-7702 delegations: not revocable through authz. The limit is on this page, not buried in a doc.',
   },
   {
     title: 'Check the chain numbers yourself',
