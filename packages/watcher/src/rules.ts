@@ -152,6 +152,8 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
   }
 
   // R-FEEGRANT-LARGE — a feegrant allowance above the threshold.
+  // Informational only while suspended (see R-FEEGRANT-SUSPENDED): the
+  // hit is recorded, but it can never drive a revoke.
   if (grant.kind === "feegrant" && max !== null && max > ctx.limitUqor) {
     hits.push({
       id: "R-FEEGRANT-LARGE",
@@ -161,6 +163,21 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
       `The fee allowance covers up to ${formatQor(max)} in fees, above the owner's threshold.`,
     );
     risk += 20;
+  }
+
+  // R-FEEGRANT-SUSPENDED — feegrant revokes are SUSPENDED until probe D
+  // passes (probes/day1-probe.html). The feegrant grant/revoke path is
+  // UNKNOWN (no refusal list, no docs), so no feegrant is ever a revoke
+  // candidate: it goes to human review and the agent never submits
+  // MsgExec{MsgRevokeAllowance}. P0.2 proved the agent-side revoke once
+  // (tx FCC04761…, height 10945923), but the feature is gated on the
+  // probe, not on that run.
+  if (grant.kind === "feegrant") {
+    hits.push({
+      id: "R-FEEGRANT-SUSPENDED",
+      summary: "Feegrant revokes are suspended until probe D passes; this allowance is shown read-only and is not revoked.",
+    });
+    reasons.push("Feegrant revokes are suspended until probe D passes, so this allowance is left alone and flagged for a human.");
   }
 
   // R-AI-FLAGGED — the chain's own AI module flagged a tx touching this grant.
@@ -236,11 +253,15 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
   }
 
   const candidate = hits.some((h) =>
-    ["R-UNKNOWN", "R-LARGE-LIMIT", "R-GENERIC-SEND", "R-GENERIC-EXEC", "R-FEEGRANT-LARGE", "R-AI-FLAGGED", "R-EXPIRED", "R-STALE"].includes(h.id),
+    ["R-UNKNOWN", "R-LARGE-LIMIT", "R-GENERIC-SEND", "R-GENERIC-EXEC", "R-AI-FLAGGED", "R-EXPIRED", "R-STALE"].includes(h.id),
   );
 
   let decision: Decision;
-  if (allowlisted && grant.aiFlagged) {
+  if (grant.kind === "feegrant") {
+    // Suspension wins over every other rule, including expiry cleanup:
+    // a feegrant is never auto-revoked while probe D has not passed.
+    decision = "review";
+  } else if (allowlisted && grant.aiFlagged) {
     // Never auto-revoke an allow-listed grant; a human decides.
     decision = "review";
   } else if (allowlisted && expired) {
@@ -257,7 +278,10 @@ export function evaluateGrant(grant: GrantView, ctx: RuleContext): RuleEvaluatio
   return { decision, rulesHit: hits, reasons, riskScore: Math.min(100, risk) };
 }
 
-/** The message type the agent revokes with for a given grant. */
+/** The message type the agent revokes with for a given grant.
+ * NOTE: the feegrant arm is SUSPENDED until probe D passes — the
+ * watcher never calls it (see watch.ts guard + signer.ts). Kept as a
+ * pure mapping so re-enabling is one edit, not a redesign. */
 export function revokeMsgTypeUrl(grant: GrantView): string {
   return grant.kind === "feegrant" ? MSG_REVOKE_ALLOWANCE : "/cosmos.authz.v1beta1.MsgRevoke";
 }

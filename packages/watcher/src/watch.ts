@@ -8,7 +8,7 @@
 import type { WatcherConfig } from "./config.js";
 import { explainGrant } from "./explainer.js";
 import { scanOnce } from "./indexer.js";
-import { agentRevokeFeegrant, agentRevokeGrant, type AgentConnection } from "./signer.js";
+import { agentRevokeGrant, type AgentConnection } from "./signer.js";
 import { buildDecisionEntry, grantKey, Store, type DecisionEntry } from "./store.js";
 import type { GrantView } from "./rules.js";
 
@@ -64,6 +64,24 @@ export async function runScanPass(
     });
 
     if (explanation.evaluation.decision === "revoke" && agent) {
+      if (grant.kind === "feegrant") {
+        // Defense in depth: feegrant revokes are SUSPENDED until probe D
+        // passes (probes/day1-probe.html). The rules already return
+        // "review" for feegrants, so this should never fire — but if the
+        // rules ever change, no MsgExec{MsgRevokeAllowance} is submitted
+        // from here. Log the hold and keep watching.
+        const held = buildDecisionEntry({
+          ...entry,
+          decision: "review",
+          explanation:
+            entry.explanation +
+            " SUSPENDED: feegrant revokes are not submitted until probe D passes — the allowance is left live and flagged for a human.",
+          txHash: null,
+        });
+        await store.appendDecision(held);
+        decisions.push(held);
+        continue;
+      }
       if (alreadyRevoked.has(key)) {
         const dup = buildDecisionEntry({
           owner: cfg.owner,
@@ -85,16 +103,15 @@ export async function runScanPass(
         continue;
       }
       try {
-        const result =
-          grant.kind === "feegrant"
-            ? await agentRevokeFeegrant(agent, cfg.owner, grant.grantee, entry.hash)
-            : await agentRevokeGrant(
-                agent,
-                cfg.owner,
-                grant.grantee,
-                grant.msgTypeUrl,
-                entry.hash,
-              );
+        // Only authz grants reach here: feegrants are held above
+        // (suspended pending probe D) and never submitted.
+        const result = await agentRevokeGrant(
+          agent,
+          cfg.owner,
+          grant.grantee,
+          grant.msgTypeUrl,
+          entry.hash,
+        );
         const txHash = result.transactionHash;
         entry.txHash = txHash;
         revokesSubmitted.push({ grantee: grant.grantee, msgTypeUrl: grant.msgTypeUrl, txHash });

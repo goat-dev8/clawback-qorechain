@@ -64,7 +64,7 @@ describe("rules engine table", () => {
     expect(ev.rulesHit.map((h) => h.id)).toContain("R-GENERIC-EXEC");
   });
 
-  it("revokes a large feegrant allowance", () => {
+  it("holds a large feegrant allowance for human review — suspended until probe D, never auto-revoked", () => {
     const ev = evaluateGrant(
       grant({
         kind: "feegrant",
@@ -74,8 +74,9 @@ describe("rules engine table", () => {
       }),
       ctx,
     );
-    expect(ev.decision).toBe("revoke");
+    expect(ev.decision).toBe("review");
     expect(ev.rulesHit.map((h) => h.id)).toContain("R-FEEGRANT-LARGE");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-FEEGRANT-SUSPENDED");
   });
 
   it("sends an allow-listed grant with an AI flag to human review, never auto-revoke", () => {

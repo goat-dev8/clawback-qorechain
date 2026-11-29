@@ -13,7 +13,7 @@ never grant anything.
 | Permission | Clawback can revoke it? |
 |---|---|
 | Cosmos authz grant (`MsgRevoke` via `MsgExec`) | **Yes** — this is the product |
-| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **Yes** (to probe on testnet) |
+| Feegrant allowance (`MsgRevokeAllowance` via `MsgExec`) | **SUSPENDED** — P0.2 proved the agent-side revoke once (tx `FCC04761…`, height 10945923), but the feegrant grant/revoke path is UNKNOWN until probe D passes (`probes/day1-probe.html`, NOT RUN). The watcher reads allowances read-only, never submits a revoke; the install grants `MsgRevoke` only. See `docs/AGENT.md`. |
 | Open EVM window (`MsgCloseEVMWindow`) | **No** — the chain refuses it inside authz |
 | EIP-7702 delegation (`MsgClearEVMDelegation`) | **No** — the chain refuses it inside authz |
 | Abstract-account authenticator (`MsgRevokeAuthenticator`) | **No** — the chain refuses it inside authz |

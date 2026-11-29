@@ -122,22 +122,27 @@ export async function agentRevokeGrant(
   );
 }
 
-/** The agent revokes one feegrant allowance: MsgExec{MsgRevokeAllowance}. */
+/**
+ * SUSPENDED until probe D passes (probes/day1-probe.html): the feegrant
+ * grant/revoke path is UNKNOWN (no refusal list, no docs). This function
+ * FAILS CLOSED — it never submits MsgExec{MsgRevokeAllowance}. P0.2
+ * proved the agent-side revoke once (tx FCC04761…, height 10945923),
+ * but the feature is gated on the probe, not on that run. Re-enable by
+ * restoring the body below once probe D passes.
+ */
 export async function agentRevokeFeegrant(
-  agent: AgentConnection,
-  owner: string,
-  grantee: string,
-  decisionHash: string,
+  _agent: AgentConnection,
+  _owner: string,
+  _grantee: string,
+  _decisionHash: string,
 ): Promise<BroadcastResult> {
-  const inner = msg.feegrant.revoke({ granter: owner, grantee });
-  const exec = msg.authz.exec({
-    grantee: agent.agentAddress,
-    msgs: [inner as unknown as { typeUrl: string; value: Uint8Array }],
-  });
-  return agent.tx.signAndBroadcast(
-    [exec],
-    "auto",
-    `clawback:${decisionHash.slice(0, 16)}`,
+  void _agent;
+  void _owner;
+  void _grantee;
+  void _decisionHash;
+  throw new Error(
+    "Suspended: feegrant revokes are gated on probe D (probes/day1-probe.html). " +
+      "The feegrant grant/revoke path is UNKNOWN — no MsgExec{MsgRevokeAllowance} is submitted.",
   );
 }
 

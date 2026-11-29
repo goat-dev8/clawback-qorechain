@@ -71,6 +71,13 @@ export function templateSummary(grant: GrantView, ev: RuleEvaluation): string {
     );
   }
   if (ev.decision === "review") {
+    if (ev.rulesHit.some((h) => h.id === "R-FEEGRANT-SUSPENDED")) {
+      return (
+        `This grant lets ${who} ${what}.${limit}${expiry} ` +
+        `Feegrant revokes are suspended until probe D passes, so Clawback will not revoke this allowance on its own. ` +
+        `It is shown read-only — please review it yourself.`
+      );
+    }
     return (
       `This grant lets ${who} ${what}.${limit}${expiry} ` +
       `${who} is on your allow-list, so Clawback will not revoke it on its own, ` +
