@@ -7,7 +7,7 @@ import { InstallError, requestInstallInQorex, requestLabGrantInQorex, verifyAgen
 import { clearReconnectPreference, collectEip6963Providers, connectWallet, getNativeLane, pickWalletSource, refreshNativeAddress, silentReconnect, WalletError, type QorexWindow, type WalletConnection, type WalletSource } from '../lib/wallet';
 import { PauseError, requestPauseInQorex } from '../lib/pause';
 import { clearStoredIdentity, decryptMnemonic, deriveAddresses, encryptMnemonic, generateReadOnlyIdentity, hasStoredIdentity, loadStoredIdentity, MIN_PASSWORD_LENGTH, parseIdentityBackupFile, saveEncryptedIdentity, type ReadOnlyIdentity } from '../lib/browserWallet';
-import { Count, Tag } from '../components/primitives';
+import { Card, Count, FactRow, StatusChip, Tag } from '../components/primitives';
 import { ClawMark } from '../components/sections';
 
 /** The two REAL grants from the probe run (29 Nov 2026, heights
@@ -49,17 +49,27 @@ function GrantVerdictLine({ outcome }: { outcome: RuleOutcome }) {
   const isAgentGrant = outcome.hits.some((h) => h.rule === 'agent-own-grant');
   if (isAgentGrant) {
     return (
-      <p className="mt-2 text-[15px]">
-        <strong>Verdict: Keep — the agent’s own install grant</strong>
-        <span className="text-inksoft"> — pre-allow-listed so the agent can keep revoking for you; use Pause to remove it deliberately. Rules hit: agent-own-grant.</span>
-      </p>
+      <FactRow
+        label="Verdict"
+        status={<StatusChip tone="kept">Keep</StatusChip>}
+        detail="The agent’s own install grant — pre-allow-listed so the agent can keep revoking for you; use Pause to remove it deliberately. Rules hit: agent-own-grant."
+      />
     );
   }
   return (
-    <p className="mt-2 text-[15px]">
-      <strong>Verdict: {outcome.decision === 'keep' ? 'Keep' : 'Revoke'}</strong>
-      {outcome.hits.length > 0 && <span className="text-inksoft"> — rules hit: {outcome.hits.map((h) => h.rule).join(', ')}</span>}
-    </p>
+    <FactRow
+      label="Verdict"
+      status={
+        <StatusChip tone={outcome.decision === 'keep' ? 'kept' : 'revoke'}>
+          {outcome.decision === 'keep' ? 'Keep' : 'Revoke'}
+        </StatusChip>
+      }
+      detail={
+        outcome.hits.length > 0
+          ? `rules hit: ${outcome.hits.map((h) => h.rule).join(', ')}`
+          : undefined
+      }
+    />
   );
 }
 
@@ -75,28 +85,30 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
   }
   return (
     <>
-      <p className="mt-2 text-[14px] text-inksoft">
-        {data.authz.length} live authz grant{data.authz.length === 1 ? '' : 's'} ·{' '}
-        {data.feegrants.length} live feegrant{data.feegrants.length === 1 ? '' : 's'}.
-        Each verdict is computed by the rules engine from the live grant. The
-        agent’s own install grant — the GenericAuthorization for MsgRevoke you
-        gave it so it can revoke for you — is pre-allow-listed and always reads
-        Keep while it is live: revoking it would stop the agent, so Pause is
-        the deliberate way to remove it. Every other grantee reads as unknown
-        until you list it, because no allow-list is set on this page. The agent
-        only proposes revokes for authz grants; feegrants are shown read-only,
-        on hold until probe D passes. The agent never signs from this page.
-      </p>
+      <div className="mt-2 text-[15px]">
+        <FactRow
+          label="Live grants"
+          value={`${data.authz.length} live authz grant${data.authz.length === 1 ? '' : 's'} · ${data.feegrants.length} live feegrant${data.feegrants.length === 1 ? '' : 's'}`}
+          status={<Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" />}
+        />
+        <FactRow label="Agent grant" value="Keep while live — pre-allow-listed; Pause removes it" />
+        <FactRow label="Other grantees" value="Unknown until allow-listed — no allow-list is set on this page" />
+        <FactRow label="Feegrants" value="On hold — read-only until probe D passes; never revoked here" />
+        <FactRow label="Agent signs" value="Never from this page" />
+      </div>
       <ul className="mt-3 space-y-3">
         {data.authz.map((g: AuthzGrantRow, i: number) => {
           const outcome = decideGrant(grantRowToInput(g, 'authz'), DEFAULT_POLICY);
           return (
             <li key={`a-${i}`} className="rounded-[12px] border border-hairline bg-surface p-4">
-              <p className="cb-mono text-[14px]"><strong>authz · grantee:</strong> {g.grantee}</p>
-              <p className="cb-mono text-[14px]"><strong>type:</strong> {g.authorizationType}</p>
-              {g.msgTypeUrl && <p className="cb-mono text-[14px]"><strong>msg:</strong> {g.msgTypeUrl}</p>}
-              {g.spendLimitText && <p className="cb-mono text-[14px]"><strong>limit:</strong> {g.spendLimitText}</p>}
-              {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
+              <div className="text-[15px]">
+                <FactRow label="Grant" value="authz" />
+                <FactRow label="Grantee" value={g.grantee} mono />
+                <FactRow label="Type" value={g.authorizationType} mono />
+                {g.msgTypeUrl && <FactRow label="Msg" value={g.msgTypeUrl} mono />}
+                {g.spendLimitText && <FactRow label="Limit" value={g.spendLimitText} />}
+                {g.expiration && <FactRow label="Expires" value={g.expiration} mono />}
+              </div>
               <GrantVerdictLine outcome={outcome} />
             </li>
           );
@@ -106,11 +118,18 @@ function GrantsVerdictList({ data }: { data: ConnectedGrants }) {
           // computed, no revoke is proposed — read-only, on hold.
           return (
             <li key={`f-${i}`} className="rounded-[12px] border border-hairline bg-surface p-4">
-              <p className="cb-mono text-[14px]"><strong>feegrant · grantee:</strong> {g.grantee}</p>
-              <p className="cb-mono text-[14px]"><strong>type:</strong> {g.authorizationType}</p>
-              {g.spendLimitText && <p className="cb-mono text-[14px]"><strong>limit:</strong> {g.spendLimitText}</p>}
-              {g.expiration && <p className="cb-mono text-[14px]"><strong>expires:</strong> {g.expiration}</p>}
-              <p className="mt-2 text-[15px]"><strong>Verdict: On hold</strong><span className="text-inksoft"> — feegrant revokes are suspended until probe D passes; shown read-only, never revoked by Clawback.</span></p>
+              <div className="text-[15px]">
+                <FactRow label="Grant" value="feegrant" />
+                <FactRow label="Grantee" value={g.grantee} mono />
+                <FactRow label="Type" value={g.authorizationType} mono />
+                {g.spendLimitText && <FactRow label="Limit" value={g.spendLimitText} />}
+                {g.expiration && <FactRow label="Expires" value={g.expiration} mono />}
+              </div>
+              <FactRow
+                label="Verdict"
+                status={<StatusChip tone="hold">On hold</StatusChip>}
+                detail="Feegrant revokes are suspended until probe D passes; shown read-only, never revoked by Clawback."
+              />
             </li>
           );
         })}
@@ -354,7 +373,7 @@ export default function Dashboard() {
     const owner = wallet.connection?.nativeAddress;
     const agent = agentAddress.trim();
     if (!owner) {
-      setPauseError('Connect QoreX first — pausing is signed in your own wallet, never in this browser tab.');
+      setPauseError('Connect QoreX first to pause.');
       return;
     }
     if (!agent.startsWith('qor1')) {
@@ -698,12 +717,11 @@ export default function Dashboard() {
               work without one. Connecting only reads your own live grants.
             </p>
           </div>
-          <p className="mt-4 text-inksoft">
-            Connect QoreX to read the live grants of the address you connected — authz grants
-            and feegrants, straight from the chain through the same proxy the watcher uses.
-            Connecting shares only your public address. Signing happens only when you press
-            Protect me or run the live lab below — QoreX shows you each message first.
-          </p>
+          <div className="mt-4 text-[15px]">
+            <FactRow label="Reads" value="Your live grants from the chain — authz grants and feegrants" />
+            <FactRow label="Shares" value="Only your public address" />
+            <FactRow label="Signing" value="Only when you press Protect me or run the live lab — QoreX shows each message first" />
+          </div>
           {detected === 'none' && wallet.state === 'idle' && (
             <p className="mt-3 text-[14px] text-inksoft" role="status">
               No wallet detected in this browser yet. Install QoreX (extension or app) and open
@@ -734,19 +752,23 @@ export default function Dashboard() {
           )}
           {wallet.state === 'connected' && wallet.connection && (
             <div className="mt-4" data-testid="wallet-connected">
-              <dl className="space-y-2 text-[15px]">
-                <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Wallet</dt><dd>{wallet.connection.walletName} · {SOURCE_LABEL[wallet.connection.source]}</dd></div>
+              <div className="mt-4 text-[15px]">
+                <FactRow label="Wallet" value={`${wallet.connection.walletName} · ${SOURCE_LABEL[wallet.connection.source]}`} />
                 {wallet.connection.evmAddress && (
-                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">EVM address</dt><dd className="cb-mono break-all text-right" title={wallet.connection.evmAddress}>{wallet.connection.evmAddress}</dd></div>
+                  <FactRow label="EVM address" value={wallet.connection.evmAddress} mono />
                 )}
                 {wallet.connection.nativeAddress && (
-                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Native address</dt><dd className="cb-mono break-all text-right" title={wallet.connection.nativeAddress}>{wallet.connection.nativeAddress}</dd></div>
+                  <FactRow label="Native address" value={wallet.connection.nativeAddress} mono />
                 )}
                 {!wallet.connection.nativeAddress && (
-                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Native address</dt><dd className="text-right text-inksoft">Not shared by this account — live grants below need a qor1… address, so use the manual lookup further down.</dd></div>
+                  <FactRow label="Native address" value="Not shared by this account — use the manual lookup below for live grants" />
                 )}
-                <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Chain</dt><dd className="text-right">{wallet.connection.chainLabel}{wallet.connection.chainOk ? '' : ' — switch to Diana testnet in QoreX; this page cannot switch it for you.'}</dd></div>
-              </dl>
+                <FactRow
+                  label="Chain"
+                  value={wallet.connection.chainLabel}
+                  detail={!wallet.connection.chainOk ? 'Switch to Diana testnet in QoreX; this page cannot switch it for you.' : undefined}
+                />
+              </div>
               <button type="button" className="cb-btn cb-btn--ghost mt-4" data-testid="disconnect-wallet" onClick={runDisconnect}>
                 Disconnect
               </button>
@@ -757,7 +779,10 @@ export default function Dashboard() {
 
               {/* Live grants for the connected address. */}
               <div className="mt-6" data-testid="connected-grants">
-                <h3 className="text-[18px] font-bold">Your live grants <Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></h3>
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-[18px] font-bold">Your live grants</h3>
+                  <span className="w-[144px] shrink-0 pt-1 text-right"><Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></span>
+                </div>
                 {connectedGrants.state === 'loading' && <p className="mt-2 text-inksoft" role="status">Reading live grants…</p>}
                 {connectedGrants.state === 'error' && (
                   <p className="mt-2 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
@@ -775,33 +800,25 @@ export default function Dashboard() {
           {/* Install ("Protect me"): grant the agent revoke-only authority, via QoreX (Pattern B). */}
           <div id="install-agent" className="mt-6 scroll-mt-6 rounded-[12px] border border-hairline bg-paper p-4" data-testid="install-agent">
             <h3 className="text-[17px] font-bold">Protect me — install the agent</h3>
-            <p className="mt-2 rounded-[12px] border border-hairline bg-surface p-3 text-[14px] font-semibold" role="status" data-testid="install-live-verified">
-              LIVE — Verified 29 Nov 2026: the install works from this page. QoreX signed a
-              MsgGrant in the browser and the agent&rsquo;s grant is on chain —{' '}
-              <span className="cb-mono">GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)</span>,
-              expiring 2026-12-06T09:21:16.476Z (read live from the authz grants endpoint; the
-              agent&rsquo;s MsgRevokeAllowance grant expires 2026-12-06T03:03:36Z). The
-              dashboard&rsquo;s verdicts are checked against live grant data, and a fresh
-              install is verified the same way right after you sign it. If QoreX refuses, nothing
-              changes and the rest of this dashboard keeps working.
-            </p>
-            <p className="mt-3 text-[15px] leading-relaxed text-inksoft">
-              One grant, and nothing else: a{' '}
-              <span className="cb-mono">GenericAuthorization</span> for{' '}
-              <span className="cb-mono">/cosmos.authz.v1beta1.MsgRevoke</span> to the agent
-              below, expiring in {INSTALL_EXPIRY_DAYS} days. The agent then submits{' '}
-              <span className="cb-mono">MsgExec{'{MsgRevoke}'}</span> itself, hybrid-signed by
-              its own key — and it can never spend. QoreX refuses a{' '}
-              <span className="cb-mono">MsgGrant</span> of <span className="cb-mono">MsgGrant</span> or{' '}
-              <span className="cb-mono">MsgExec</span> from any website, because such a grant would
-              let the grantee act as your account — so this page never asks for one.
-            </p>
-            <dl className="mt-3 space-y-2 text-[15px]">
-              <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Agent can</dt><dd className="text-right">Revoke authz grants only (MsgExec{'{MsgRevoke}'})</dd></div>
-              <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Agent cannot</dt><dd className="text-right">Spend, move tokens, grant anything, close EVM windows, or touch feegrants</dd></div>
-              <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Expiry</dt><dd className="text-right">{INSTALL_EXPIRY_DAYS} days — then the agent stops until you grant it again</dd></div>
-              <div className="flex flex-wrap justify-between gap-4"><dt className="font-semibold">Proof the agent works</dt><dd className="text-right"><a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">P0.1 {AGENT_PROOF_TX.slice(0, 8)}…</a> · code 0 · height {AGENT_PROOF_HEIGHT}</dd></div>
-            </dl>
+            <Card size="inner" className="mt-2" role="status" data-testid="install-live-verified">
+              <div className="text-[14px]">
+                <FactRow label="Status" value="Verified 29 Nov 2026 — the install works from this page" status={<StatusChip tone="live">LIVE</StatusChip>} />
+                <FactRow label="Grant" value="GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)" mono />
+                <FactRow label="Expires" value="2026-12-06T09:21:16.476Z" mono />
+                <FactRow label="Allowance grant expires" value="2026-12-06T03:03:36Z" mono />
+                <FactRow label="Check" value="A fresh install is verified the same way right after you sign it. If QoreX refuses, nothing changes." />
+              </div>
+            </Card>
+            <div className="mt-3 text-[15px]">
+              <FactRow label="Agent can" value={<>Revoke authz grants only (<span className="cb-mono">MsgExec{'{MsgRevoke}'}</span>)</>} />
+              <FactRow label="Agent cannot" value="Spend (the agent can never spend), move tokens, grant anything, close EVM windows, or touch feegrants" />
+              <FactRow label="QoreX refuses" value="A MsgGrant of MsgGrant or MsgExec from any website — such a grant would let the grantee act as your account, so this page never asks for one" />
+              <FactRow label="Expiry" value={`${INSTALL_EXPIRY_DAYS} days — then the agent stops until you grant it again`} />
+              <FactRow
+                label="Proof the agent works"
+                value={<><a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">P0.1 {AGENT_PROOF_TX.slice(0, 8)}…</a> · code 0 · height {AGENT_PROOF_HEIGHT}</>}
+              />
+            </div>
             <div className="mt-4">
               <label className="font-semibold" htmlFor="install-agent-address">Agent’s public address</label>
               <input
@@ -900,20 +917,13 @@ export default function Dashboard() {
           {/* Read-only browser identity: an address to read grants for, not a wallet. */}
           <div className="mt-6 rounded-[12px] border border-hairline bg-paper p-4" data-testid="browser-identity">
             <h3 className="text-[17px] font-bold">Or use a browser identity (read-only)</h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-inksoft">
-              No QoreX yet? Create a local identity in this browser: a fresh seed phrase is
-              generated here, two public addresses are derived from it (EVM and qor1…), and the
-              phrase is stored encrypted with your password — never as plaintext. This identity
-              only reads the live grants of its own address, exactly like pasting an address
-              into the lookup below.
-            </p>
-            <p className="mt-2 text-[15px] leading-relaxed font-semibold">
-              What it cannot do: grant, pause, revoke or send anything on chain. It is not the
-              agent&rsquo;s wallet, and it cannot pause for a real owner — pausing needs the
-              owner&rsquo;s hybrid signature in QoreX. No owner key or seed phrase ever enters
-              this page: we never ask for yours. The same seed phrase can later be imported
-              into QoreX, where it becomes a real wallet with the same addresses.
-            </p>
+            <div className="mt-2 text-[15px]">
+              <FactRow label="What it is" value="A fresh seed phrase generated here; two public addresses derived from it (EVM and qor1…); the phrase is stored encrypted with your password — never as plaintext" />
+              <FactRow label="What it does" value="Reads the live grants of its own address only, like the lookup below" />
+              <FactRow label="What it cannot do" value="Grant, pause, revoke or send anything on chain. It is not the agent’s wallet, and it cannot pause for a real owner — pausing needs the owner’s hybrid signature in QoreX" />
+              <FactRow label="Your keys" value="No owner key or seed phrase ever enters this page — we never ask for yours" />
+              <FactRow label="Later" value="The same seed phrase can be imported into QoreX, where it becomes a real wallet with the same addresses" />
+            </div>
             {identity.error && (
               <p className="mt-3 rounded-[12px] border border-claw bg-[#fbeae8] p-3 text-[15px]" role="alert">
                 {identity.error}
@@ -1030,10 +1040,10 @@ export default function Dashboard() {
             )}
             {(identity.status === 'created' || identity.status === 'unlocked') && (
               <div className="mt-4" data-testid="identity-connected">
-                <dl className="space-y-2 text-[15px]">
-                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">EVM address</dt><dd className="cb-mono break-all text-right" title={identity.addresses.evmAddress}>{identity.addresses.evmAddress}</dd></div>
-                  <div className="flex flex-wrap justify-between gap-4 border-b border-hairline pb-2"><dt className="font-semibold">Native address</dt><dd className="cb-mono break-all text-right" title={identity.addresses.nativeAddress}>{identity.addresses.nativeAddress}</dd></div>
-                </dl>
+                <div className="text-[15px]">
+                  <FactRow label="EVM address" value={identity.addresses.evmAddress} mono />
+                  <FactRow label="Native address" value={identity.addresses.nativeAddress} mono />
+                </div>
                 <div className="mt-3 flex flex-wrap gap-3">
                   <button type="button" className="cb-btn cb-btn--ghost" data-testid="export-identity" onClick={runExportIdentity}>
                     Export encrypted backup
@@ -1043,7 +1053,10 @@ export default function Dashboard() {
                   </button>
                 </div>
                 <div className="mt-4" data-testid="identity-grants">
-                  <h4 className="text-[16px] font-bold">This identity&rsquo;s live grants <Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></h4>
+                  <div className="flex items-start justify-between gap-3">
+                    <h4 className="text-[16px] font-bold">This identity&rsquo;s live grants</h4>
+                    <span className="w-[144px] shrink-0 pt-0.5 text-right"><Tag kind="LIVE" title="Read from the chain on this visit, through /api/qore" /></span>
+                  </div>
                   {identityGrants.state === 'loading' && <p className="mt-2 text-inksoft" role="status">Reading live grants…</p>}
                   {identityGrants.state === 'error' && (
                     <p className="mt-2 rounded-[12px] border border-claw bg-[#fbeae8] p-4 text-[15px]" role="alert">
