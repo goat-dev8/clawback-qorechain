@@ -1,4 +1,33 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Fake QoreX for tests: EIP-6963 announcement + window.qorex.evm +
+ * native lane. The native address is the stub owner
+ * qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m. */
+async function stubQorex(page: Page) {
+  await page.addInitScript(() => {
+    const provider = {
+      request: async ({ method }: { method: string }) => {
+        if (method === 'eth_requestAccounts') return ['0xAbC1230000000000000000000000000000000001'];
+        if (method === 'eth_chainId') return '0x2648';
+        return null;
+      },
+    };
+    (window as unknown as { qorex: unknown }).qorex = {
+      evm: provider,
+      native: {
+        enable: async () => undefined,
+        getKey: async () => ({ bech32Address: 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m', algo: 'secp256k1' }),
+      },
+    };
+    window.addEventListener('eip6963:requestProvider', () => {
+      window.dispatchEvent(
+        new CustomEvent('eip6963:announceProvider', {
+          detail: { info: { uuid: 'qorex-stub', name: 'QoreX', icon: '', rdns: 'network.qore.qorex' }, provider },
+        }),
+      );
+    });
+  });
+}
 
 test.describe('routing', () => {
   test('landing renders at / with the headline and both CTAs', async ({ page }) => {
@@ -27,14 +56,14 @@ test.describe('routing', () => {
     // Real revoke transactions, linked to the explorer — not a mock.
     await expect(preview.locator('a[href*="ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE"]')).toHaveCount(1);
     await expect(preview.locator('a[href*="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4"]')).toHaveCount(1);
-    await expect(preview.getByText('Agent status: Watching')).toBeVisible();
+    await expect(preview.getByText('Agent: revoke-only')).toBeVisible();
   });
 
   test('/app renders the dashboard with grants, decisions, log and pause', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
-    await expect(page.getByRole('heading', { name: 'Your grants, watched.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your grants, checked live.' })).toBeVisible();
     await expect(page.getByTestId('pause-agent')).toBeVisible();
     await expect(page.getByTestId('granter-input')).toBeVisible();
     await expect(page.getByText('Decision log')).toBeVisible();
@@ -159,7 +188,7 @@ test.describe('rich landing sections', () => {
 
   test('dashboard shows agent status at first glance; focus returns after the pause sheet closes', async ({ page }) => {
     await page.goto('/app?nolenis');
-    await expect(page.getByTestId('agent-status')).toContainText('Agent status: Watching');
+    await expect(page.getByTestId('agent-status')).toContainText('Agent status: Not watching this address');
     await page.getByTestId('pause-agent').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -173,7 +202,7 @@ test.describe('rich landing sections', () => {
     await expect(page).toHaveURL(/#install-agent/);
     await expect(page.getByTestId('install-agent')).toBeVisible();
     await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
-    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T09:21:16.476Z');
+    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T16:05:28Z');
   });
 });
 
@@ -324,7 +353,7 @@ test.describe('wallet connect', () => {
     await page.goto('/app?nolenis');
     await expect(page.getByTestId('connect-wallet')).toBeVisible();
     await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
-    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T09:21:16.476Z');
+    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T16:05:28Z');
     await expect(page.getByTestId('install-agent')).toContainText('Protect me');
     await page.getByTestId('connect-wallet').click();
     await expect(page.getByTestId('wallet-error')).toContainText('No wallet detected', { timeout: 10_000 });
@@ -400,9 +429,12 @@ test.describe('wallet connect', () => {
     const grants = page.getByTestId('connected-grants');
     await expect(grants).toContainText('1 live authz grant', { timeout: 10_000 });
     await expect(grants).toContainText('1 live feegrant');
-    await expect(grants).toContainText('Verdict: Revoke');
-    // Feegrants are suspended pending probe D: on hold, never a revoke.
-    await expect(grants).toContainText('Verdict: On hold');
+    // FactRow renders the verdict chip after the detail text, so the
+    // label and the chip are not adjacent: assert each in place.
+    await expect(grants).toContainText('rules hit: unknown-grantee, send-to-unknown');
+    // Feegrants are gated (probe D passed, re-enablement pending): on hold, never a revoke.
+    await expect(grants).toContainText('Feegrant revokes are not re-enabled yet');
+    await expect(grants).toContainText('On hold');
     await expect(grants).toContainText('0.05 QOR');
     await expect(grants).toContainText('1 QOR');
     await page.getByTestId('disconnect-wallet').click();
@@ -422,7 +454,7 @@ test.describe('install (Protect me) + live lab', () => {
     await page.goto('/app?nolenis');
     const install = page.getByTestId('install-agent');
     await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
-    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T09:21:16.476Z');
+    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T16:05:28Z');
     await expect(install).toContainText('GenericAuthorization');
     await expect(install).toContainText('can never spend');
     await expect(install).toContainText('No feegrant is granted here');
@@ -440,7 +472,7 @@ test.describe('install (Protect me) + live lab', () => {
     await page.goto('/app?nolenis');
     const lab = page.getByTestId('live-lab');
     await expect(page.getByTestId('lab-live-verified')).toContainText('LIVE');
-    await expect(page.getByTestId('lab-live-verified')).toContainText('2026-12-06T09:21:16.476Z');
+    await expect(page.getByTestId('lab-live-verified')).toContainText('2026-12-06T16:05:28Z');
     await expect(lab).toContainText('TEAM stranger');
     await expect(lab).toContainText(STRANGER);
     await expect(lab).toContainText('0.05 QOR');
@@ -450,13 +482,41 @@ test.describe('install (Protect me) + live lab', () => {
     expect(errors).toEqual([]);
   });
 
-  test('lab spend verification reads the chain refusal from a pasted tx hash', async ({ page }) => {
+  test('lab spend verification accepts a refusal bound to this lab grant', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    await stubQorex(page);
+    await page.route('**/api/qore/cosmos/authz/**', (route) =>
+      route.fulfill({ json: { grants: [] } }),
+    );
+    await page.route('**/api/qore/cosmos/feegrant/**', (route) =>
+      route.fulfill({ json: { allowances: [] } }),
+    );
+    // A refusal bound to THIS lab grant: the TEAM stranger executing
+    // a MsgSend from the owner's account, within the lab limit, and
+    // the chain's raw log naming the same granter/grantee/msgType.
     await page.route('**/api/qore/cosmos/tx/v1beta1/txs/SPENDHASH', (route) =>
       route.fulfill({
         json: {
-          tx: { body: { memo: '', messages: [] } },
+          tx: {
+            body: {
+              memo: '',
+              messages: [
+                {
+                  '@type': '/cosmos.authz.v1beta1.MsgExec',
+                  grantee: STRANGER,
+                  msgs: [
+                    {
+                      '@type': '/cosmos.bank.v1beta1.MsgSend',
+                      from_address: OWNER,
+                      to_address: 'qor1r5grehpkfjvhm8p4n67vlt7hrw7yxm29lwc4hw',
+                      amount: [{ denom: 'uqor', amount: '10000' }],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
           tx_response: {
             txhash: 'SPENDHASH',
             code: 2,
@@ -467,10 +527,67 @@ test.describe('install (Protect me) + live lab', () => {
       }),
     );
     await page.goto('/app?nolenis');
+    await page.getByTestId('connect-wallet').click();
+    await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
     await page.getByTestId('lab-spend-tx').fill('SPENDHASH');
     await page.getByTestId('lab-verify-refusal').click();
     await expect(page.getByTestId('lab-spend-refused')).toContainText('Refused on chain', { timeout: 10_000 });
     await expect(page.getByTestId('lab-spend-refused')).toContainText('authorization not found');
+    expect(errors).toEqual([]);
+  });
+
+  test('lab spend verification rejects a historical refusal from another owner', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await stubQorex(page);
+    await page.route('**/api/qore/cosmos/authz/**', (route) =>
+      route.fulfill({ json: { grants: [] } }),
+    );
+    await page.route('**/api/qore/cosmos/feegrant/**', (route) =>
+      route.fulfill({ json: { allowances: [] } }),
+    );
+    // Code 2, "authorization not found" — but for a different owner
+    // and stranger. The old check accepted this; the bound check must not.
+    const otherOwner = 'qor1otherowner000000000000000000000000000000';
+    const otherStranger = 'qor1otherstranger00000000000000000000000000';
+    await page.route('**/api/qore/cosmos/tx/v1beta1/txs/OLDHASH', (route) =>
+      route.fulfill({
+        json: {
+          tx: {
+            body: {
+              memo: '',
+              messages: [
+                {
+                  '@type': '/cosmos.authz.v1beta1.MsgExec',
+                  grantee: otherStranger,
+                  msgs: [
+                    {
+                      '@type': '/cosmos.bank.v1beta1.MsgSend',
+                      from_address: otherOwner,
+                      to_address: 'qor1r5grehpkfjvhm8p4n67vlt7hrw7yxm29lwc4hw',
+                      amount: [{ denom: 'uqor', amount: '10000' }],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+          tx_response: {
+            txhash: 'OLDHASH',
+            code: 2,
+            height: '10945938',
+            raw_log: `failed to get grant with given granter: ${otherOwner}, grantee: ${otherStranger} & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found`,
+          },
+        },
+      }),
+    );
+    await page.goto('/app?nolenis');
+    await page.getByTestId('connect-wallet').click();
+    await expect(page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('lab-spend-tx').fill('OLDHASH');
+    await page.getByTestId('lab-verify-refusal').click();
+    await expect(page.getByTestId('lab-spend-error')).toContainText(/not the lab stranger|different grant/, { timeout: 10_000 });
+    await expect(page.getByTestId('lab-spend-refused')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
