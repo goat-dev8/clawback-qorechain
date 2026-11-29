@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-label="Clawback in one look: a dangerous grant is spotted by deterministic rules, revoked by a hybrid-signed MsgExec MsgRevoke, and anchored on chain.">
+  <rect width="1200" height="420" fill="#F7F3E9"/>
+  <defs>
+    <marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6 Z" fill="#a82318"/></marker>
+  </defs>
+  <text x="600" y="44" text-anchor="middle" font-family="system-ui, sans-serif" font-size="26" font-weight="800" fill="#16130f">Clawback — take a permission back</text>
+  <text x="600" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#5c5546">A dangerous grant, spotted by rules, revoked by an agent that can do nothing else, anchored on chain.</text>
+
+  <!-- Step 1: dangerous grant -->
+  <g>
+    <rect x="40" y="110" width="240" height="190" rx="10" fill="#fcfaf5" stroke="#16130f" stroke-width="2"/>
+    <path d="M60,140 L260,132 M58,158 L262,150" stroke="#a82318" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="160" y="200" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#16130f">SendAuthorization</text>
+    <text x="160" y="224" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#16130f">10 QOR → stranger</text>
+    <text x="160" y="248" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#a82318" font-weight="700">unknown grantee</text>
+    <text x="160" y="282" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5c5546">1 · A grant you never meant to give</text>
+  </g>
+  <!-- claw tear -->
+  <path d="M300,150 L360,140 M302,180 L362,172 M300,210 L360,204" stroke="#a82318" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Step 2: watcher rules -->
+  <g>
+    <rect x="380" y="110" width="240" height="190" rx="10" fill="#16130f" stroke="#16130f" stroke-width="2"/>
+    <text x="500" y="150" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#F7F3E9">R-UNKNOWN ✓</text>
+    <text x="500" y="176" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#F7F3E9">R-LARGE-LIMIT ✓</text>
+    <text x="500" y="202" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#F7F3E9">R-NEW-GRANT ✓</text>
+    <text x="500" y="228" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#a82318" font-weight="700">→ REVOKE</text>
+    <text x="500" y="282" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#8a8272">2 · Deterministic rules decide</text>
+    <text x="500" y="300" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#8a8272">LLM only explains — never signs</text>
+  </g>
+  <line x1="620" y1="205" x2="700" y2="205" stroke="#a82318" stroke-width="3" marker-end="url(#arr)"/>
+
+  <!-- Step 3: revoke tx -->
+  <g>
+    <rect x="720" y="110" width="240" height="190" rx="10" fill="#fcfaf5" stroke="#a82318" stroke-width="2.5"/>
+    <text x="840" y="150" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#16130f">MsgExec{ MsgRevoke }</text>
+    <text x="840" y="176" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#16130f">hybrid-signed</text>
+    <text x="840" y="202" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#16130f">ML-DSA-87 · PoP ✓</text>
+    <text x="840" y="228" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#1f6b3c" font-weight="700">code 0 · block 10978102</text>
+    <text x="840" y="282" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5c5546">3 · The agent revokes — nothing else</text>
+  </g>
+  <line x1="960" y1="205" x2="1040" y2="205" stroke="#a82318" stroke-width="3" marker-end="url(#arr)"/>
+
+  <!-- Step 4: anchor (narrow, wraps) -->
+  <g>
+    <rect x="1060" y="110" width="110" height="190" rx="10" fill="#fcfaf5" stroke="#16130f" stroke-width="2"/>
+    <text x="1115" y="150" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#16130f">SHA-256</text>
+    <text x="1115" y="172" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#16130f">decision</text>
+    <text x="1115" y="194" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#16130f">hash</text>
+    <text x="1115" y="222" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" fill="#1f6b3c" font-weight="700">anchored ✓</text>
+    <text x="1115" y="282" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#5c5546">4 · On chain</text>
+  </g>
+
+  <text x="600" y="360" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#16130f">The agent holds exactly one authorization: <tspan font-family="ui-monospace, monospace" font-size="13">GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)</tspan> — it cannot send, cannot grant, cannot steal.</text>
+  <text x="600" y="388" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#5c5546">Live proof: revoke tx 8EB60B65… at block 10978102, decision hash anchored on DecisionLog 0xdd957eBb… — see § Evidence below.</text>
+</svg>

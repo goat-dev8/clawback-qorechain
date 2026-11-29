@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-label="Clawback architecture: owner, QoreChain Diana, watcher, decision log, dashboard.">
+  <rect width="1200" height="560" fill="#F7F3E9"/>
+  <defs>
+    <marker id="arr2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6 Z" fill="#a82318"/></marker>
+  </defs>
+  <text x="600" y="40" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="800" fill="#16130f">Architecture — who can do what</text>
+
+  <!-- Owner -->
+  <g>
+    <rect x="40" y="80" width="220" height="150" rx="10" fill="#fcfaf5" stroke="#16130f" stroke-width="2"/>
+    <text x="150" y="112" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#16130f">Owner</text>
+    <text x="150" y="140" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#16130f">grants the agent ONE</text>
+    <text x="150" y="160" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#16130f">GenericAuthorization</text>
+    <text x="150" y="180" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#16130f">(MsgRevoke) · 7 days</text>
+    <text x="150" y="206" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#a82318" font-weight="700">can pause the agent</text>
+  </g>
+
+  <!-- Chain -->
+  <g>
+    <rect x="40" y="280" width="220" height="230" rx="10" fill="#16130f"/>
+    <text x="150" y="312" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#F7F3E9">QoreChain Diana</text>
+    <text x="150" y="340" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#F7F3E9">authz grants</text>
+    <text x="150" y="362" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#F7F3E9">feegrant allowances</text>
+    <text x="150" y="384" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#F7F3E9">AI stats / flags</text>
+    <text x="150" y="406" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#F7F3E9">PQC registry (ML-DSA-87)</text>
+    <text x="150" y="428" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#F7F3E9">DecisionLog 0xdd957eBb…</text>
+    <text x="150" y="452" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#8a8272">EVM chain 9800 · testnet</text>
+    <text x="150" y="478" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#8a8272">blocks ≈ 1.5 s</text>
+  </g>
+
+  <!-- Watcher -->
+  <g>
+    <rect x="360" y="80" width="480" height="430" rx="10" fill="#fcfaf5" stroke="#a82318" stroke-width="2.5"/>
+    <text x="600" y="112" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#16130f">Watcher / agent — runs on the owner's machine</text>
+    <rect x="390" y="135" width="420" height="70" rx="8" fill="#F7F3E9" stroke="#16130f" stroke-width="1.5"/>
+    <text x="600" y="162" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#16130f">1 · Scan grants + AI flags</text>
+    <text x="600" y="184" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5c5546">reads REST: grants, allowances, /qorechain/ai/v1/stats, /flagged/{hash}</text>
+    <rect x="390" y="220" width="420" height="70" rx="8" fill="#F7F3E9" stroke="#16130f" stroke-width="1.5"/>
+    <text x="600" y="247" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#16130f">2 · Deterministic rules decide</text>
+    <text x="600" y="269" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#5c5546">R-UNKNOWN · R-LARGE-LIMIT (&gt; 1 QOR) · R-NEW-GRANT · R-AGENT-GRANT</text>
+    <rect x="390" y="305" width="420" height="70" rx="8" fill="#F7F3E9" stroke="#16130f" stroke-width="1.5"/>
+    <text x="600" y="332" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#16130f">3 · Signer: hybrid-signed MsgExec{MsgRevoke}</text>
+    <text x="600" y="354" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5c5546">ML-DSA-87 key (2592-byte pubkey, PoP true) · inner MsgRevoke protobuf-encoded</text>
+    <rect x="390" y="390" width="420" height="70" rx="8" fill="#F7F3E9" stroke="#16130f" stroke-width="1.5"/>
+    <text x="600" y="417" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#16130f">4 · Decision log → anchor</text>
+    <text x="600" y="439" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5c5546">JSONL entry, SHA-256 hash; hash in revoke memo + optional DecisionLog anchor</text>
+    <text x="600" y="492" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#a82318" font-weight="700">LLM (optional) writes the plain-English summary only — it never decides, never signs.</text>
+  </g>
+
+  <!-- Dashboard -->
+  <g>
+    <rect x="920" y="80" width="240" height="150" rx="10" fill="#fcfaf5" stroke="#16130f" stroke-width="2"/>
+    <text x="1040" y="112" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#16130f">Dashboard</text>
+    <text x="1040" y="140" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#16130f">live grants + verdicts</text>
+    <text x="1040" y="160" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#16130f">decision log, hashed</text>
+    <text x="1040" y="180" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#16130f">install + pause-agent</text>
+    <text x="1040" y="206" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#5c5546">no key ever enters the browser</text>
+  </g>
+
+  <!-- Refused box -->
+  <g>
+    <rect x="920" y="280" width="240" height="230" rx="10" fill="#fcfaf5" stroke="#a82318" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="1040" y="312" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#a82318">Refused by the chain ✕</text>
+    <text x="1040" y="342" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#16130f">MsgCloseEVMWindow</text>
+    <text x="1040" y="364" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#16130f">MsgClearEVMDelegation</text>
+    <text x="1040" y="386" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#16130f">MsgRevokeAuthenticator</text>
+    <text x="1040" y="408" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#16130f">MsgGrant via authz</text>
+    <text x="1040" y="440" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5c5546">code 4 · “found disabled</text>
+    <text x="1040" y="458" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5c5546">msg type … unauthorized”</text>
+    <text x="1040" y="484" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#5c5546">Clawback covers authz grants</text>
+    <text x="1040" y="500" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#5c5546">+ feegrants only — see § Scope.</text>
+  </g>
+
+  <!-- arrows -->
+  <line x1="260" y1="155" x2="360" y2="155" stroke="#a82318" stroke-width="2.5" marker-end="url(#arr2)"/>
+  <line x1="260" y1="395" x2="360" y2="395" stroke="#a82318" stroke-width="2.5" marker-end="url(#arr2)"/>
+  <line x1="840" y1="155" x2="920" y2="155" stroke="#a82318" stroke-width="2.5" marker-end="url(#arr2)"/>
+  <line x1="600" y1="510" x2="260" y2="510" stroke="#a82318" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr2)"/>
+  <text x="600" y="540" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" fill="#5c5546">Dashed: the watcher writes revokes + anchors back to the chain. The dashboard only reads — it never signs.</text>
+</svg>
