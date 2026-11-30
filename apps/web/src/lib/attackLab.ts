@@ -105,8 +105,14 @@ export function decodeRevert(rawLog: string): {
 /**
  * Classify one stranger tx against a lab run. Pure — unit-tested.
  * A spend-before is a SUCCEEDED spend (code 0, MsgSend from the lab
- * owner) at or after the plant height and before the revoke height;
- * a spend-after is a REFUSED spend (code != 0, "authorization not
+ * owner) at or after the plant height and at or before the revoke
+ * height. The `<=` on the revoke height is deliberate, not sloppy: a
+ * code-0 spend in the revoke block itself still counts, because it
+ * could only have succeeded if it executed BEFORE the revoke in block
+ * order — had the revoke executed first, the grant would already be
+ * gone and the spend would fail. Verified live 30 Nov 2026: the
+ * recorded run's spend-before and revoke share block 11020415.
+ * A spend-after is a REFUSED spend (code != 0, "authorization not
  * found") at or after the revoke height. Anything else is not a lab
  * spend for this run (null).
  */
@@ -118,7 +124,7 @@ export function classifyLabSpendTx(
   if (!spend) return null;
   if (spend.fromAddress !== opts.granter) return null;
   if (spend.msgTypeUrl !== '/cosmos.bank.v1beta1.MsgSend') return null;
-  if (tx.code === 0 && tx.height >= opts.plantHeight && tx.height < opts.revokeHeight) {
+  if (tx.code === 0 && tx.height >= opts.plantHeight && tx.height <= opts.revokeHeight) {
     return {
       hash: tx.hash,
       height: tx.height,
@@ -253,4 +259,21 @@ export interface RecordedLabRun {
   decisionHash: string;
 }
 
-export const RECORDED_LAB_RUN: RecordedLabRun | null = null;
+export const RECORDED_LAB_RUN: RecordedLabRun | null = {
+  label: 'Recorded run — 30 Nov 2026 (verify2 owner)',
+  ranAt: '2026-11-30T09:22:50Z',
+  owner: 'qor178777csnlyrx9cxy4qp37dp75jynpn20x2dls6',
+  plantTx: '800822F180FA355DB659B490ED71228E9198DE77B315D5466F7DD5C7C6670117',
+  plantHeight: 11020413,
+  spendBeforeTx: '4A1BF6B2C75E1CF41E1E411022A42F7561627F4B1B304A07CA61EE39F6DF9A84',
+  spendBeforeHeight: 11020415,
+  revokeTx: 'D95E4140C64AB4A7485FB1FD092F38ADCD6351FDCEA81B98FE6C75CEAC339FEA',
+  revokeHeight: 11020415,
+  revokeMemo: 'clawback:8c836d13373c6041',
+  spendAfterTx: '741D4663D0BA9D772BA7CEC382CACF62A36F24B424555280FE3DED5A227CA779',
+  spendAfterHeight: 11020564,
+  spendAfterCode: 2,
+  anchorTx: '0x703289d37bb4fb2c4c4009209f43f6e85a024f887b1cb5fae45b0818619d38ca',
+  anchorBlock: 11020417,
+  decisionHash: '0x5f9fec8b72591ed94682dcfc8caa76d698be1ddf43909c3cbcd0721231157e71',
+};

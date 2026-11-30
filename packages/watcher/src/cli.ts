@@ -39,7 +39,7 @@ import { fetchEvmWindow, fetchKemKey } from "@qorechain/sdk";
 import { getAiStats, getJson, getLatestHeight, listAuthzGrants } from "./indexer.js";
 import { loadConfig } from "./config.js";
 import { describeKey, loadKeyFile, loadOrGenerateKeyFile, loadOrGenerateUnifiedKeyFile } from "./keys.js";
-import { connectClassicalKey, connectKey, grantAgentRevokeAllowance, grantAgentRevokeOnly, ownerRevokeAgent, resolveGrantHalves } from "./signer.js";
+import { connectKey, grantAgentRevokeAllowance, grantAgentRevokeOnly, ownerRevokeAgent, resolveGrantHalves } from "./signer.js";
 import { anchorDecision } from "./evmAnchor.js";
 import { HEARTBEAT_INTERVAL_BLOCKS } from "./heartbeat.js";
 import { Sealer, sha256Hex } from "./seal.js";
@@ -169,16 +169,23 @@ async function main(): Promise<void> {
           `[clawback] sealer resolution failed: ${err instanceof Error ? err.message : String(err)} — continuing unsealed.`,
         );
       }
-      // Attack Lab spend probe (labSpend.ts): the stranger signs
-      // classically; without its key file the probe is disabled.
+      // Attack Lab spend probe (labSpend.ts): the stranger signs HYBRID
+      // via connectKey, which registers its canonical PQC key first
+      // when missing. Classical signing was the original design, but
+      // the chain refused a classical stranger spend live 30 Nov 2026
+      // ("account has no PQC key and classical fallback is disabled",
+      // hybrid_signature_mode: required, allow_classical_fallback:
+      // false) — a unified account's only classical message is the
+      // PQC-registration bootstrap itself. Without its key file the
+      // probe is disabled.
       const strangerPath =
         runCfg.labStrangerKeyPath ?? "data/keys/attack-lab-stranger.json";
       if (existsSync(strangerPath)) {
         try {
           const strangerKey = await loadKeyFile(strangerPath);
-          const conn = await connectClassicalKey(runCfg, strangerKey);
-          scanOpts.labStranger = { tx: conn.tx, address: conn.address };
-          console.log(`Lab stranger connected (classical): ${conn.address}`);
+          const conn = await connectKey(runCfg, strangerKey);
+          scanOpts.labStranger = { tx: conn.tx, address: conn.agentAddress };
+          console.log(`Lab stranger connected (hybrid): ${conn.agentAddress}`);
         } catch (err) {
           console.error(
             `[clawback] lab stranger connect failed: ${err instanceof Error ? err.message : String(err)} — probe disabled.`,

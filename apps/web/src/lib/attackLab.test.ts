@@ -68,6 +68,15 @@ describe('classifyLabSpendTx', () => {
     expect(out?.amountUqor).toBe(1000);
   });
 
+  it('a succeeded spend in the SAME block as the revoke is spend-before (it must have executed first)', () => {
+    // Live case 30 Nov 2026: recorded run, spend-before and revoke both
+    // in block 11020415. Code 0 proves the grant was live at execution,
+    // so the spend ran before the revoke in block order.
+    const out = classifyLabSpendTx(spendTx({ hash: 'BEFORE-SAME-BLOCK', code: 0, height: 11017100 }), opts);
+    expect(out?.kind).toBe('spend-before');
+    expect(out?.hash).toBe('BEFORE-SAME-BLOCK');
+  });
+
   it('a refused spend after the revoke is spend-after', () => {
     const out = classifyLabSpendTx(
       spendTx({

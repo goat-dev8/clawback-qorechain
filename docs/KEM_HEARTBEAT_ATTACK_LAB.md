@@ -160,10 +160,74 @@ CometBFT RPC (production already rewrites it); without this the lab's
 
 ## 6. Live proofs — Attack Lab
 
-**TBD — no verified run recorded yet** (`RECORDED_LAB_RUN` is null until the
-first live run). To fill in: owner, plant tx + height, spend-before tx +
-height (code 0), revoke tx + height + memo, spend-after tx + height
-(code 2), anchor tx + block, decision hash.
+**VERIFIED — first complete run, 30 Nov 2026 ~09:22 UTC**
+(`RECORDED_LAB_RUN` in `apps/web/src/lib/attackLab.ts` — the /lab page's
+"Last verified run" section). Owner: the §8b throwaway owner
+`qor178777csnlyrx9cxy4qp37dp75jynpn20x2dls6` (verify2-owner, local key —
+the deployer was the granter of the earlier partial run; this run used
+the throwaway so no browser / real wallet was needed). The hosted
+watcher revoked; the spend probe ran locally from
+`packages/watcher/src/lab-run.ts` because the hosted watcher holds no
+stranger key (see the lab-run.ts header).
+
+- Plant: `800822F180FA355DB659B490ED71228E9198DE77B315D5466F7DD5C7C6670117`
+  h11020413, code 0 — SendAuthorization, 50,000 uqor (0.05 QOR), 7-day
+  expiry, to the TEAM stranger `qor16vsrv28l7ysj9py6q3mumacavz0lqecp339qhg`,
+  memo "Clawback lab: risky test grant (TEAM stranger)". Fee 25,568 uqor.
+- Spend-before: `4A1BF6B2C75E1CF41E1E411022A42F7561627F4B1B304A07CA61EE39F6DF9A84`
+  h11020415, code 0 — MsgExec{MsgSend{from: owner, to: stranger, 1,000 uqor}},
+  memo "clawback-lab:spend-before". The grant was live: the stranger took
+  1,000 uqor. Fee 40,000 uqor.
+- Revoke: `D95E4140C64AB4A7485FB1FD092F38ADCD6351FDCEA81B98FE6C75CEAC339FEA`
+  h11020415, code 0 — hosted watcher, MsgExec{MsgRevoke},
+  memo `clawback:8c836d13373c6041`. Same block as spend-before (the spend
+  executed first — proven by its code 0).
+- Spend-after: `741D4663D0BA9D772BA7CEC382CACF62A36F24B424555280FE3DED5A227CA779`
+  h11020564, code 2 — the identical spend, refused: "failed to get grant
+  with given granter: qor178777…, grantee: qor16vsrv… & msgType:
+  /cosmos.bank.v1beta1.MsgSend : authorization not found". Memo
+  "clawback-lab:spend-after". Fee 40,000 uqor.
+- Anchor: EVM `0x703289d37bb4fb2c4c4009209f43f6e85a024f887b1cb5fae45b0818619d38ca`
+  block 11020417, decision
+  `0x5f9fec8b72591ed94682dcfc8caa76d698be1ddf43909c3cbcd0721231157e71`
+  (owner / grantee / msgType / decision decoded from the calldata all
+  match the revoke; `anchored()` true, `anchoredBy()` the agent
+  `0x7a69502382A0288041e1C1584fAefb4CE2a1Cc3D`). V1 DecisionLog
+  (`0xdd957eBb73FDE0697b1fAad938b777A3dab56b90`) — the run predates the
+  v2 production switch (21e6dad). (The memo prefix `8c836d13…` is the
+  pre-revoke entry hash; the anchored hash is the re-hashed entry with
+  the revoke tx hash included — that is why the two differ.)
+
+Two live findings from this run, both fixed in code:
+1. The stranger must be PQC-registered and sign HYBRID. Its first
+   classical spend was refused before inclusion — "account has no PQC
+   key and classical fallback is disabled" (chain:
+   `hybrid_signature_mode: required, allow_classical_fallback: false`).
+   `lab-run.ts` and the watcher's own probe wiring (`cli.ts`) now
+   connect the stranger via `connectKey`, which registers its canonical
+   PQC key first (`28E39220…` h11020408, fee 60,000 uqor) and
+   hybrid-signs after that. `labSpend.ts` documents the correction.
+2. A refused spend THROWS in the SDK instead of returning: the
+   spend-after arrived as an exception carrying the broadcast hash, and
+   the tx DOES land in a block (code 2). `attemptLabSpend`
+   (`labSpend.ts`) now extracts the hash and re-reads the tx from the
+   LCD, so the probe records the refusal instead of losing it.
+3. Same-block boundary: spend-before and the revoke shared block
+   11020415, and the classifier required `height < revokeHeight`, so
+   the live path would have missed a valid spend-before.
+   `classifyLabSpendTx` (`attackLab.ts`) now accepts `height <=
+   revokeHeight` for code-0 spends — code 0 in the revoke block proves
+   the spend executed before the revoke — with a unit test for the
+   boundary.
+
+First attempt the same morning (partial, superseded): plant
+`1E46FDB669529EDD1A962FC493F8EE3C401A3D8A4353842421F441E1A40241F7`
+h11020303, revoke `B8071FF7DAC26504467BA4BD917371E50D9932672F6C15C3ABAB3B4392CD51DD`
+h11020324, memo `clawback:4f3de2c7af43bec6` — the hosted watcher revoked,
+but both spend halves were missing (classical-spend refusal, finding 1
+above). The owner for that attempt was funded first
+(`E14D441840DB35787D39945B9CABD7DB88268796696782EF43337ED54A7226E5`
+h11020298: agent → owner 200,000 uqor, fee 40,000).
 
 ## 7. Spend table
 
@@ -179,11 +243,25 @@ Funding is free (deployer ~4,213 QOR); every spend is recorded here.
 | 30 Nov ~08:32 | **Deployer → agent top-up 2 QOR via QoreX (v5 coordinator, browser)** — the funding this task was waiting on | `77E08FAD22AD5ACCC552E2F8A9B24E61387939910488361A3DC3F4D37BF15717` h11018499, code 0 | 2,000,000 uqor (agent 8,219 → 2,008,219) |
 | 30 Nov ~08:40 | Agent KEM registration (MsgRegisterKEMKey, `clawback seal-status`) | `3E0CD1044004CAE3FEBBC57E1CCD82A801FF44581C13EBF5A56956726D491C67` h11018742, code 0, gas 269,157 | 40,000 uqor |
 | 30 Nov ~08:41 | Heartbeat: window-open (MsgOpenEVMWindow) + anchor (EVM `anchor()`) | window `2EE15D48799DBBA994993BF4FC4AA691BA2D570EB4483CC46924B9B8A87B798C` h11018776, code 0; anchor `0xb313674fe652a14b20cdcd44b4ac38b60a436ef56bda360f8d9d6dfa632f0f40` block 11018779, status 1 | 80,000 + ~8,203 uqor |
-| **TBD** | Lab revoke + anchor (hosted watcher) | TBD | ~40,000 + ~22,400 uqor |
+| 30 Nov ~09:15 | Lab run 1 (partial): fund verify2-owner 200,000 uqor (agent key) | `E14D441840DB35787D39945B9CABD7DB88268796696782EF43337ED54A7226E5` h11020298, code 0 | 200,000 + 40,000 fee |
+| 30 Nov ~09:16 | Lab run 1 (partial): plant lab grant (verify2-owner → stranger, 50,000 uqor) | `1E46FDB669529EDD1A962FC493F8EE3C401A3D8A4353842421F441E1A40241F7` h11020303, code 0 | 25,522 fee |
+| 30 Nov ~09:16 | Lab run 1 (partial): hosted revoke (no spend halves — classical spend refused) | `B8071FF7DAC26504467BA4BD917371E50D9932672F6C15C3ABAB3B4392CD51DD` h11020324, code 0, memo `clawback:4f3de2c7af43bec6` | agent-side ~40,000 |
+| 30 Nov ~09:18 | Lab run 2 (VERIFIED): top up stranger 100,000 uqor (agent key) | `2C352CB40172037442F0722013FF98FC27C63CCC1328BC3B34D351D789DDD643` h11020404, code 0 | 100,000 + 40,000 fee |
+| 30 Nov ~09:18 | Lab run 2: stranger PQC registration (MsgRegisterPQCKeyV2) | `28E39220EF31D65F5D3532081A020DD1A174EB359F07BD1506B60C5C23B9BDB2` h11020408, code 0 | 60,000 fee |
+| 30 Nov ~09:18 | Lab run 2: plant lab grant (verify2-owner → stranger, 50,000 uqor) | `800822F180FA355DB659B490ED71228E9198DE77B315D5466F7DD5C7C6670117` h11020413, code 0 | 25,568 fee |
+| 30 Nov ~09:18 | Lab run 2: spend-before (1,000 uqor, code 0) | `4A1BF6B2C75E1CF41E1E411022A42F7561627F4B1B304A07CA61EE39F6DF9A84` h11020415, code 0 | 40,000 fee |
+| 30 Nov ~09:18 | Lab run 2: hosted revoke | `D95E4140C64AB4A7485FB1FD092F38ADCD6351FDCEA81B98FE6C75CEAC339FEA` h11020415, code 0, memo `clawback:8c836d13373c6041` | agent-side ~40,000 |
+| 30 Nov ~09:18 | Lab run 2: anchor (EVM, V1 DecisionLog) | `0x703289d37bb4fb2c4c4009209f43f6e85a024f887b1cb5fae45b0818619d38ca` block 11020417 | agent-side EVM fee |
+| 30 Nov ~09:20 | Lab run 2: top up stranger 79,000 uqor (agent key, resume) | `65306C6D6EFA4B4362D30330F934B0DE07C54BBF6B90316BFA957006D1F15B55` h11020468, code 0 | 79,000 + 40,000 fee |
+| 30 Nov ~09:22 | Lab run 2: spend-after (code 2, authorization not found) | `741D4663D0BA9D772BA7CEC382CACF62A36F24B424555280FE3DED5A227CA779` h11020564, code 2 | 40,000 fee |
 
 Agent balance timeline 30 Nov 2026: 356,989 uqor (~07:47 UTC) → 8,219 uqor
 (08:05 UTC) → **2,008,219** (08:37 UTC, after the coordinator's 2 QOR
-top-up) → **1,880,016** (08:42 UTC, after KEM 40,000 + heartbeat 88,203).
+top-up) → **1,880,016** (08:42 UTC, after KEM 40,000 + heartbeat 88,203)
+→ **1,588,884** (~09:10 UTC, after heartbeats/revokes/anchors) →
+**849,339** (~09:23 UTC, after the lab runs: 499,000 uqor of agent-side
+lab funding — 200,000 owner fund + 100,000 + 79,000 stranger top-ups +
+120,000 fees — plus the hosted watcher's two lab revokes + anchors).
 The deployer's stale probe grants are ALL cleared now (grants-by-deployer
 query returns only the 2 grants to the agent itself); the §8b owner has no
 dangerous grants standing either.
