@@ -67,6 +67,20 @@ const ANCHORS = [
   { hash: '0xdd2dcd791d43abf412531d772127b7948ad6c139a79456ef7f4560a42ca7f1cc', by: '0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0' },
   { hash: '0xe181e81fa535cc7fda87b4e0493f595c9f9904c5e2e90e3a8d6bfd6449ceb061', by: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48' },
 ];
+// Agent rotation (30 Nov 2026, docs/EVIDENCE.md §13): the agent was rotated
+// to a fresh unified coin-60 account because the legacy coin-118 key could
+// not sign EVM txs for its own account. The new agent opened its own
+// DecisionLog-only window and anchored a decision from its OWN EVM address.
+const NEW_AGENT = 'qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l';
+const NEW_AGENT_EVM = '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d';
+const ROTATION_TXS = [
+  { label: 'rotation funding (old agent -> new agent)', hash: 'A660ED6247470A9C4268BD16D9D714882AF36118F72CBEF374BBECA3EF0A9715', height: 11009607 },
+  { label: 'rotation PQ registration (MsgRegisterPQCKeyV2)', hash: 'F3EB019FE8AEBB345D7301709AB91FEB3CBFDDA5FC10FF3AD3BF79B3A7B8FF2C', height: 11009738 },
+  { label: 'rotation scoped window (MsgOpenEVMWindow)', hash: '8E481968396FEED0E6487CB52BF4D48466EA99200C849ABF65CF6633AA4C376C', height: 11009740 },
+];
+const ANCHOR_AGENT_TX = '0x11ec9311d64dbecb5906a85a71878184ad83ab85068575742a5631fd7e482109';
+const ANCHOR_AGENT_BLOCK = 11009742;
+const ANCHOR_AGENT_HASH = '0x1618c0ad25cdb32dc535f300fefa9e2b2d8f6f276fc04c5dc8180ea208d9a693';
 
 console.log('Clawback README verification — Diana testnet');
 console.log('== contract ==');
@@ -142,6 +156,39 @@ try {
   const pkBytes = Buffer.from(p.account.public_key, 'base64').length;
   pkBytes === 2592 ? ok('agent public key 2,592 bytes') : bad('agent public key bytes', String(pkBytes));
 } catch (e) { bad('agent PQC account', String(e)); }
+
+console.log('== agent rotation (new unified agent) ==');
+try {
+  const p = await rest(`/qorechain/pqc/v1/account/${NEW_AGENT}`);
+  p.found === true ? ok('new agent PQC account found') : bad('new agent PQC account found', JSON.stringify(p.found));
+  p.account?.algorithm_id === 1 || p.account?.algorithmId === 1 ? ok('new agent algorithmId 1 (ML-DSA-87)') : bad('new agent algorithmId', JSON.stringify(p.account?.algorithm_id ?? p.account?.algorithmId));
+  (p.account?.possession_proven ?? p.account?.possessionProven) === true ? ok('new agent possession proven (PoP true)') : bad('new agent PoP', 'not true');
+  const pkBytes = Buffer.from(p.account.public_key, 'base64').length;
+  pkBytes === 2592 ? ok('new agent public key 2,592 bytes') : bad('new agent public key bytes', String(pkBytes));
+} catch (e) { bad('new agent PQC account', String(e)); }
+for (const t of ROTATION_TXS) {
+  try {
+    const d = await rest(`/cosmos/tx/v1beta1/txs/${t.hash}`);
+    const tr = d.tx_response;
+    Number(tr.code) === 0 ? ok(`rotation ${t.label} code 0`) : bad(`rotation ${t.label} code`, String(tr.code));
+    Number(tr.height) === t.height ? ok(`rotation ${t.label} height ${t.height}`) : bad(`rotation ${t.label} height`, `${tr.height} != ${t.height}`);
+  } catch (e) { bad(`rotation ${t.label}`, String(e)); }
+}
+try {
+  const r = await rpc('eth_getTransactionReceipt', [ANCHOR_AGENT_TX]);
+  if (!r) bad('anchor-from-agent receipt', 'not found');
+  else {
+    r.status === '0x1' ? ok('anchor-from-agent status 1') : bad('anchor-from-agent status', r.status);
+    parseInt(r.blockNumber, 16) === ANCHOR_AGENT_BLOCK ? ok(`anchor-from-agent block ${ANCHOR_AGENT_BLOCK}`) : bad('anchor-from-agent block', `${parseInt(r.blockNumber, 16)} != ${ANCHOR_AGENT_BLOCK}`);
+    r.from.toLowerCase() === NEW_AGENT_EVM.toLowerCase() ? ok('anchor-from-agent sent by the agent itself') : bad('anchor-from-agent from', `${r.from} != ${NEW_AGENT_EVM}`);
+    r.to.toLowerCase() === DECISION_LOG.toLowerCase() ? ok('anchor-from-agent to DecisionLog') : bad('anchor-from-agent to', String(r.to));
+  }
+  const anchored = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xdd649146' + ANCHOR_AGENT_HASH.slice(2) }, 'latest']);
+  anchored.endsWith('1') ? ok('rotation anchor anchored() true') : bad('rotation anchor anchored()', anchored);
+  const by = await rpc('eth_call', [{ to: DECISION_LOG, data: '0x95b29602' + ANCHOR_AGENT_HASH.slice(2) }, 'latest']);
+  const addr = '0x' + by.slice(-40);
+  addr.toLowerCase() === NEW_AGENT_EVM.toLowerCase() ? ok(`rotation anchor anchoredBy = agent ${NEW_AGENT_EVM.slice(0, 10)}…`) : bad('rotation anchor anchoredBy', `${addr} != ${NEW_AGENT_EVM}`);
+} catch (e) { bad('anchor-from-agent', String(e)); }
 
 console.log('== AI stats endpoint ==');
 try {
