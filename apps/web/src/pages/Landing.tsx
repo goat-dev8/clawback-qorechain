@@ -218,7 +218,7 @@ export default function Landing() {
                   The exact command is in the CLI receipt below.
                 </p>
               </div>
-              {/* DecisionLogV2 contract — the four real anchors, read live. */}
+              {/* DecisionLogV2 contract — the six real anchors, read live. */}
               <div className="mt-6 border-t border-white/15 pt-4" data-testid="decision-log-contract">
                 <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">DecisionLog · on-chain anchors</p>
                 <p className="cb-mono mt-2 break-all text-[13px] leading-relaxed">

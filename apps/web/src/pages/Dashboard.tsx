@@ -955,7 +955,7 @@ export default function Dashboard() {
             <a className="cb-mono text-white underline" href={EXPLORER_ADDRESS(DECISION_LOG_ADDRESS)} target="_blank" rel="noreferrer" title={DECISION_LOG_ADDRESS}>
               DecisionLog
             </a>{' '}
-            (block {DECISION_LOG_DEPLOY_BLOCK}) — the four v2 anchors are listed in the Proof log tab, read live on this visit.
+            (block {DECISION_LOG_DEPLOY_BLOCK}) — the six v2 anchors are listed in the Proof log tab, read live on this visit.
           </p>
         </section>
           </div>

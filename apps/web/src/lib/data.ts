@@ -282,9 +282,9 @@ export const EXPLORER_ADDRESS = (address: string) => `https://explore.qore.netwo
  * 1000), and the agent's on-chain reputation (100 start, −10 per
  * upheld challenge, +1 per settle). The v1 contract (0xdd957eBb…,
  * permissionless) stays live as history; its six anchors are no
- * longer read here — the four v2 anchors below are.
+ * longer read here — the six v2 anchors below are.
  *
- * The four v2 anchors are read on every visit (see
+ * The six v2 anchors are read on every visit (see
  * fetchDecisionLogAnchors): anchored() + anchoredBy() (v1-compatible)
  * plus anchorStatus() + challengeDeadline() per anchor, and
  * reputation(agent) once.
@@ -307,12 +307,15 @@ export const DECISION_LOG_V1_ADDRESS = '0xdd957eBb73FDE0697b1fAad938b777A3dab56b
 /** One decision hash ever anchored on DecisionLogV2. The recorded
     values come from contracts/deployment-v2.json — verified live
     30 Nov 2026 (eth_call: anchored() == true and anchoredBy() ==
-    the agent for all four; anchorStatus() 2/3/2/1; reputation 81).
+    the agent for all six; anchorStatus() 2/3/2/1/1/1; reputation 81).
     anchor-1 was challenged by owner veto (rep 100→90), anchor-3 by
     self-contradiction (rep 90→80), anchor-2 settled unchallenged
     (rep 80→81), and watcher-v2 is the first anchor the watcher
     itself submitted through the new v2 path (nonce 3, 30 Nov 2026,
-    tx 0xabc56f84…, block 11019584). The v1 anchors (six, on
+    tx 0xabc56f84…, block 11019584). heartbeat-4 and heartbeat-5 are
+    the hosted watcher's v2 heartbeats (nonces 4–5, 30 Nov 2026,
+    txs 0xea658a72… block 11020654 and 0xc7009eb0… block 11020998),
+    both LIVE with challenge deadlines 11021654 / 11021998. The v1 anchors (six, on
     0xdd957eBb…) remain valid history on the v1 contract. */
 export interface KnownDecisionLogAnchor {
   /** Short label used on the pages. */
@@ -367,6 +370,24 @@ export const DECISION_LOG_ANCHORS: KnownDecisionLogAnchor[] = [
     anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
     anchorStatus: 1,
     challengeDeadline: 11020584,
+  },
+  {
+    label: 'heartbeat-4',
+    hash: '0x0d1ee938d7b7d9c9658bf8ef021a849c0fbd02f7068a0537eade1a9ba819cfdc',
+    anchorTx: '0xea658a722f58aa3d150f88070ce5974aaaa5950a3db392789293b246997f3f00',
+    anchorBlock: 11020654,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 1,
+    challengeDeadline: 11021654,
+  },
+  {
+    label: 'heartbeat-5',
+    hash: '0x8a97fbb88a805875ff466670690fec04c7894be0330fb0f418e2b7a1e09c3f75',
+    anchorTx: '0xc7009eb0a809dec40cf21a944ee4a1f62573625ca491bfee7a1f28669b975843',
+    anchorBlock: 11020998,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 1,
+    challengeDeadline: 11021998,
   },
 ];
 
@@ -448,7 +469,7 @@ export const DECISION_LOG_V1_ANCHORS: KnownDecisionLogV1Anchor[] = [
 export const DECISION_LOG_REPUTATION_RECORDED = 81;
 
 export interface DecisionLogAnchorStatus extends KnownDecisionLogAnchor {
-  /** Live anchored() read (true for all four recorded anchors). */
+  /** Live anchored() read (true for all six recorded anchors). */
   anchored: boolean;
   /** Live anchoredBy() read; the recorded checksummed spelling when it matches. */
   anchoredByLive: string;
@@ -460,7 +481,7 @@ export interface DecisionLogAnchorStatus extends KnownDecisionLogAnchor {
   /** Live challengeDeadline() read (block); the recorded deadline
    * when the read failed; 0 when never anchored. */
   challengeDeadlineLive: number;
-  /** Live reputation(agent) read, shared by all four rows; the
+  /** Live reputation(agent) read, shared by all six rows; the
    * recorded reputation when the read failed. */
   reputationLive: number;
   /** 'live' when the eth_calls landed on this visit; 'recorded'
@@ -531,7 +552,7 @@ function decodeUint(result: string | null): number | null {
 
 /**
  * Read DecisionLogV2 live: anchored(hash) + anchoredBy(hash) +
- * anchorStatus(hash) + challengeDeadline(hash) for the four known
+ * anchorStatus(hash) + challengeDeadline(hash) for the six known
  * hashes, plus reputation(agent) once, via eth_call to the Diana EVM
  * RPC. Per-entry fallback: when any call fails (or returns a
  * malformed result), that entry shows the recorded values from

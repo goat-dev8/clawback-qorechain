@@ -16,12 +16,16 @@ function mockEvmCall(overrides?: { anchored?: string; anchoredBy?: string }) {
     '0360ad29': 3,
     '7ccfbd00': 2,
     '78364db8': 1,
+    '0d1ee938': 1,
+    '8a97fbb8': 1,
   };
   const deadlineByHash: Record<string, number> = {
     '758bb2b0': 11018761,
     '0360ad29': 11019155,
     '7ccfbd00': 11019174,
     '78364db8': 11020584,
+    '0d1ee938': 11021654,
+    '8a97fbb8': 11021998,
   };
   const u256 = (n: number) => `0x${n.toString(16).padStart(64, '0')}`;
   return vi.fn(async (_url: string, init: { body?: string }) => {
@@ -41,35 +45,41 @@ function mockEvmCall(overrides?: { anchored?: string; anchoredBy?: string }) {
 }
 
 describe('fetchDecisionLogAnchors — live DecisionLogV2 reads', () => {
-  it('lists the four known v2 anchors with their full hashes and anchor txs', () => {
-    expect(DECISION_LOG_ANCHORS).toHaveLength(4);
-    expect(DECISION_LOG_ANCHORS.map((a) => a.label)).toEqual(['anchor-1', 'anchor-2', 'anchor-3', 'watcher-v2']);
+  it('lists the six known v2 anchors with their full hashes and anchor txs', () => {
+    expect(DECISION_LOG_ANCHORS).toHaveLength(6);
+    expect(DECISION_LOG_ANCHORS.map((a) => a.label)).toEqual(['anchor-1', 'anchor-2', 'anchor-3', 'watcher-v2', 'heartbeat-4', 'heartbeat-5']);
     expect(DECISION_LOG_ANCHORS[0].hash).toBe('0x758bb2b00125f8f6919cc704ebd0320ed53135c2e3585e8b0258b11c55d72f24');
     expect(DECISION_LOG_ANCHORS[1].hash).toBe('0x0360ad299d36b5e191cccc3ddd2d492fc2b78b5f10cd41c38fbcbfd48efa4452');
     expect(DECISION_LOG_ANCHORS[2].hash).toBe('0x7ccfbd002d0764dc2e017cee7306c689db100f9e885ffcb12885bd2852c076b8');
     expect(DECISION_LOG_ANCHORS[3].hash).toBe('0x78364db8456cff90c2a6c148ace055866209c1d96c05d1b5ce785dd880bff342');
+    expect(DECISION_LOG_ANCHORS[4].hash).toBe('0x0d1ee938d7b7d9c9658bf8ef021a849c0fbd02f7068a0537eade1a9ba819cfdc');
+    expect(DECISION_LOG_ANCHORS[5].hash).toBe('0x8a97fbb88a805875ff466670690fec04c7894be0330fb0f418e2b7a1e09c3f75');
     expect(DECISION_LOG_ANCHORS[0].anchorTx).toBe('0xcceed30cc9914907bfdfc970bd0cb79437d956a1a999efceb6a4e16f9d7cf22f');
     expect(DECISION_LOG_ANCHORS[1].anchorTx).toBe('0xde929c891d3db15575cb7ba54fe7564ddcbd9b91f1e3e9dc5e8267131d0aac23');
     expect(DECISION_LOG_ANCHORS[2].anchorTx).toBe('0x50a67f0b5fe07cf7c5afdcb4ffe22023ec75ceee1295cf9a75fada1f89022568');
     expect(DECISION_LOG_ANCHORS[3].anchorTx).toBe('0xabc56f848bcca0508d84b927d108068edd3bc558f00e9b558b873cf003ae9cd9');
+    expect(DECISION_LOG_ANCHORS[4].anchorTx).toBe('0xea658a722f58aa3d150f88070ce5974aaaa5950a3db392789293b246997f3f00');
+    expect(DECISION_LOG_ANCHORS[5].anchorTx).toBe('0xc7009eb0a809dec40cf21a944ee4a1f62573625ca491bfee7a1f28669b975843');
     expect(DECISION_LOG_ANCHORS[0].anchorBlock).toBe(11017761);
     expect(DECISION_LOG_ANCHORS[1].anchorBlock).toBe(11018155);
     expect(DECISION_LOG_ANCHORS[2].anchorBlock).toBe(11018174);
     expect(DECISION_LOG_ANCHORS[3].anchorBlock).toBe(11019584);
-    // All four v2 anchors are anchored by the agent itself (PQ signature).
+    expect(DECISION_LOG_ANCHORS[4].anchorBlock).toBe(11020654);
+    expect(DECISION_LOG_ANCHORS[5].anchorBlock).toBe(11020998);
+    // All six v2 anchors are anchored by the agent itself (PQ signature).
     for (const row of DECISION_LOG_ANCHORS) {
       expect(row.anchoredBy).toBe('0x7a69502382a0288041e1c1584faefb4ce2a1cc3d');
     }
-    // Recorded lifecycle: challenged / settled / challenged / live.
-    expect(DECISION_LOG_ANCHORS.map((a) => a.anchorStatus)).toEqual([2, 3, 2, 1]);
-    expect(DECISION_LOG_ANCHORS.map((a) => a.challengeDeadline)).toEqual([11018761, 11019155, 11019174, 11020584]);
+    // Recorded lifecycle: challenged / settled / challenged / live / live / live.
+    expect(DECISION_LOG_ANCHORS.map((a) => a.anchorStatus)).toEqual([2, 3, 2, 1, 1, 1]);
+    expect(DECISION_LOG_ANCHORS.map((a) => a.challengeDeadline)).toEqual([11018761, 11019155, 11019174, 11020584, 11021654, 11021998]);
   });
 
   it('reads anchored()==true + status + reputation live via eth_call to the DecisionLogV2 address', async () => {
     const fetchFn = mockEvmCall();
     vi.stubGlobal('fetch', fetchFn);
     const rows = await fetchDecisionLogAnchors();
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(6);
     for (const row of rows) {
       expect(row.source).toBe('live');
       expect(row.anchored).toBe(true);
@@ -77,12 +87,12 @@ describe('fetchDecisionLogAnchors — live DecisionLogV2 reads', () => {
       expect(row.anchoredByLive).toBe('0x7a69502382a0288041e1c1584faefb4ce2a1cc3d');
       expect(row.reputationLive).toBe(81);
     }
-    expect(rows.map((r) => r.anchorStatusLive)).toEqual([2, 3, 2, 1]);
-    expect(rows.map((r) => r.statusLabel)).toEqual(['CHALLENGED', 'SETTLED', 'CHALLENGED', 'LIVE']);
-    expect(rows.map((r) => r.challengeDeadlineLive)).toEqual([11018761, 11019155, 11019174, 11020584]);
+    expect(rows.map((r) => r.anchorStatusLive)).toEqual([2, 3, 2, 1, 1, 1]);
+    expect(rows.map((r) => r.statusLabel)).toEqual(['CHALLENGED', 'SETTLED', 'CHALLENGED', 'LIVE', 'LIVE', 'LIVE']);
+    expect(rows.map((r) => r.challengeDeadlineLive)).toEqual([11018761, 11019155, 11019174, 11020584, 11021654, 11021998]);
     // Four selectors per anchor + one reputation() call, all to the v2 contract.
     const calls = fetchFn.mock.calls.map((c) => JSON.parse(String((c[1] as { body?: string })?.body ?? '{}')));
-    expect(calls.length).toBe(17);
+    expect(calls.length).toBe(25);
     for (const call of calls) {
       expect(call.method).toBe('eth_call');
       expect(call.params[0].to).toBe(DECISION_LOG_ADDRESS);
@@ -100,7 +110,7 @@ describe('fetchDecisionLogAnchors — live DecisionLogV2 reads', () => {
   it('falls back to the recorded values, tagged recorded, when the RPC fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     const rows = await fetchDecisionLogAnchors();
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(6);
     for (const [i, row] of rows.entries()) {
       expect(row.source).toBe('recorded');
       expect(row.anchored).toBe(true);
@@ -110,7 +120,7 @@ describe('fetchDecisionLogAnchors — live DecisionLogV2 reads', () => {
       expect(row.reputationLive).toBe(81);
       expect(row.fetchedAt).toBeNull();
     }
-    expect(rows.map((r) => r.statusLabel)).toEqual(['CHALLENGED', 'SETTLED', 'CHALLENGED', 'LIVE']);
+    expect(rows.map((r) => r.statusLabel)).toEqual(['CHALLENGED', 'SETTLED', 'CHALLENGED', 'LIVE', 'LIVE', 'LIVE']);
   });
 
   it('falls back to recorded when the RPC answers non-OK or malformed', async () => {
