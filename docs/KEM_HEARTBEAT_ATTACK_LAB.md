@@ -153,9 +153,10 @@ CometBFT RPC (production already rewrites it); without this the lab's
   from the hosted service's state, so the two schedules will each anchor
   until the hosted restart unifies them (see §8). Next local due:
   ~block 11019972.
-- The anchor is also appended to `DECISION_LOG_ANCHORS` in
+- The anchor is recorded in `DECISION_LOG_V1_ANCHORS` in
   `apps/web/src/lib/data.ts` (label `heartbeat-1`), so the Attack Lab's
-  watcher-alive strip shows it live.
+  watcher-alive strip shows it (recorded — v1 has no challenge
+  mechanism; the strip reads the v1 list for the heartbeat series).
 
 ## 6. Live proofs — Attack Lab
 

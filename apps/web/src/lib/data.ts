@@ -368,6 +368,66 @@ export const DECISION_LOG_ANCHORS: KnownDecisionLogAnchor[] = [
     anchorStatus: 1,
     challengeDeadline: 11020584,
   },
+];
+
+/** One decision hash ever anchored on DecisionLog V1 (pre-switch
+ *  history). V1 has no anchorStatus()/challengeDeadline() — its
+ *  anchors are unchallengeable by construction — so this list carries
+ *  only the identity fields, and fetchDecisionLogAnchors never
+ *  live-reads these hashes against the v2 contract (a v1 hash reads
+ *  anchored=false on v2, which would misreport it). The Attack Lab's
+ *  heartbeat strip reads this list for the heartbeat series. */
+export interface KnownDecisionLogV1Anchor {
+  label: string;
+  hash: string;
+  anchorTx: string;
+  anchorBlock: number;
+  anchoredBy: string;
+}
+
+export const DECISION_LOG_V1_ANCHORS: KnownDecisionLogV1Anchor[] = [
+  {
+    label: 'P0.1',
+    hash: '0xe181e81fa535cc7fda87b4e0493f595c9f9904c5e2e90e3a8d6bfd6449ceb061',
+    anchorTx: '0x1ec35d6ab1ff079957faa47742dc5b9c478b735c2edd4a6905ed2b1ed0b922b8',
+    anchorBlock: 10952800,
+    anchoredBy: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48',
+  },
+  {
+    label: 'P0.2',
+    hash: '0xbb8203a6f5e1b2d85b62cc355ebc8fafb7f88b627fd889e308024b12ad22d375',
+    anchorTx: '0x7e6cf5878f300bb614e4dae42139c2e9bb6f4bc95aac9cb36d7c1eca99149407',
+    anchorBlock: 10952802,
+    anchoredBy: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48',
+  },
+  {
+    label: 'live-unblock',
+    hash: '0xdd2dcd791d43abf412531d772127b7948ad6c139a79456ef7f4560a42ca7f1cc',
+    anchorTx: '0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0',
+    anchorBlock: 10978331,
+    anchoredBy: '0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0',
+  },
+  {
+    label: 'rotation',
+    hash: '0x1618c0ad25cdb32dc535f300fefa9e2b2d8f6f276fc04c5dc8180ea208d9a693',
+    anchorTx: '0x11ec9311d64dbecb5906a85a71878184ad83ab85068575742a5631fd7e482109',
+    anchorBlock: 11009742,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+  },
+  {
+    label: 'rotation anchor-test',
+    hash: '0xc3c7f0e1f8691a98344ef6570ef65a3afd055c77e3126df306b8c566c9bef581',
+    anchorTx: '0x2a11382adad844d2d4228f56f9d585471ab91733ae81c27c40074d60147591d1',
+    anchorBlock: 11014653,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+  },
+  {
+    label: 'rotation revoke',
+    hash: '0x7720bd174a8cf89d998ace0d09dfcfaf86d94679b55d00f1b41ba92c4d2305c8',
+    anchorTx: '0xcfdfd0e8a7f25d75582e89aa48d95a4ce46850c667f0939cced9de6d6e3c5f25',
+    anchorBlock: 11014798,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+  },
   {
     // First heartbeat anchor (30 Nov 2026): decision dec-e6ec8a687f80,
     // msg clawback.v1/Heartbeat, sealed with QoreSeal ML-KEM-1024 to the

@@ -41,6 +41,7 @@ import {
 } from '../lib/attackLab';
 import {
   DECISION_LOG_ADDRESS,
+  DECISION_LOG_V1_ANCHORS,
   EXPLORER_ADDRESS,
   EXPLORER_TX,
   fetchDecisionLogAnchors,
@@ -167,7 +168,18 @@ export default function AttackLab() {
     cancelled.current = true;
   }, []);
 
-  const heartbeatAnchors = (anchors ?? []).filter((a) => a.label.startsWith('heartbeat'));
+  // Heartbeats live on v1 so far (heartbeat-1, block 11018779); the v2
+  // list carries no heartbeat label yet, so read both lists. V1 rows
+  // are recorded history (source 'recorded'); v2 rows carry their
+  // live/read source from fetchDecisionLogAnchors.
+  const heartbeatAnchors = [
+    ...DECISION_LOG_V1_ANCHORS.filter((a) => a.label.startsWith('heartbeat')).map((a) => ({
+      label: a.label,
+      anchorBlock: a.anchorBlock,
+      source: 'recorded' as const,
+    })),
+    ...(anchors ?? []).filter((a) => a.label.startsWith('heartbeat')),
+  ];
 
   const runConnect = async () => {
     setWallet({ state: 'connecting' });

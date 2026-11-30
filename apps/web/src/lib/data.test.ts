@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DECISION_LOG_ADDRESS, DECISION_LOG_ANCHORS, fetchDecisionLogAnchors, MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT, formatCaptured, formatClock, formatClockSeconds } from './data';
+import { DECISION_LOG_ADDRESS, DECISION_LOG_ANCHORS, DECISION_LOG_V1_ANCHORS, fetchDecisionLogAnchors, MSG_REVOKE_BYTES, MSG_REVOKE_TYPE_URL, SNAPSHOT, formatCaptured, formatClock, formatClockSeconds } from './data';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -127,6 +127,32 @@ describe('fetchDecisionLogAnchors — live DecisionLogV2 reads', () => {
     );
     const rows2 = await fetchDecisionLogAnchors();
     expect(rows2.every((r) => r.source === 'recorded')).toBe(true);
+  });
+});
+
+describe('DECISION_LOG_V1_ANCHORS — v1 history (pre-switch)', () => {
+  it('lists the seven v1 anchors, heartbeat-1 included, and no v2 fields', () => {
+    expect(DECISION_LOG_V1_ANCHORS).toHaveLength(7);
+    expect(DECISION_LOG_V1_ANCHORS.map((a) => a.label)).toEqual([
+      'P0.1',
+      'P0.2',
+      'live-unblock',
+      'rotation',
+      'rotation anchor-test',
+      'rotation revoke',
+      'heartbeat-1',
+    ]);
+    const hb = DECISION_LOG_V1_ANCHORS[6];
+    expect(hb.hash).toBe('0xe6ec8a687f806047a7d8e5477ded94851902e35848babe0921e1ded73768332e');
+    expect(hb.anchorTx).toBe('0xb313674fe652a14b20cdcd44b4ac38b60a436ef56bda360f8d9d6dfa632f0f40');
+    expect(hb.anchorBlock).toBe(11018779);
+    // V1 has no challenge mechanism: no anchorStatus / challengeDeadline keys.
+    for (const row of DECISION_LOG_V1_ANCHORS) {
+      expect(row).not.toHaveProperty('anchorStatus');
+      expect(row).not.toHaveProperty('challengeDeadline');
+    }
+    // And the v2 list stays v2-only (heartbeat-1 is not in it).
+    expect(DECISION_LOG_ANCHORS.map((a) => a.label)).not.toContain('heartbeat-1');
   });
 });
 
