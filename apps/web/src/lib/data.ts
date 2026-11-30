@@ -363,6 +363,19 @@ export const DECISION_LOG_ANCHORS: KnownDecisionLogAnchor[] = [
     anchorBlock: 11014798,
     anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
   },
+  {
+    // First heartbeat anchor (30 Nov 2026): decision dec-e6ec8a687f80,
+    // msg clawback.v1/Heartbeat, sealed with QoreSeal ML-KEM-1024 to the
+    // agent's registered key (registry height 11018742). Verified live
+    // via anchored() = true + anchoredBy() = agent, and the
+    // DecisionAnchored event at block 11018779. Heartbeat interval:
+    // every 1,200 blocks (~29 min); this is the first of the series.
+    label: 'heartbeat-1',
+    hash: '0xe6ec8a687f806047a7d8e5477ded94851902e35848babe0921e1ded73768332e',
+    anchorTx: '0xb313674fe652a14b20cdcd44b4ac38b60a436ef56bda360f8d9d6dfa632f0f40',
+    anchorBlock: 11018779,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+  },
 ];
 
 export interface DecisionLogAnchorStatus extends KnownDecisionLogAnchor {

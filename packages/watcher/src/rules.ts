@@ -89,11 +89,29 @@ export interface RuleContext {
  * the authz grants endpoint returns it as an authz row, so without
  * this the watcher would submit MsgExec{MsgRevoke} against its own
  * feegrant authority.
+ *
+ * The exemption matches the CONNECTED agent's address OR the
+ * production agent address (AGENT_ADDRESS). 30 Nov 2026, 07:32 UTC:
+ * a local scan ran with the DEFAULT key file — the RETIRED agent
+ * (qor12gcm3…) — because CLAWBACK_AGENT_KEY was unset, so the
+ * connected address was stale while the production agent had already
+ * rotated to qor10f54…. The engine then saw the new agent's own
+ * install grants as unknown grantees (R-UNKNOWN → "revoke") and
+ * tried to revoke them; every attempt failed in simulation because
+ * the retired agent holds no deployer grants, so nothing landed on
+ * chain — but only by luck of that missing authority. Had the stale
+ * identity held any MsgRevoke grant from the owner, the watcher
+ * would have revoked the production agent's own authority live. The
+ * production address is therefore exempt in its own right: which key
+ * happens to be connected decides who SIGNS revokes, never whether
+ * the production agent's install grants are protected.
  */
 export function isAgentOwnGrant(grant: GrantView, agentAddress?: string): boolean {
-  const agent = (agentAddress ?? AGENT_ADDRESS).trim().toLowerCase();
+  const grantee = grant.grantee.trim().toLowerCase();
+  const connected = agentAddress?.trim().toLowerCase();
+  const production = AGENT_ADDRESS.trim().toLowerCase();
   return (
-    grant.grantee.trim().toLowerCase() === agent &&
+    (grantee === connected || grantee === production) &&
     (grant.msgTypeUrl === MSG_REVOKE || grant.msgTypeUrl === MSG_REVOKE_ALLOWANCE)
   );
 }

@@ -336,6 +336,22 @@ export async function grantAgentRevokeAllowance(
   return ownerTx.signAndBroadcast([grant], "auto", "clawback: grant agent revoke-allowance");
 }
 
+/** Which halves of the agent's authority `clawback grant-agent` grants.
+ * Default is BOTH: the agent needs MsgRevoke AND MsgRevokeAllowance to
+ * do its job, and granting only one half leaves a half-granted agent.
+ * That is exactly what happened to the §8b test owner on 30 Nov 2026:
+ * a bare `grant-agent` run granted only MsgRevoke (tx 8DB574C8…), the
+ * MsgRevokeAllowance half was never created, and verify-readme went
+ * red on the missing half (EVIDENCE.md §16). Before this fix the CLI
+ * had no way to grant the second half at all — grantAgentRevokeAllowance
+ * existed in this file but no command called it. */
+export type GrantAgentHalves = "both" | "revoke-only" | "allowance-only";
+export function resolveGrantHalves(argv: string[]): GrantAgentHalves {
+  if (argv.includes("--allowance-only")) return "allowance-only";
+  if (argv.includes("--revoke-only")) return "revoke-only";
+  return "both";
+}
+
 /** Owner grants a third address a capped feegrant BasicAllowance (fee payer).
  * Signed by the OWNER's key. The allowance value is protobuf-encoded, like
  * every nested Any in this file. */

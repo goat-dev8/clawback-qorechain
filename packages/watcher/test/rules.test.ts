@@ -221,6 +221,31 @@ describe("C-1 — the agent never revokes its own install grant", () => {
     expect(evaluateGrant(g, { ...ctx, agentAddress: "qor1different" }).decision).toBe("revoke");
   });
 
+  it("keeps the PRODUCTION agent's grant even when connected with a stale (retired) key — 30 Nov 2026 07:32 UTC", () => {
+    // Regression (EVIDENCE.md §16): a local scan ran with the DEFAULT key
+    // file — the retired agent qor12gcm3… — because CLAWBACK_AGENT_KEY
+    // was unset, after the production agent had rotated to qor10f54….
+    // The engine then decided "revoke" (R-UNKNOWN) on the new agent's
+    // own install grants, the exact flip that must never happen again:
+    // the production address is exempt in its own right, so whichever
+    // key happens to be connected can never cause it.
+    const retiredAgent = "qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9";
+    const g = agentGrant(); // grantee AGENT_ADDRESS (production, qor10f54…)
+    expect(isAgentOwnGrant(g, retiredAgent)).toBe(true);
+    const ev = evaluateGrant(g, { ...ctx, agentAddress: retiredAgent });
+    expect(ev.decision).toBe("keep");
+    expect(ev.rulesHit.map((h) => h.id)).toContain("R-AGENT-GRANT");
+    expect(ev.rulesHit.map((h) => h.id)).not.toContain("R-UNKNOWN");
+    // …and the same for the MsgRevokeAllowance half (dec-1c47fb41dd70).
+    const g2 = agentGrant();
+    g2.msgTypeUrl = "/cosmos.feegrant.v1beta1.MsgRevokeAllowance";
+    expect(isAgentOwnGrant(g2, retiredAgent)).toBe(true);
+    expect(evaluateGrant(g2, { ...ctx, agentAddress: retiredAgent }).decision).toBe("keep");
+    // The exemption stays narrow: a stranger's grant is still a revoke
+    // candidate under the same stale connected address.
+    expect(evaluateGrant(grant(), { ...ctx, agentAddress: retiredAgent }).decision).toBe("revoke");
+  });
+
   it("also keeps the agent's MsgRevokeAllowance grant — its second live install grant", () => {
     // The authz grants endpoint returns this as an authz row, so the
     // watcher would otherwise submit MsgExec{MsgRevoke} against its
