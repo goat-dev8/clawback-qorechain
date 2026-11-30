@@ -1,0 +1,21 @@
+{
+  "project": "clawback",
+  "version": "decision-v1",
+  "probe": "round3-2026-11-30",
+  "decision": "revoke",
+  "rule": "R-UNKNOWN,R-NEW-GRANT",
+  "granter": "qor1ugmn65s053tvesffxtjlwml6s7w2l04vh5sdu4",
+  "grantee": "qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l",
+  "msgTypeUrl": "/cosmos.bank.v1beta1.MsgSend",
+  "revokeTx": "364A99CEF6EBF38C30B15C24D73A9CFB092553166A5772EA0B7E25571CAE60E2",
+  "revokeHeight": 11005718,
+  "decisionId": "dec-966176725c38",
+  "decisionHash": "0x966176725c38821286d63d0c80fd61f0f4d0c1418649b060e99869f3634ccc88",
+  "anchorTx": "0x44e8103eae2bffcd9aa72aba0c2b423ba3389e7361af80e64ce5083833179d67",
+  "anchorBlock": "11005748",
+  "gasUsed": "73010",
+  "anchoredBy": "0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48",
+  "anchoredByNote": "operator deployer (unified account) — the production agent key cannot sign EVM txs for its own account (EVIDENCE §11); anchor() is permissionless",
+  "decisionLog": "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90",
+  "explorer": "https://explore.qore.network/tx/0x44e8103eae2bffcd9aa72aba0c2b423ba3389e7361af80e64ce5083833179d67"
+}

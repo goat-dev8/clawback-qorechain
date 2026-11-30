@@ -1,1 +1,22 @@
-{"anchorBlock":"11004748","anchorTx":"0x33861f8deddc735dd3ea30c33c6776e0e259dcca9910fefc4298589fb6fafe56","anchoredBy":"0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48","anchoredByNote":"operator deployer (unified account) — the production agent key cannot sign EVM txs for its own account (EVIDENCE §11); anchor() is permissionless","decision":"revoke","decisionHash":"0xbc8bbd988ffc3b4220a377ec02b8cb6e6a2710a30c50debd148b584bf3d7c432","decisionId":"dec-bc8bbd988ffc","decisionLog":"0xdd957eBb73FDE0697b1fAad938b777A3dab56b90","explorer":"https://explore.qore.network/tx/0x33861f8deddc735dd3ea30c33c6776e0e259dcca9910fefc4298589fb6fafe56","gasUsed":"73010","grantee":"qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l","granteeEvm":"0xfb9b97eb81dc225547ed163835ae99328dc92356","granter":"qor1ugmn65s053tvesffxtjlwml6s7w2l04vh5sdu4","msgTypeUrl":"/cosmos.bank.v1beta1.MsgSend","probe":"round3-2026-11-30","project":"clawback","revokeHeight":11004553,"revokeTx":"7ABC613D57AC1889A8C7D18DC9824F09BA58CD89B967CEF34F6E106A8B616195","rule":"R-UNKNOWN,R-NEW-GRANT","version":"decision-v1"}
+{
+  "anchorBlock": "11004748",
+  "anchorTx": "0x33861f8deddc735dd3ea30c33c6776e0e259dcca9910fefc4298589fb6fafe56",
+  "anchoredBy": "0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48",
+  "anchoredByNote": "operator deployer (unified account) \u2014 the production agent key cannot sign EVM txs for its own account (EVIDENCE \u00a711); anchor() is permissionless",
+  "decision": "revoke",
+  "decisionHash": "0xbc8bbd988ffc3b4220a377ec02b8cb6e6a2710a30c50debd148b584bf3d7c432",
+  "decisionId": "dec-bc8bbd988ffc",
+  "decisionLog": "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90",
+  "explorer": "https://explore.qore.network/tx/0x33861f8deddc735dd3ea30c33c6776e0e259dcca9910fefc4298589fb6fafe56",
+  "gasUsed": "73010",
+  "grantee": "qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l",
+  "granteeEvm": "0xfb9b97eb81dc225547ed163835ae99328dc92356",
+  "granter": "qor1ugmn65s053tvesffxtjlwml6s7w2l04vh5sdu4",
+  "msgTypeUrl": "/cosmos.bank.v1beta1.MsgSend",
+  "probe": "round3-2026-11-30",
+  "project": "clawback",
+  "revokeHeight": 11004553,
+  "revokeTx": "7ABC613D57AC1889A8C7D18DC9824F09BA58CD89B967CEF34F6E106A8B616195",
+  "rule": "R-UNKNOWN,R-NEW-GRANT",
+  "version": "decision-v1"
+}

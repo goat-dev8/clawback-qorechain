@@ -518,3 +518,120 @@ guide: `docs/SPENDING_RULES.md`. Prerequisite verified live: neither
 the deployer nor the agent has an abstract account yet, so the chain
 would refuse the message until the owner creates one. The live
 submission is ready-but-unexecuted, pending the owner's decision.
+
+## 12. Third live round — fresh owner, fresh wallet (30 Nov 2026)
+
+Fresh QoreX wallet created in `cft-profile-fresh-clawback2` (rig :9232,
+Muse's own VM Chrome — never the user's). Owner
+`qor1ugmn65s053tvesffxtjlwml6s7w2l04vh5sdu4` (EVM
+`0x646f48309321621A70A561aA1B4427dC04b7f305`). Same production agent
+`qor12gcm3…`. Funding FREE per the user's order of 30 Nov 2026.
+
+| Step | Tx hash | Code | Height |
+|---|---|---|---|
+| Fund fresh wallet 1.0 QOR from team throwaway `pass2-granter` (`qor1vmu9c42a0a5fsdfjpxqgvtjfml6cf5cvwhmzjm`) | `88EEA6FF563D8BFB59F2E08C7C1A03BCD8E35254D24C7541DC1098429079DAE4` | 0 | 11003330 |
+| Lab grant WITHOUT watcher: `SendAuthorization` 0.05 QOR → TEAM stranger `qor1lwde06…`; page outcome "not-revoked" after 2 min | `5CCE2FD997A5A2BB8EF28FC8AEC8C63D9DF529FFA879D8FDE385936DD33795E7` | 0 | 11003661 |
+| Protect me (install): owner grants agent `GenericAuthorization(MsgRevoke)`, exp 2026-12-07T02:40:32.290Z — 11 s in the browser | `C2B4DC66FEFD7328753853D52489BD0752DB843727B031726AD61CFE67070391` | 0 | 11004018 |
+| Watcher first scan revokes the phase-A lab grant (memo `clawback:63ce9a59f5eff694`, decision `dec-888c7c104884`) | `75221FE8E1388741FE9C9C280108BD1D5578D84607F11C393AE41FD5497DB47F` | 0 | 11004037 |
+| Lab re-run grant (B2r) | `912B850B23A5524DEFEFCB72214885465E5D318BBF2526AF1833A4797B0ABEB1` | 0 | 11004296 |
+| Watcher revokes the re-created grant (fixed code; memo `clawback:8b87117ed9db6cfe`, decision `dec-bc8bbd988ffc`) | `7ABC613D57AC1889A8C7D18DC9824F09BA58CD89B967CEF34F6E106A8B616195` | 0 | 11004553 |
+| Final lab grant (in-page run) | `2EB9AA3EDA4A0B173F0BC750CBB449EEA0A409F3FC20576461AA00B37F854126` | 0 | 11005706 |
+| Final lab revoke — the page shows "Revoked." with tx + memo `clawback:936c0d1038de7175` (decision `dec-966176725c38`) | `364A99CEF6EBF38C30B15C24D73A9CFB092553166A5772EA0B7E25571CAE60E2` | 0 | 11005718 |
+
+Notes on the run (honest parts):
+
+- The no-watcher run preceded the install: the round-3 script's connect
+  detection tripped on the persisted connection (the install tab shows
+  `disconnect-wallet` instead of `connect-wallet` once connected), so
+  Protect me ran in the next pass instead. The outcome is the honest
+  fresh-user one either way: the grant stayed live, nothing revoked.
+- **Dedupe bug found live (round 3's real find).** The B2r lab grant
+  (`912B850B…`) was NOT revoked: every 15 s pass decided `revoke`
+  (`R-UNKNOWN`, `R-NEW-GRANT`) and then logged "A revoke for this grant
+  was already submitted earlier; skipping a duplicate" while the grant
+  stayed live. Root cause: `alreadyRevoked` in `src/watch.ts` keyed on
+  `(kind, grantee, msgTypeUrl)` only, with no expiry — a grant
+  re-created after a revoke was indistinguishable from the revoked one.
+  Fix (commit `e56850f`): the dedupe keys on the grant INSTANCE
+  (`kind, grantee, msgTypeUrl, expiration`), decisions record
+  `grantExpiration`, and `firstSeen` tracking uses the same instance
+  key; entries written before the field existed verify unchanged.
+  Regression test `test/watch.test.ts`: `runScanPass` revokes a
+  re-created grant but not the same instance twice. Watcher vitest
+  67/67 after the fix. After restarting with the fix, the watcher
+  revoked the re-created grant (`7ABC613D…`), and the final in-page
+  lab run showed "Revoked." (`364A99CE…`).
+- **DecisionLog anchors — operator, NOT the agent.** The agent key
+  still cannot sign EVM txs for its own account (§11), so the agent's
+  own anchor attempts fail fast as designed. `DecisionLog.anchor()` is
+  permissionless, so the OPERATOR (deployer, unified account
+  `qor1h8zf7…` / `0xB9c49f02…`) anchored both round-3 decisions, and
+  the records say so — `anchoredBy` is the deployer, not the agent:
+  `dec-bc8bbd988ffc` → anchor tx
+  `0x33861f8deddc735dd3ea30c33c6776e0e259dcca9910fefc4298589fb6fafe56`,
+  block 11004748, gas 73,010; `dec-966176725c38` → anchor tx
+  `0x44e8103eae2bffcd9aa72aba0c2b423ba3389e7361af80e64ce5083833179d67`,
+  block 11005748, gas 73,010. `anchored()` reads `true` for both
+  (verified live). Records: `contracts/anchor-round3.json`,
+  `contracts/anchor-round3-final.json`. Script:
+  `packages/watcher/anchor-operator.ts`. This also fixed
+  `windowAdmitsAnchor` (commit `af8c4ce`): an empty `allowedTargets`
+  list is an UNSCOPED window and admits any target — the §8 anchor
+  landed through one — the old code read it as "admits nothing" and
+  blocked the operator anchor even though the deployer held a live
+  unscoped window.
+- **Lab step 3 (stranger spends after the revoke): BLOCKED-as-designed.**
+  The LAB stranger key (`qor1lwde06…`) is lost from disk, so the lab's
+  own step 3 cannot run. Substitute cycle with `pass2-stranger` (key on
+  disk) under the §8b owner `qor178777…` (key on disk; the agent holds
+  `MsgRevoke` from them): plant `76D25627…` (height 11004924, code 0),
+  spend OK `039BD7EA…` (height 11004926, code 0), watcher revoke
+  `13E526B6…` (height 11004931, code 0, memo
+  `clawback:03ad5e5c22821130`), spend refused `C0FD82B6…` (height
+  11004933, code 2, "authorization not found"). Script:
+  `packages/watcher/substitute-cycle.ts`. (Two SDK notes: with fee
+  `"auto"` the simulation itself throws "authorization not found"
+  before any broadcast, so the refusal tx needs an explicit fee; and
+  the SDK throws a `QoreTxError` on the code-2 result, so the script
+  reads the tx hash off the error.) Pasting the substitute refusal
+  hash into the lab page's step 3 returned the error "that spend was
+  executed by `qor1q5j6a…`, not the lab stranger `qor1lwde06…`" — the
+  refusal-binding check (L2 fix) works live on the site.
+- Balances after the round: fresh owner 670,000 uqor; agent 699,628
+  uqor; `pass2-granter` ~36,500 uqor left (nearly drained — it funded
+  the 1.0 QOR). The watcher was stopped after the round; the owner's
+  grants list holds only the agent's own `MsgRevoke`.
+
+### W-2 re-check (C2/C4–C10, checked against the LIVE site 30 Nov 2026)
+
+- **C2 wrong-agent proof — FIXED, verified live.** The install card
+  cites exp 2026-12-06T16:05:28Z from `qor1xcex7…`; the chain confirms
+  that grant belongs to the CURRENT agent `qor12gcm3…` (`MsgRevoke` exp
+  16:05:28Z + `MsgRevokeAllowance` exp 16:05:32Z).
+- **C4 stale funding text — FIXED, verified live.** "Still blocked on
+  funding" is gone; the live end-to-end is described as run live 29
+  Nov with tx `8EB60B65…`. The remaining line about the unrun
+  3×100-QOR setup is accurate (that exact setup was never funded/run).
+- **C5 "one minute" overpromise — FIXED in code** (commit `37b3882`):
+  "About a minute to connect and install", with the lab's 2-minute
+  wait and the separate watcher step stated. **Not yet verified live**
+  — Vercel was still serving the old bundle (`index-DyrVnRZU.js`) at
+  the last check (~03:30 UTC); re-check once the deploy lands.
+- **C6 misleading hero framing — FIXED in code** (`37b3882`): the
+  preview is retitled "a recorded run" and the grant slip itself now
+  carries a RECORDED tag. **Not yet verified live** (same deploy
+  pending).
+- **C7 P0.2 qualifier — RESOLVED BY EVENTS, no fix needed.** Feegrant
+  revoke is a live feature since W-1 (the watcher revokes feegrants,
+  `C184A33E…`); no "not a live feature" qualifier applies any more.
+- **C8 duplicate CTAs — FIXED, verified live.** "Watch my grants" is
+  gone from source and the live fetch (one hero CTA, "Open the app");
+  the footer scope table now states probe D passed.
+- **C9 shatter chip splits — FIXED in code** (`37b3882`): splits on
+  ` · ` into 4 meaningful chips. Was confirmed still broken in a live
+  screenshot before the fix (lone "·" chips). **Not yet verified
+  live** (same deploy pending).
+- **C10 lab step numbering — FIXED, verified live.** Screenshot shows
+  "1. Create the risky test grant", "2. The agent revokes it",
+  "3. The stranger tries…" with single numbering; the earlier
+  duplication was a crawler artifact.
