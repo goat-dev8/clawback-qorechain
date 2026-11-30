@@ -8,7 +8,8 @@ import path from "node:path";
 
 export interface WatcherState {
   lastHeight: number;
-  /** grant key -> first-seen ISO time. Key: `${kind}:${grantee}:${msgTypeUrl}` */
+  /** grant instance key -> first-seen ISO time. Key: `${kind}:${grantee}:${msgTypeUrl}|${expiration}`
+   * (see revokeDedupeKey in watch.ts) — a re-created grant is a new instance. */
   seenGrants: Record<string, string>;
   updatedAt: string;
 }
@@ -27,6 +28,13 @@ export interface DecisionEntry {
   llmPrompt: string | null;
   aiFlagged: boolean;
   txHash: string | null;
+  /** Expiration of the grant INSTANCE this decision was about
+   * (RFC3339, null when the grant has none). Part of the hashed entry.
+   * The revoke-dedupe in watch.ts keys on it, so a grant re-created
+   * after a revoke (new expiry) is a new instance and gets revoked
+   * again. Entries written before this field existed verify unchanged
+   * (the field is simply absent from their stored JSON). */
+  grantExpiration?: string | null;
   /** EVM tx that anchored this decision's hash on DecisionLog, if any.
    * Provenance metadata, NOT part of the hashed entry: the anchor
    * commits to the hash computed BEFORE the anchor tx exists, so the
@@ -65,7 +73,12 @@ export function buildDecisionEntry(
   },
 ): DecisionEntry {
   const ts = input.ts ?? new Date().toISOString();
-  const withoutHash = { ...input, anchorTxHash: input.anchorTxHash ?? null, ts };
+  const withoutHash = {
+    ...input,
+    grantExpiration: input.grantExpiration ?? null,
+    anchorTxHash: input.anchorTxHash ?? null,
+    ts,
+  };
   const hash = hashEntry(withoutHash);
   const id = `dec-${hash.slice(0, 12)}`;
   return { ...withoutHash, id, hash };

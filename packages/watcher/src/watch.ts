@@ -23,6 +23,23 @@ export interface PassReport {
   aiStats: { txsRouted: string; txsFlagged: string; txsRejected: string } | null;
 }
 
+/**
+ * Key identifying one grant INSTANCE for the revoke-dedupe. A grant
+ * re-created after a revoke (same granter/grantee/msg) carries a new
+ * expiration, so it is a different instance and must be revoked again;
+ * the same instance (same expiry, e.g. the grants list lagging one
+ * poll behind a landed revoke) dedupes to the same key. A grant with
+ * no expiration keys on the empty expiry, as before.
+ */
+export function revokeDedupeKey(
+  kind: string,
+  grantee: string,
+  msgTypeUrl: string,
+  expiration?: string | null,
+): string {
+  return `${grantKey(kind, grantee, msgTypeUrl)}|${expiration ?? ""}`;
+}
+
 export async function runScanPass(
   cfg: WatcherConfig,
   store: Store,
@@ -32,13 +49,26 @@ export async function runScanPass(
   const fromHeight = state.lastHeight > 0 ? state.lastHeight + 1 : 0;
   const scan = await scanOnce(cfg, fromHeight, state.seenGrants);
 
-  // Never submit a second revoke for a grant this watcher already revoked
-  // (the grants list can lag one poll behind the revoke landing on chain).
+  // Never submit a second revoke for the SAME grant instance this
+  // watcher already revoked (the grants list can lag one poll behind
+  // the revoke landing on chain). The key includes the grant's
+  // expiration: a grant re-created after a revoke is a NEW instance
+  // (new expiry) and must be revoked again. Before this fix the key
+  // was (kind, grantee, msgTypeUrl) only, so a re-created grant was
+  // skipped forever — found live in round 3 (30 Nov 2026): the lab
+  // grant was re-created after revoke 75221FE8… and every later pass
+  // logged "already submitted earlier; skipping a duplicate" while
+  // the grant stayed live. Past decisions written before
+  // grantExpiration existed carry no expiry, so they never match a
+  // live grant that has one — re-created grants are revoked, and the
+  // one-poll lag guard still holds for grants revoked after this fix.
   const past = await store.loadDecisions();
   const alreadyRevoked = new Set(
     past
       .filter((d) => d.decision === "revoke" && d.txHash)
-      .map((d) => grantKey(d.kind, d.grantee, d.msgTypeUrl)),
+      .map((d) =>
+        revokeDedupeKey(d.kind, d.grantee, d.msgTypeUrl, d.grantExpiration),
+      ),
   );
 
   const decisions: DecisionEntry[] = [];
@@ -47,8 +77,17 @@ export async function runScanPass(
 
   for (const grant of [...scan.grants, ...scan.feegrants]) {
     const key = grantKey(grant.kind, grant.grantee, grant.msgTypeUrl);
-    const firstSeen = state.seenGrants[key] ?? new Date().toISOString();
-    state.seenGrants[key] = firstSeen;
+    // Instance key: same grant re-created after a revoke has a new
+    // expiry, so firstSeen restarts and the revoke-dedupe below treats
+    // it as new. (See the alreadyRevoked comment above.)
+    const instanceKey = revokeDedupeKey(
+      grant.kind,
+      grant.grantee,
+      grant.msgTypeUrl,
+      grant.expiration,
+    );
+    const firstSeen = state.seenGrants[instanceKey] ?? new Date().toISOString();
+    state.seenGrants[instanceKey] = firstSeen;
     const viewed: GrantView = { ...grant, firstSeen };
 
     // The connected agent's own address is passed through so the
@@ -69,10 +108,11 @@ export async function runScanPass(
       llmPrompt: explanation.llmPrompt,
       aiFlagged: grant.aiFlagged === true,
       txHash: null,
+      grantExpiration: grant.expiration ?? null,
     });
 
     if (explanation.evaluation.decision === "revoke" && agent) {
-      if (alreadyRevoked.has(key)) {
+      if (alreadyRevoked.has(instanceKey)) {
         const dup = buildDecisionEntry({
           owner: cfg.owner,
           grantee: grant.grantee,
@@ -87,6 +127,7 @@ export async function runScanPass(
           llmPrompt: explanation.llmPrompt,
           aiFlagged: grant.aiFlagged === true,
           txHash: null,
+          grantExpiration: grant.expiration ?? null,
         });
         await store.appendDecision(dup);
         decisions.push(dup);
