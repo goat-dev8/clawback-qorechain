@@ -252,8 +252,9 @@ export default function Landing() {
                 </ul>
                 <p className="mt-3 text-[14px] leading-relaxed text-white/70">
                   The second live cycle’s revoke (A153118C…, height 10982398) was not anchored
-                  on DecisionLog — the new owner had no EVM twin in use — so the log shows three
-                  anchors, not four.
+                  on DecisionLog — the new owner had no EVM twin in use — so the log shows six
+                  anchors, not seven: the three rotation anchors (30 Nov 2026) are all from the
+                  new agent itself.
                 </p>
               </div>
             </div>
