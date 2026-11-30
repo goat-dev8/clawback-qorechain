@@ -13,6 +13,7 @@ import path from "node:path";
 import { MsgRevoke } from "cosmjs-types/cosmos/authz/v1beta1/tx";
 import { AGENT_ADDRESS } from "@clawback/watcher/dist/config.js";
 import { buildDecisionEntry, Store } from "@clawback/watcher/dist/store.js";
+import { preTxHash } from "../src/tools.js";
 import type { McpConfig } from "../src/config.js";
 import { makeContext, toolListDecisions, toolListGrants, toolRevoke, toolStatus, toolVerifyAnchor, toolVerifyDecision } from "../src/tools.js";
 import type { AgentConnector } from "../src/agent.js";
@@ -40,6 +41,9 @@ function testCfg(dataDir: string): McpConfig {
     dataDir,
     evmRpc: "https://evm-testnet.qore.host",
     decisionLog: "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90",
+    sealRecipient: undefined,
+    labStrangerKeyPath: undefined,
+    watcherMode: "local",
     agentKeyPathResolved: path.join(dataDir, "keys", "agent-unified.json"),
     httpPort: 3001,
   };
@@ -94,6 +98,14 @@ function mockRest(grants: unknown[]) {
     }
     if (u.includes("/cosmos/authz/v1beta1/grants/granter/")) {
       return json({ grants });
+    }
+    if (u.includes("/cosmos/authz/v1beta1/grants/grantee/")) {
+      // Owner discovery: the deployer granted the agent MsgRevoke.
+      return json({
+        grants: [
+          { granter: OWNER, authorization: { msg: "/cosmos.authz.v1beta1.MsgRevoke" } },
+        ],
+      });
     }
     if (u.includes("/cosmos/feegrant/v1beta1/allowance/")) {
       return json({ allowance: null });
@@ -181,6 +193,7 @@ describe("mcp tools (mocked chain)", () => {
     expect(out.decisionsLogged).toBe(1);
     expect(out.decisionLogIntegrity.ok).toBe(true);
     expect(out.liveGrants).toEqual({ authz: 1, feegrant: 0 });
+    expect(out.discoveredOwners).toEqual([OWNER]);
     expect(out.agentKeyConfigured).toBe(false);
   });
 
@@ -321,6 +334,61 @@ describe("mcp tools (mocked chain)", () => {
     expect(out.code).toBe(0);
     expect(out.decisionHashPrefix).toBe(entry.hash.slice(0, 16));
     expect(out.decisionInLocalLog.id).toBe(entry.id);
+  });
+
+  it("verify_anchor resolves a memo carrying the PRE-tx hash prefix", async () => {
+    // The watcher re-hashes the entry with its tx hash, so the memo
+    // holds the pre-tx hash prefix, not the stored hash prefix.
+    const entry = (await store.loadDecisions())[0];
+    const prefix = preTxHash(entry).slice(0, 16);
+    expect(prefix).not.toBe(entry.hash.slice(0, 16));
+    globalThis.fetch = (async (url: string) => {
+      if (String(url).includes("/cosmos/tx/v1beta1/txs/")) {
+        return new Response(
+          JSON.stringify({
+            tx_response: { code: 0, height: "11014795" },
+            tx: {
+              body: {
+                memo: `clawback:${prefix}`,
+                messages: [{ "@type": "/cosmos.authz.v1beta1.MsgExec" }],
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }) as unknown as typeof fetch;
+    const ctx = makeContext(testCfg(dir), noKeyAgent());
+    const out = await toolJson(
+      await toolVerifyAnchor(ctx, { txHash: "61DD9C240BD89C92507C4D0BF0A35928765A2500DEF59E3F9BFE2CD1A5996907" }),
+    );
+    expect(out.ok).toBe(true);
+    expect(out.decisionInLocalLog.id).toBe(entry.id);
+    expect(out.matchedVia).toBe("preTxHash");
+  });
+
+  it("verify_decision matches the memo against the pre-tx hash", async () => {
+    const entry = (await store.loadDecisions())[0];
+    const prefix = preTxHash(entry).slice(0, 16);
+    globalThis.fetch = (async (url: string) => {
+      if (String(url).includes("/cosmos/tx/v1beta1/txs/")) {
+        return new Response(
+          JSON.stringify({
+            tx_response: { code: 0, height: "11014795" },
+            tx: { body: { memo: `clawback:${prefix}`, messages: [] } },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }) as unknown as typeof fetch;
+    const ctx = makeContext(testCfg(dir), noKeyAgent());
+    const out = await toolJson(await toolVerifyDecision(ctx, { decisionId: entry.id }));
+    expect(out.ok).toBe(true);
+    expect(out.hashRecomputes).toBe(true);
+    expect(out.revokeTx.memoMatchesDecisionHash).toBe(true);
+    expect(out.revokeTx.memoMatchesVia).toBe("preTxHash");
   });
 
   it("verify_decision recomputes the stored hash", async () => {

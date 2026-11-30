@@ -25,6 +25,7 @@ import {
   MSG_REVOKE_ALLOWANCE,
 } from "@clawback/watcher/dist/config.js";
 import {
+  discoverOwners,
   getAiStats,
   getJson,
   getLatestHeight,
@@ -45,6 +46,7 @@ import {
 } from "@clawback/watcher/dist/evmAnchor.js";
 import {
   buildDecisionEntry,
+  hashEntry,
   Store,
   type DecisionEntry,
 } from "@clawback/watcher/dist/store.js";
@@ -121,6 +123,35 @@ function grantSummary(g: GrantView, ctx: ToolContext) {
   };
 }
 
+/** The decision hash BEFORE its revoke tx existed. The watcher logs the
+ * entry, submits the revoke with memo `clawback:<first 16 hex of the
+ * pre-tx hash>`, then RE-HASHES the entry with the tx hash included —
+ * so for any decision with a txHash, the memo prefix is the PRE-tx
+ * hash, not the stored hash (README § Evidence, by design). Any memo
+ * or anchor lookup must try the pre-tx hash too. */
+export function preTxHash(entry: DecisionEntry): string {
+  const { hash: _h, id: _i, ...rest } = entry;
+  void _h;
+  void _i;
+  return hashEntry({ ...rest, txHash: null });
+}
+
+function findDecisionByHashPrefix(
+  decisions: DecisionEntry[],
+  prefix: string,
+): { entry: DecisionEntry; matchedVia: "storedHash" | "preTxHash" } | null {
+  const p = prefix.toLowerCase();
+  for (const d of decisions) {
+    if (d.hash.toLowerCase().startsWith(p)) return { entry: d, matchedVia: "storedHash" };
+  }
+  for (const d of decisions) {
+    if (d.txHash && preTxHash(d).toLowerCase().startsWith(p)) {
+      return { entry: d, matchedVia: "preTxHash" };
+    }
+  }
+  return null;
+}
+
 function decisionSummary(d: DecisionEntry) {
   return {
     id: d.id,
@@ -145,11 +176,15 @@ function decisionSummary(d: DecisionEntry) {
 /* ------------------------------------------------------------------ */
 
 export async function toolStatus(ctx: ToolContext) {
-  const [height, state, decisions, aiStats] = await Promise.all([
+  const [height, state, decisions, aiStats, discoveredOwners] = await Promise.all([
     getLatestHeight(ctx.cfg),
     ctx.store.loadState(),
     ctx.store.loadDecisions(),
     getAiStats(ctx.cfg),
+    // Owner discovery (watcher d6c0000): every account that granted the
+    // agent MsgRevoke is an owner the agent is installed on. Best-effort
+    // here — a REST failure must not hide the local status.
+    discoverOwners(ctx.cfg, AGENT_ADDRESS).catch(() => null),
   ]);
   const check = Store.verifyDecisions(decisions);
   const last = decisions[decisions.length - 1] ?? null;
@@ -180,6 +215,7 @@ export async function toolStatus(ctx: ToolContext) {
       revokesSubmitted: revokes.length,
       anchorsSubmitted: anchors.length,
       lastDecision: last ? decisionSummary(last) : null,
+      discoveredOwners,
       aiStats,
       agentKeyConfigured: ctx.agent.keyConfigured,
       agentKeyPath: ctx.agent.keyPath,
@@ -200,6 +236,7 @@ export async function toolStatus(ctx: ToolContext) {
     revokesSubmitted: revokes.length,
     anchorsSubmitted: anchors.length,
     lastDecision: last ? decisionSummary(last) : null,
+    discoveredOwners,
     liveGrants: grants,
     agentGrantExpiries,
     aiStats,
@@ -295,13 +332,20 @@ export async function toolVerifyDecision(
         tx_response?: { code?: number; height?: string; raw_log?: string };
         tx?: { body?: { memo?: string } };
       }>(`${ctx.cfg.rest}/cosmos/tx/v1beta1/txs/${entry.txHash}`);
+      const preHash = entry.txHash ? preTxHash(entry) : null;
+      result.preTxHash = preHash;
       result.revokeTx = {
         hash: entry.txHash,
         code: tx.tx_response?.code,
         height: tx.tx_response?.height,
         memo: tx.tx?.body?.memo ?? null,
+        // The memo commits to the PRE-tx hash (see preTxHash): the
+        // stored hash includes the tx hash, so it can never match.
         memoMatchesDecisionHash:
-          (tx.tx?.body?.memo ?? "").includes(`clawback:${entry.hash.slice(0, 16)}`),
+          (tx.tx?.body?.memo ?? "").includes(
+            `clawback:${(preHash ?? entry.hash).slice(0, 16)}`,
+          ),
+        memoMatchesVia: preHash ? "preTxHash" : "storedHash",
       };
     } catch (err) {
       result.revokeTx = {
@@ -447,9 +491,10 @@ export async function toolVerifyAnchor(ctx: ToolContext, args: { txHash: string 
     };
     if (m) {
       const decisions = await ctx.store.loadDecisions();
-      const entry = decisions.find((d) => d.hash.startsWith(m[1]));
+      const found = findDecisionByHashPrefix(decisions, m[1]);
       out.decisionHashPrefix = m[1];
-      out.decisionInLocalLog = entry ? decisionSummary(entry) : null;
+      out.decisionInLocalLog = found ? decisionSummary(found.entry) : null;
+      out.matchedVia = found?.matchedVia ?? null;
     }
     return ok(out);
   } catch (err) {
@@ -625,7 +670,7 @@ export async function toolRevoke(ctx: ToolContext, args: RevokeArgs) {
 
   // 2. The rules engine decides — same engine, same context as the watcher.
   const state = await ctx.store.loadState();
-  const instanceKey = revokeDedupeKey(kind, grantee, msgTypeUrl, grant.expiration);
+  const instanceKey = revokeDedupeKey(ctx.cfg.owner, kind, grantee, msgTypeUrl, grant.expiration);
   const viewed: GrantView = {
     ...grant,
     firstSeen: state.seenGrants[instanceKey] ?? new Date().toISOString(),
@@ -656,7 +701,7 @@ export async function toolRevoke(ctx: ToolContext, args: RevokeArgs) {
     (d) =>
       d.decision === "revoke" &&
       d.txHash &&
-      revokeDedupeKey(d.kind, d.grantee, d.msgTypeUrl, d.grantExpiration) === instanceKey,
+      revokeDedupeKey(d.owner, d.kind, d.grantee, d.msgTypeUrl, d.grantExpiration) === instanceKey,
   );
   if (already) {
     return fail("already_revoked", {

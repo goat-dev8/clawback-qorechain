@@ -426,3 +426,28 @@ Re-checks every on-chain claim and every live link in this README and fails if a
 | Agent balances / funding state | `RECORDED` at end of round 2 | `docs/EVIDENCE.md` §8b |
 
 Full evidence file: [`docs/EVIDENCE.md`](docs/EVIDENCE.md) (LIVE/RECORDED/ILLUSTRATION tags throughout). Identity brief (colours, type, what Clawback is not): `apps/web/design/IDENTITY_BRIEF.md`.
+
+## MCP server — the watcher as MCP tools
+
+`packages/mcp-server` exposes the live watcher as a real MCP server
+(stdio + Streamable HTTP): `clawback_status`, `clawback_list_grants`,
+`clawback_list_decisions`, `clawback_verify_decision`,
+`clawback_verify_anchor`, `clawback_heartbeat`, `clawback_summary`, and
+`clawback_revoke` — a real on-chain `MsgExec{MsgRevoke}` through the
+agent key, only when the rules say `revoke` (dry-run preview first).
+Every read tool hits the live chain and the live decision log.
+
+```sh
+npx @clawback/mcp-server            # stdio
+npx @clawback/mcp-server --http     # Streamable HTTP on :3001/mcp
+```
+
+Live proof (30 Nov 2026): the tool revoked a 50,000 uqor lab grant to a
+stranger — decision `dec-e116c983149f`, tx
+`EA180C8B18A1A942010199D76E06E13E8367C54D3005DD7C69C35E95E104B931`
+(code 0), anchor
+`0x044d134e591d6a15e7fa61a1fc0eadcb6025c6e13164ec50569b3b674ed55161`
+(`anchoredBy` = the agent). Full client transcript:
+`packages/mcp-server/test/mcp-client-transcript.md`. Honest limits
+(agent funds, no hosted loop in this package, slow cold start) are in
+`packages/mcp-server/README.md`.
