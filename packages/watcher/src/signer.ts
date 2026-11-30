@@ -23,6 +23,7 @@ import {
   msg,
   qorToEvm,
   type BroadcastResult,
+  type PqcKeypair,
   type QoreChainClient,
   type TxClient,
   type UnifiedAccount,
@@ -50,6 +51,12 @@ export interface AgentConnection {
    * Same trust level as the TxClient signer, which already holds this
    * key; never logged, never written anywhere. */
   evmPrivateKey: Uint8Array;
+  /** The agent's canonical ML-DSA-87 keypair (derivePqcCanonical,
+   * address + mnemonic — the same keypair the hybrid signer uses for
+   * Cosmos txs). The watcher signs DecisionLogV2 anchors locally with
+   * this key (evmAnchor.ts); the mnemonic itself never leaves the key
+   * file, and the secret key is never logged or written anywhere. */
+  pqcKeypair: PqcKeypair;
 }
 
 export function expiryTimestamp(daysFromNow: number): Timestamp {
@@ -89,6 +96,7 @@ export async function connectKey(
       agentAddress: address,
       evmAddress: qorToEvm(address),
       evmPrivateKey: privateKeyBytes,
+      pqcKeypair,
     };
   }
   const account = await deriveNativeAccount(key.mnemonic);
@@ -106,6 +114,7 @@ export async function connectKey(
     agentAddress: account.address,
     evmAddress: qorToEvm(account.address),
     evmPrivateKey: account.privateKey,
+    pqcKeypair,
   };
 }
 

@@ -1,14 +1,14 @@
 {
   "address": "0x53EBdEe08096D256ce37C62442fc35C976F68691",
   "chain": "QoreChain Diana Testnet (chainId 9800)",
-  "challengeNonceNote": "challengeContradiction() verifies the contradiction signature but does NOT consume agentNonce (it only requires contraNonce > anchor nonce and marks contradictionUsed). agentNonce stayed 3 after the challenge — expected. The contradiction signature (nonce 3) could still be submitted as an anchor for its own hash (a different, agent-signed decision); that is authorized by the agent's own signature, not a replay hole.",
+  "challengeNonceNote": "challengeContradiction() verifies the contradiction signature but does NOT consume agentNonce (it only requires contraNonce > anchor nonce and marks contradictionUsed). agentNonce stayed 3 after the challenge \u2014 expected. The contradiction signature (nonce 3) could still be submitted as an anchor for its own hash (a different, agent-signed decision); that is authorized by the agent's own signature, not a replay hole.",
   "contract": "DecisionLogV2",
-  "deployMethod": "VM Chrome :9227 MetaMask (deployer 0xB9c49f02...), deploy page scripts/v2-browser-deploy-local.html served from http://127.0.0.1:8002 (local ethers UMD — the jsdelivr CDN does not load in VM Chrome). MetaMask approvals via raw CDP + trusted mouse clicks (Playwright evaluate is blocked by LavaMoat on MetaMask pages). No env seed used or read; no local signer. Rig-lock held by the v5 coordinator for the deploy phase.",
+  "deployMethod": "VM Chrome :9227 MetaMask (deployer 0xB9c49f02...), deploy page scripts/v2-browser-deploy-local.html served from http://127.0.0.1:8002 (local ethers UMD \u2014 the jsdelivr CDN does not load in VM Chrome). MetaMask approvals via raw CDP + trusted mouse clicks (Playwright evaluate is blocked by LavaMoat on MetaMask pages). No env seed used or read; no local signer. Rig-lock held by the v5 coordinator for the deploy phase.",
   "deployed": {
     "agent": "0x7a69502382a0288041e1c1584faefb4ce2a1cc3d",
     "artifactSha256Raw": "351166f41375233e224a83f25388eec648d89629785eeecba17b272c4e54da64",
     "block": 11017665,
-    "byteIdenticalNote": "The deploy page's check compared the on-chain code against the RAW artifact hash (immutable slots zeroed) and reported NO — a false alarm. The only immutable is `owner` (agent is a storage variable, set in the constructor). Patching the owner immutable (2 refs, offsets 5279/6416) into the artifact's deployedBytecode reproduces the on-chain sha256 exactly (44f0faa9...). The deploy IS byte-identical to the compiled artifact.",
+    "byteIdenticalNote": "The deploy page's check compared the on-chain code against the RAW artifact hash (immutable slots zeroed) and reported NO \u2014 a false alarm. The only immutable is `owner` (agent is a storage variable, set in the constructor). Patching the owner immutable (2 refs, offsets 5279/6416) into the artifact's deployedBytecode reproduces the on-chain sha256 exactly (44f0faa9...). The deploy IS byte-identical to the compiled artifact.",
     "codeBytes": 16492,
     "codeSha256OnChain": "44f0faa94f49ad7a0ec030e7236df059d67a983416da1798529818f4f01249cc",
     "deployer": "0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48",
@@ -34,9 +34,9 @@
     {
       "block": 11017780,
       "gasUsed": 750000,
-      "note": "Reused anchor1's decisionHash, so the eth_call reverted AlreadyAnchored (0xa0094ce3) — the refusal is proven on chain, but the REASON is confounded: it does not isolate the bad-signature gate. See the clean bad-fresh test below for the isolated proof.",
+      "note": "Reused anchor1's decisionHash, so the eth_call reverted AlreadyAnchored (0xa0094ce3) \u2014 the refusal is proven on chain, but the REASON is confounded: it does not isolate the bad-signature gate. See the clean bad-fresh test below for the isolated proof.",
       "status": 0,
-      "step": "anchor-bad (first attempt — CONFOUNDED)",
+      "step": "anchor-bad (first attempt \u2014 CONFOUNDED)",
       "tx": "0xddebeec6b6aa643c28a5010e12eb96c012777665edd8f282d833579691978983"
     },
     {
@@ -54,7 +54,7 @@
       "gasUsed": 591200,
       "nonce": 1,
       "result": "anchored=true status=1 (LIVE) reputation=90",
-      "settle": "DONE — settle tx 0x39c7d1c2ee5fba28a65bcfb534001b4683b43903ec540eb476fd3886a320b978, block 11019174, status 1, gas 43739; anchor2 status 3 (SETTLED), reputation 80 -> 81",
+      "settle": "DONE \u2014 settle tx 0x39c7d1c2ee5fba28a65bcfb534001b4683b43903ec540eb476fd3886a320b978, block 11019174, status 1, gas 43739; anchor2 status 3 (SETTLED), reputation 80 -> 81",
       "settleEligibleAfterBlock": 11019155,
       "status": 1,
       "step": "anchor2 (good)",
@@ -92,7 +92,7 @@
       "ethCallRevert": "BadAgentSignature (0x8ab00260)",
       "gasUsed": 750000,
       "nonce": 3,
-      "result": "On-chain receipt status 0; fresh hash stays unanchored; agentNonce stays 3. The PQ gate refuses a wrong-message signature on a fresh hash — the isolated proof the first anchor-bad test could not give. Proof file: scripts/v2-bad-fresh.json",
+      "result": "On-chain receipt status 0; fresh hash stays unanchored; agentNonce stays 3. The PQ gate refuses a wrong-message signature on a fresh hash \u2014 the isolated proof the first anchor-bad test could not give. Proof file: scripts/v2-bad-fresh.json",
       "signedForHash": "0x13d2e2a33042ad67e1ed6b9b97d066044a40ee590affe938ea98c5519f26befe",
       "status": 0,
       "step": "bad-fresh (CLEAN bad-signature test)",
@@ -105,6 +105,22 @@
       "status": 1,
       "step": "settle anchor2 (Phase C)",
       "tx": "0x39c7d1c2ee5fba28a65bcfb534001b4683b43903ec540eb476fd3886a320b978"
+    },
+    {
+      "block": 11019584,
+      "decision": 1,
+      "decisionHash": "0x78364db8456cff90c2a6c148ace055866209c1d96c05d1b5ce785dd880bff342",
+      "gasUsed": 591250,
+      "nonce": 3,
+      "result": "anchored=true status=1 (LIVE) reputation=81 challengeDeadline=11020584",
+      "status": 1,
+      "step": "watcher-v2 (first anchor from the watcher itself via the v2 path)",
+      "tx": "0xabc56f848bcca0508d84b927d108068edd3bc558f00e9b558b873cf003ae9cd9",
+      "windowOpenTx": "B319DC6B881706B4668BDC1CB9A82240865100506C8983CE599C80F39A6FA0C9",
+      "windowOpenHeight": 11019581,
+      "windowOpenFeeUqor": 80000,
+      "anchorFeeUqor": 66516,
+      "note": "Synthetic test decision (documented as such): the watcher signed locally with the agent's canonical PQC key, pre-checked verifyAnchor (true,true,true), and submitted from the agent's own DecisionLogV2-only window. anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d. Verified independently by eth_call + receipt."
     }
   ],
   "previousDeployment": {
@@ -127,27 +143,30 @@
       "challengeOwner": 5266,
       "deploy": 414392,
       "window2Fee": 45000,
-      "settle": 4921
+      "settle": 4921,
+      "watcherV2WindowOpen": 80000,
+      "watcherV2Anchor": 66516
     },
-    "deployerBalanceAfter": "4210061562 uqor (4,210.061562 QOR) — includes the separate 2 QOR agent funding (2,060,000 uqor incl. 0.06 QOR fee, tx 77E08FAD…)",
+    "deployerBalanceAfter": "4210061562 uqor (4,210.061562 QOR) \u2014 includes the separate 2 QOR agent funding (2,060,000 uqor incl. 0.06 QOR fee, tx 77E08FAD\u2026)",
     "deployerBalanceBefore": "4213005250 uqor (4,213.00525 QOR, after the morning relayer round)",
     "deployerQor": 0.884,
     "deployerUqor": 883689,
-    "note": "Window VALUE consumed (quota, not spend): window-1 957,773/1,200,000; window-2 390,252/1,200,000 at last check. Window quota charges gasLimit x gasPrice per tx (the max fee), not gasUsed."
+    "note": "Window VALUE consumed (quota, not spend): window-1 957,773/1,200,000; window-2 390,252/1,200,000 at last check. Watcher-v2 run (30 Nov 2026): window-open fee 80,000 uqor (tx B319DC6B..., height 11019581) + anchor fee 66,516 uqor (591,250 gas x 112.5 gwei) = 146,516 uqor from the agent's balance. Agent balance 1,871,814 -> 1,597,085 uqor across the run window; the remaining ~128,213 uqor moved concurrently (the hosted watcher on main/v1 opened a fresh v1 window at height 11019589 after the v2 anchor) and is not attributable to this run's two txs \u2014 the LCD tx-search endpoint returns code 13, so the concurrent txs could not be enumerated."
   },
   "stateAtLastCheck": {
-    "agentNonce": 3,
+    "agentNonce": 4,
     "anchor1Status": 2,
     "anchor2Status": 3,
     "anchor3Status": 2,
-    "head": 11019185,
+    "watcherAnchorStatus": 1,
+    "head": 11019600,
     "reputation": 81
   },
   "stillOpen": [
-    "Production switch (MIGRATION_V2.md): watcher signature plumbing + DECISION_LOG_DEFAULT one-line change + switch checklist + rollback. NOT switched yet — v1 DecisionLog (0xdd957e...) is still the production log.",
-    "Merge decisionlog-v2 into main after a fresh independent re-judge of the v2 story."
+    "Merge decisionlog-v2 into main after a fresh independent re-judge of the v2 story. The production switch itself is DONE on this branch (watcher + config + frontend + verify-readme + live watcher anchor, 30 Nov 2026).",
+    "Hosted watcher (Render, D5): redeploy with the merged code after the merge \u2014 it still runs main/v1 and opened a fresh v1-scoped window at height 11019589 after the v2 anchor landed, so until redeployed it keeps anchoring heartbeats to v1."
   ],
-  "verifyAnchorNote": "verifyAnchor() requires nonce == agentNonce (current), so before its turn an anchor reports (false,false,false) — anchor2/anchor3 'WARNING: does NOT verify' in the page log before anchor1 lands is EXPECTED, not a defect. After each anchor lands, the next nonce verifies. The page log shows exactly this sequence.",
+  "verifyAnchorNote": "verifyAnchor() requires nonce == agentNonce (current), so before its turn an anchor reports (false,false,false) \u2014 anchor2/anchor3 'WARNING: does NOT verify' in the page log before anchor1 lands is EXPECTED, not a defect. After each anchor lands, the next nonce verifies. The page log shows exactly this sequence.",
   "windows": [
     {
       "block": 11016378,

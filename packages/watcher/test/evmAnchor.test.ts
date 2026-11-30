@@ -8,10 +8,14 @@ import {
   AGENT_WINDOW_BLOCKS,
   AGENT_WINDOW_MAX_TXS,
   AGENT_WINDOW_MAX_VALUE_UQOR,
+  ANCHOR_STATUS_LABELS,
   ANCHOR_WINDOW_RESERVE_UQOR,
   DECISION_LOG_ABI,
   buildAnchorCalldata,
+  decisionMessage,
   decisionToUint8,
+  signDecision,
+  signedDecisionMessage,
   windowAdmitsAnchor,
   type AgentWindowState,
 } from "../src/evmAnchor.js";
@@ -62,32 +66,135 @@ describe("decision bytes", () => {
   });
 });
 
+describe("canonical decision message (DecisionLogV2.decisionMessage)", () => {
+  it("is byte-exact with the contract (same string as the forge test pins)", () => {
+    expect(
+      decisionMessage(
+        "0x1111111111111111111111111111111111111111",
+        "0x7a69502382a0288041e1c1584faefb4ce2a1cc3d",
+        "0x758bb2b00125f8f6919cc704ebd0320ed53135c2e3585e8b0258b11c55d72f24",
+        "0xb9c49f02fbcfad4390a255f5647410e2e38d0d48",
+        "0x1111111111111111111111111111111111111111",
+        "/cosmos.authz.v1beta1.MsgRevoke",
+        1,
+        0,
+      ),
+    ).toBe(
+      "clawback:decision-v2|9800|0x1111111111111111111111111111111111111111|0x7a69502382a0288041e1c1584faefb4ce2a1cc3d|0x758bb2b00125f8f6919cc704ebd0320ed53135c2e3585e8b0258b11c55d72f24|0xb9c49f02fbcfad4390a255f5647410e2e38d0d48|0x1111111111111111111111111111111111111111|/cosmos.authz.v1beta1.MsgRevoke|1|0",
+    );
+  });
+
+  it("lowercases addresses/hashes and binds the nonce", () => {
+    const a = decisionMessage(
+      "0x53EBDEE08096D256CE37C62442FC35C976F68691",
+      "0x7A69502382A0288041E1C1584FAEFB4CE2A1CC3D",
+      "0x758BB2B00125F8F6919CC704EBD0320ED53135C2E3585E8B0258B11C55D72F24",
+      "0xB9C49F02FBCFAD4390A255F5647410E2E38D0D48",
+      "0x1111111111111111111111111111111111111111",
+      "/cosmos.authz.v1beta1.MsgRevoke",
+      1,
+      3,
+    );
+    expect(a).toContain("|9800|0x53ebdee08096d256ce37c62442fc35c976f68691|");
+    expect(a.endsWith("|1|3")).toBe(true);
+    expect(a).not.toBe(
+      decisionMessage(
+        "0x53ebdee08096d256ce37c62442fc35c976f68691",
+        "0x7a69502382a0288041e1c1584faefb4ce2a1cc3d",
+        "0x758bb2b00125f8f6919cc704ebd0320ed53135c2e3585e8b0258b11c55d72f24",
+        "0xb9c49f02fbcfad4390a255f5647410e2e38d0d48",
+        "0x1111111111111111111111111111111111111111",
+        "/cosmos.authz.v1beta1.MsgRevoke",
+        1,
+        4,
+      ),
+    );
+  });
+
+  it("signDecision signs PREFIX + canonical (4,627-byte ML-DSA-87) and verifies off chain", async () => {
+    const { derivePqcCanonical, generateMnemonic, pqcVerify } = await import("@qorechain/sdk");
+    const mnemonic = generateMnemonic();
+    const kp = derivePqcCanonical("qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l", mnemonic);
+    const contract = "0x53ebdee08096d256ce37c62442fc35c976f68691";
+    const agent = "0x7a69502382a0288041e1c1584faefb4ce2a1cc3d";
+    const hash = "0x758bb2b00125f8f6919cc704ebd0320ed53135c2e3585e8b0258b11c55d72f24";
+    const sig = signDecision(
+      kp.secretKey,
+      contract,
+      agent,
+      hash,
+      "0xb9c49f02fbcfad4390a255f5647410e2e38d0d48",
+      "0x1111111111111111111111111111111111111111",
+      "/cosmos.authz.v1beta1.MsgRevoke",
+      1,
+      3n,
+    );
+    expect(sig.length).toBe(2 + 4627 * 2);
+    const signed = signedDecisionMessage(
+      contract,
+      agent,
+      hash,
+      "0xb9c49f02fbcfad4390a255f5647410e2e38d0d48",
+      "0x1111111111111111111111111111111111111111",
+      "/cosmos.authz.v1beta1.MsgRevoke",
+      1,
+      3n,
+    );
+    expect(new TextDecoder().decode(signed).startsWith("qorechain-msg-v1|qorechain-diana|clawback:decision-v2|")).toBe(true);
+    expect(pqcVerify(kp.publicKey, signed, new Uint8Array(Buffer.from(sig.slice(2), "hex")))).toBe(true);
+    const tampered = new Uint8Array(signed);
+    tampered[tampered.length - 1] ^= 1;
+    expect(pqcVerify(kp.publicKey, tampered, new Uint8Array(Buffer.from(sig.slice(2), "hex")))).toBe(false);
+  });
+
+  it("anchor status labels cover the v2 lifecycle", () => {
+    expect(ANCHOR_STATUS_LABELS).toEqual({ 0: "NONE", 1: "LIVE", 2: "CHALLENGED", 3: "SETTLED" });
+  });
+});
+
 describe("anchor calldata", () => {
-  it("encodes anchor() and round-trips through the ABI", () => {
+  const AGENT_EVM = "0x7a69502382a0288041e1c1584faefb4ce2a1cc3d";
+  const DUMMY_SIG = `0x${"ab".repeat(4627)}` as `0x${string}`;
+
+  it("encodes anchor() and round-trips through the v2 ABI", () => {
     const entry = testEntry();
-    const data = buildAnchorCalldata(entry);
+    const data = buildAnchorCalldata(entry, AGENT_EVM, 3n, DUMMY_SIG);
     expect(data.startsWith("0x")).toBe(true);
     const decoded = decodeFunctionData({ abi: DECISION_LOG_ABI, data });
     expect(decoded.functionName).toBe("anchor");
     const args = decoded.args as readonly unknown[];
-    expect(args[0]).toBe(`0x${entry.hash}`);
+    expect((args[0] as string).toLowerCase()).toBe(AGENT_EVM.toLowerCase());
+    expect(args[1]).toBe(`0x${entry.hash}`);
     // owner/grantee are the qor1 addresses converted to 0x
-    expect(typeof args[1]).toBe("string");
     expect(typeof args[2]).toBe("string");
-    expect((args[1] as string).toLowerCase()).not.toBe((args[2] as string).toLowerCase());
-    expect(args[3]).toBe("/cosmos.bank.v1beta1.MsgSend");
-    expect(args[4]).toBe(1);
+    expect(typeof args[3]).toBe("string");
+    expect((args[2] as string).toLowerCase()).not.toBe((args[3] as string).toLowerCase());
+    expect(args[4]).toBe("/cosmos.bank.v1beta1.MsgSend");
+    expect(args[5]).toBe(1);
+    expect(args[6]).toBe(3n);
+    expect(args[7]).toBe(DUMMY_SIG);
   });
 
   it("is deterministic for the same entry", () => {
     const entry = testEntry();
-    expect(buildAnchorCalldata(entry)).toBe(buildAnchorCalldata(entry));
+    expect(buildAnchorCalldata(entry, AGENT_EVM, 3n, DUMMY_SIG)).toBe(
+      buildAnchorCalldata(entry, AGENT_EVM, 3n, DUMMY_SIG),
+    );
   });
 
   it("changes when the decision hash changes", () => {
     const a = testEntry();
     const b = buildDecisionEntry({ ...a, txHash: "deadbeef" } as never);
-    expect(buildAnchorCalldata(a)).not.toBe(buildAnchorCalldata(b));
+    expect(buildAnchorCalldata(a, AGENT_EVM, 3n, DUMMY_SIG)).not.toBe(
+      buildAnchorCalldata(b, AGENT_EVM, 3n, DUMMY_SIG),
+    );
+  });
+
+  it("changes when the nonce changes (replay binding)", () => {
+    const entry = testEntry();
+    expect(buildAnchorCalldata(entry, AGENT_EVM, 3n, DUMMY_SIG)).not.toBe(
+      buildAnchorCalldata(entry, AGENT_EVM, 4n, DUMMY_SIG),
+    );
   });
 });
 

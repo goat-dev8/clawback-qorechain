@@ -40,10 +40,14 @@ export interface WatcherConfig {
 
 export const CHAIN_ID = "qorechain-diana";
 export const EVM_CHAIN_ID = 9800;export const EVM_RPC_DEFAULT = "https://evm-testnet.qore.host";
-/** DecisionLog (Diana EVM, chain 9800) — anchors decision hashes.
- * Deployed 29 Nov 2026; see docs/EVIDENCE.md §2. The agent's EVM
- * window admits ONLY this target (evmAnchor.ts). */
-export const DECISION_LOG_DEFAULT = "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90";
+/** DecisionLogV2 (Diana EVM, chain 9800) — anchors decision hashes.
+ * Deployed 30 Nov 2026 (tx 0x55b8acdcebf0255ba46b4100b92b842dd0ea1f941c0e07ebe8fc70a07fb775c8,
+ * block 11017665, 16,492 bytes, byte-identical); PQ-gated anchors +
+ * challenges + reputation, see docs/DECISION_LOG_V2.md. Production
+ * switch 30 Nov 2026 (docs/MIGRATION_V2.md): was v1 0xdd957eBb73FDE0697b1fAad938b777A3dab56b90,
+ * which stays live as history. The agent's EVM window admits ONLY
+ * this target (evmAnchor.ts). */
+export const DECISION_LOG_DEFAULT = "0x53EBdEe08096D256ce37C62442fc35C976F68691";
 export const REST_DEFAULT = "https://api-testnet.qore.host";
 export const MSG_REVOKE = "/cosmos.authz.v1beta1.MsgRevoke";
 export const MSG_GRANT = "/cosmos.authz.v1beta1.MsgGrant";

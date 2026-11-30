@@ -1,10 +1,11 @@
-# DecisionLogV2 migration package (READY — do NOT apply yet)
+# DecisionLogV2 migration package (APPLIED on this branch, 30 Nov 2026)
 
-**Status:** prepared, NOT applied. The v1 contract
-(`0xdd957eBb73FDE0697b1fAad938b777A3dab56b90`) stays production until
-the coordinator says switch. A gap-filling agent is redeploying in
-this repo right now — this package is a branch/commit to merge when
-the v2 live tests pass, not a change to make mid-flight.
+**Status:** applied on branch `decisionlog-v2` — the watcher, the
+config, the frontend and `verify-readme` now point at v2, and the
+watcher itself anchored nonce 3 live (tx `0xabc56f84…`, block
+11019584). The v1 contract (`0xdd957eBb73FDE0697b1fAad938b777A3dab56b90`)
+stays live as history. Merge into main is the coordinator's call,
+after a fresh independent re-judge.
 
 **Branch:** `decisionlog-v2` (this work). **New contract address:**
 _TBD — filled by the browser deploy run into
@@ -14,10 +15,10 @@ _TBD — filled by the browser deploy run into
 
 | File | Change | Touched here? |
 |---|---|---|
-| `packages/watcher/src/config.ts` | `DECISION_LOG_DEFAULT`: v1 → v2 address | **NO — apply at switch** |
-| `packages/watcher/src/evmAnchor.ts` | `anchor()` calldata: new 8-arg PQ-gated call + signature plumbing (see §2) | **NO — apply at switch** |
-| `apps/web/src/lib/*` (config/data) | DecisionLog address + new reads (`anchorStatus`, `reputation`, `challengeDeadline`) | **NO — apply at switch** |
-| `scripts/verify-readme.mjs` | v2 proofs (deploy tx, anchor txs, challenge txs, settle tx) | **NO — apply at switch** |
+| `packages/watcher/src/config.ts` | `DECISION_LOG_DEFAULT`: v1 → v2 address | **YES — applied 30 Nov 2026** |
+| `packages/watcher/src/evmAnchor.ts` | `anchor()` calldata: new 8-arg PQ-gated call + signature plumbing (see §2) | **YES — applied 30 Nov 2026** |
+| `apps/web/src/lib/*` (config/data) | DecisionLog address + new reads (`anchorStatus`, `reputation`, `challengeDeadline`) | **YES — applied 30 Nov 2026** |
+| `scripts/verify-readme.mjs` | v2 proofs (deploy tx, anchor txs, challenge txs, settle tx) | **YES — applied 30 Nov 2026** |
 | `contracts/DecisionLog.sol` (v1) | untouched, stays live as history | — |
 | Everything in this package | new files only (`DecisionLogV2.sol`, tests, scripts, docs) | YES — on this branch |
 
@@ -70,18 +71,26 @@ grants, and windows are all the same.
 
 ## 4. Switch checklist (coordinator)
 
-- [ ] v2 deployed + byte-identical (16,492 bytes, sha256 `351166f4…`)
-- [ ] Live tests green: anchor-good, anchor-bad (revert receipt),
+- [x] v2 deployed + byte-identical (16,492 bytes, sha256 `351166f4…`)
+- [x] Live tests green: anchor-good, anchor-bad (revert receipt),
       owner-veto challenge (rep 100→90), contradiction challenge
       (rep 90→80), settle (rep 80→81) — all tx hashes recorded in
       `contracts/deployment-v2.json` + README evidence
-- [ ] `contracts/deployment-v2.json` filled with the real address
-- [ ] Apply §2 + §3, run watcher vitest + `forge test` + `verify-readme`
+- [x] `contracts/deployment-v2.json` filled with the real address
+- [x] Apply §2 + §3, run watcher vitest + `forge test` + `verify-readme`
+      (watcher vitest 90/90, forge 61/61, verify-readme 126/126 — all
+      green 30 Nov 2026), plus the watcher itself anchored nonce 3
+      live on v2 (tx `0xabc56f84…`, block 11019584, status LIVE)
 - [ ] Redeploy the site; verify the live bundle + proof log show v2
+      (Vercel auto-deploys on push — verify the preview/production
+      bundle after the merge)
 - [ ] Grants: v2 needs NO new grants (the contract holds no funds
       and grants no permissions). The agent's existing revoke grants
       (expiry 2026-12-07T06:49:08Z) are unaffected — re-grant separately
       before expiry regardless of this migration.
+- [ ] Hosted watcher (Render, D5): redeploy with the merged code
+      after the merge — it still runs main/v1 (fresh v1 window at
+      height 11019589) until redeployed.
 
 ## 5. Rollback
 

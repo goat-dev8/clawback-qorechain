@@ -276,12 +276,14 @@ async function main(): Promise<void> {
   }
 
   if (cmd === "anchor-test") {
-    // Live proof of proposal A: the agent opens its OWN scoped EVM window
-    // (DecisionLog only) and anchors a real, logged decision hash through
-    // it. The decision is a labelled test entry — it evaluates no live
-    // grant, so the test has no side effects on real grants. The hash is
-    // real (SHA-256 of the logged entry) and the anchor is real (agent
-    // EVM tx through its own window, verified by anchoredBy read-back).
+    // Live proof of DecisionLogV2 anchoring: the agent opens its OWN
+    // scoped EVM window (DecisionLogV2 only), signs the decision
+    // locally with its PQC key, pre-checks verifyAnchor, and anchors a
+    // real, logged decision hash through it. The decision is a labelled
+    // test entry — it evaluates no live grant, so the test has no side
+    // effects on real grants. The hash is real (SHA-256 of the logged
+    // entry) and the anchor is real (agent-signed, agent-submitted EVM
+    // tx through its own window, verified by anchoredBy read-back).
     if (!owner) {
       console.error("Missing owner address: pass --owner <qor1...> or set CLAWBACK_OWNER.");
       process.exitCode = 2;
@@ -340,7 +342,9 @@ async function main(): Promise<void> {
       console.log(`ANCHORED: decision ${entry.hash.slice(0, 16)}…`);
       if (res.openTxHash) console.log(`  window opened tx: ${res.openTxHash}`);
       console.log(`  anchor tx: ${res.txHash} (block ${res.blockNumber}, gas ${res.gasUsed})`);
+      console.log(`  nonce: ${res.nonce} (agentNonce on chain is now ${res.nonce + 1n})`);
       console.log(`  anchoredBy: ${res.anchoredBy}`);
+      console.log(`  anchorStatus: ${res.anchorStatus} (1 LIVE) · reputation: ${res.reputation}`);
       console.log(`  verify: cast call ${cfg.decisionLog} "anchored(bytes32)" 0x${entry.hash} --rpc-url ${cfg.evmRpc}`);
     } catch (err) {
       await store.appendDecision(entry);

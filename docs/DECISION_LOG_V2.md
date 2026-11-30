@@ -148,11 +148,16 @@ nonce comes due. Deployer spend for the whole v2 sequence: 0.879 QOR
 
 ### Still to run
 
-The production switch (`docs/MIGRATION_V2.md`) and the merge into main
-— after a fresh independent re-judge of the v2 story. All from the
-deployer via MetaMask; all gas paid by the deployer. Live-test
-sequence is complete: deploy + 3 anchors + 2 challenges + clean
-bad-sig proof + settle, all on chain (see `contracts/deployment-v2.json`).
+The merge into main — after a fresh independent re-judge of the v2
+story. The production switch itself is DONE on branch
+`decisionlog-v2` (30 Nov 2026): the watcher signs + anchors via the
+v2 path (`packages/watcher/src/evmAnchor.ts`), `DECISION_LOG_DEFAULT`
+and the frontend point at v2, `verify-readme` asserts the v2 proofs
+(126 checks green), and the watcher itself anchored nonce 3 live
+(tx `0xabc56f84…`, block 11019584, status LIVE, rep 81). After the
+merge, the hosted watcher (Render, D5) must be redeployed with the
+merged code — it still runs main/v1 and opened a fresh v1-scoped
+window at height 11019589 after the v2 anchor landed.
 
 ## 4. Deploy + live tests (browser handoff)
 
