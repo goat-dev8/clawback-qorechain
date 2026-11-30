@@ -26,6 +26,11 @@ const PROXY_ROUTES = [
   { prefix: '/api/qore/', target: 'https://api-testnet.qore.host' },
   // No trailing slash: the RPC root is posted to bare '/api/qore-evm'.
   { prefix: '/api/qore-evm', target: 'https://evm-testnet.qore.host' },
+  // CometBFT tx_search (the Attack Lab + dashboard lab read the
+  // stranger's / agent's txs through it). Production already rewrites
+  // /api/qore-rpc/* in vercel.json; without this the lab's tx_search
+  // fails in local dev while the dashboard silently shows "not-revoked".
+  { prefix: '/api/qore-rpc/', target: 'https://rpc-testnet.qore.host' },
 ] as const;
 
 function qoreProxy(): Plugin {

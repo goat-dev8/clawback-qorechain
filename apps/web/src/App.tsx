@@ -7,6 +7,7 @@ import Landing from './pages/Landing';
 // Route-split: the dashboard (and its grants/data code) is only fetched when
 // the user opens /app, so the landing bundle stays lean.
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const AttackLab = lazy(() => import('./pages/AttackLab'));
 
 /** Pro-max focus-on-route-change: when the route changes, move focus to
     the new page's main landmark. Skipped on first load and for in-page
@@ -53,6 +54,7 @@ export default function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/about" element={<Navigate to="/" replace />} />
             <Route path="/app" element={<Dashboard />} />
+            <Route path="/lab" element={<AttackLab />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
