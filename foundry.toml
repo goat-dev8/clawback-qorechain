@@ -3,3 +3,8 @@ src = "contracts"
 out = "contracts/out"
 libs = ["contracts/lib"]
 test = "contracts/test"
+# The v2 suite shells out (--ffi) to packages/watcher/test/helpers/pqc.mjs,
+# which imports @qorechain/pqc from packages/watcher/node_modules — run
+# `npm ci` in packages/watcher first (CI does this; same pattern as the
+# Tillmark checkout's --ffi helper).
+ffi = true

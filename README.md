@@ -125,6 +125,27 @@ Every hash below is the full hash. Every link goes to the explorer or the API it
 | Code | 1,679 bytes, SHA-256 `1cec59740ef9265bba1c301225c6b5e50a74b306f11f52fa1cce7bacc357eff0` — **byte-identical to the freshly compiled artifact** (`LIVE`, `cast` + `eth_getCode`) |
 | Source pinned to | `contracts/DecisionLog.sol` with the `anchoredBy` attribution fix; previous deployment `0xc092e988f05e5edafc7b8daac95034b61805179f` (block 10946015, pre-audit source) is superseded — its anchors remain valid history on that address. Full record: `contracts/deployment.json` |
 
+### DecisionLogV2 — production switch (30 Nov 2026)
+
+The v1 anchor was permissionless and first-write-wins (see the table in [How it works](#how-it-works)): a front-runner could anchor a hash first with wrong metadata. **DecisionLogV2 closes that hole by construction** — an anchor lands only with a valid ML-DSA-87 signature from the agent's own post-quantum key, verified on chain through the `pqcVerify` precompile, and anyone may submit the transaction (relayer model: the submitter pays gas, the agent's signature does the trusting; `anchoredBy` is the signer, never `msg.sender`). Every anchor lives in a 1000-block challenge window: an owner veto or a self-contradiction (a later agent-signed decision for the same grant with a different verdict and a higher nonce) marks it `CHALLENGED` and docks reputation by 10; an anchor that survives settles for +1. Full design + live evidence: `docs/DECISION_LOG_V2.md`, `contracts/deployment-v2.json`. The watcher switched to v2 in `packages/watcher/src/evmAnchor.ts` (signs locally with the agent's canonical PQC key, reads `agentNonce` from chain, pre-checks `verifyAnchor` before sending) and the site reads v2 live — the v1 contract above stays live as history.
+
+| Field | Value |
+|---|---|
+| Contract | `DecisionLogV2` (`contracts/DecisionLogV2.sol`) |
+| Address | [`0x53EBdEe08096D256ce37C62442fc35C976F68691`](https://explore.qore.network/address/0x53EBdEe08096D256ce37C62442fc35C976F68691?network=testnet) |
+| Deploy tx | [`0x55b8acdcebf0255ba46b4100b92b842dd0ea1f941c0e07ebe8fc70a07fb775c8`](https://explore.qore.network/tx/0x55b8acdcebf0255ba46b4100b92b842dd0ea1f941c0e07ebe8fc70a07fb775c8) |
+| Deploy block | 11017665 · receipt `status 1`, gas used 3,683,487 (`LIVE`) |
+| Code | 16,492 bytes, SHA-256 `44f0faa94f49ad7a0ec030e7236df059d67a983416da1798529818f4f01249cc` — **byte-identical to the compiled artifact** (owner immutable patched in; raw artifact hash `351166f4…`) |
+
+| Anchor | Decision hash | Tx | Block | Status | Note |
+|---|---|---|---|---|---|
+| anchor-1 (nonce 0) | `0x758bb2b0…` | [`0xcceed30c…`](https://explore.qore.network/tx/0xcceed30cc9914907bfdfc970bd0cb79437d956a1a999efceb6a4e16f9d7cf22f) | 11017761 | CHALLENGED | Owner veto [`0x15078443…`](https://explore.qore.network/tx/0x1507844312830f1c8b9567c5a39cb27aabc3febe0f8bfbea7f0643c583d09745) (11018146), rep 100 → 90 |
+| anchor-2 (nonce 1) | `0x0360ad29…` | [`0xde929c89…`](https://explore.qore.network/tx/0xde929c891d3db15575cb7ba54fe7564ddcbd9b91f1e3e9dc5e8267131d0aac23) | 11018155 | SETTLED | Settled [`0x39c7d1c2…`](https://explore.qore.network/tx/0x39c7d1c2ee5fba28a65bcfb534001b4683b43903ec540eb476fd3886a320b978) (11019174), rep 80 → 81 |
+| anchor-3 (nonce 2) | `0x7ccfbd00…` | [`0x50a67f0b…`](https://explore.qore.network/tx/0x50a67f0b5fe07cf7c5afdcb4ffe22023ec75ceee1295cf9a75fada1f89022568) | 11018174 | CHALLENGED | Contradiction [`0xeb272275…`](https://explore.qore.network/tx/0xeb272275ff58c78a1f1dbc3d06025b0efb9365a51c59908260074aac2b7e34e8) (11018183), rep 90 → 80 |
+| watcher-v2 (nonce 3) | `0x78364db8…` | [`0xabc56f84…`](https://explore.qore.network/tx/0xabc56f848bcca0508d84b927d108068edd3bc558f00e9b558b873cf003ae9cd9) | 11019584 | LIVE | First anchor the watcher submitted itself (local PQ sign + `verifyAnchor` pre-check, agent's own DecisionLogV2-only window [`B319DC6B…`](https://explore.qore.network/tx/B319DC6B881706B4668BDC1CB9A82240865100506C8983CE599C80F39A6FA0C9) height 11019581); `anchoredBy` = agent, challenge deadline block 11020584, `agentNonce` now 4, reputation 81 |
+
+The clean bad-signature proof also landed on chain: a fresh hash + a signature made for a different message, nonce 3 — [`0xf49e55dd…`](https://explore.qore.network/tx/0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a) (11018262), receipt `status 0`, `eth_call` reverted `BadAgentSignature`. Re-run everything with `node scripts/verify-readme.mjs` (126 checks, all live).
+
 ### Live revokes
 
 The watcher itself detected the dangerous grant and revoked it — no manual revoke, no throwaway probe agent.

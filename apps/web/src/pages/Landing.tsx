@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { DECISION_LOG_ADDRESS, EXPLORER_ADDRESS, EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchDecisionLogAnchors, fetchLiveStats, formatCaptured, formatClockSeconds, getLiveFetchedAt, type AiStats, type DecisionLogAnchorStatus } from '../lib/data';
+import { DECISION_LOG_ADDRESS, DECISION_LOG_DEPLOY_BLOCK, EXPLORER_ADDRESS, EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchDecisionLogAnchors, fetchLiveStats, formatCaptured, formatClockSeconds, getLiveFetchedAt, type AiStats, type DecisionLogAnchorStatus } from '../lib/data';
 import { Count, SvgCheck, Tag } from '../components/primitives';
 import { ByteField } from '../components/canvas';
 import { CutHero } from '../components/cut-hero';
@@ -120,10 +120,12 @@ export default function Landing() {
     };
   }, []);
 
-  // DecisionLog anchors, read live on this visit (T-2, 29 Nov 2026):
-  // anchored(hash) + anchoredBy(hash) via eth_call to the Diana EVM
-  // contract; recorded fallback (contracts/anchor-*.json) when the
-  // read fails, tagged RECORDED — same read as the dashboard.
+  // DecisionLogV2 anchors, read live on this visit (30 Nov 2026):
+  // anchored(hash) + anchoredBy(hash) + anchorStatus(hash) +
+  // challengeDeadline(hash) via eth_call to the Diana EVM
+  // contract, plus reputation(agent); recorded fallback
+  // (contracts/deployment-v2.json) when the read fails, tagged
+  // RECORDED — same read as the dashboard.
   const [anchors, setAnchors] = useState<DecisionLogAnchorStatus[] | null>(null);
   useEffect(() => {
     let alive = true;
@@ -216,7 +218,7 @@ export default function Landing() {
                   The exact command is in the CLI receipt below.
                 </p>
               </div>
-              {/* DecisionLog contract — the three real anchors, read live (T-2). */}
+              {/* DecisionLogV2 contract — the four real anchors, read live. */}
               <div className="mt-6 border-t border-white/15 pt-4" data-testid="decision-log-contract">
                 <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">DecisionLog · on-chain anchors</p>
                 <p className="cb-mono mt-2 break-all text-[13px] leading-relaxed">
@@ -225,13 +227,13 @@ export default function Landing() {
                   </a>
                 </p>
                 <p className="mt-1 text-[13px] text-white/60">
-                  Diana EVM · chain 9800 · deployed block 10952634 ·{' '}
+                  Diana EVM · chain 9800 · deployed block {DECISION_LOG_DEPLOY_BLOCK} ·{' '}
                   <Tag
                     kind={anchors && anchors.every((a) => a.source === 'live') ? 'LIVE' : 'RECORDED'}
                     title={
                       anchors && anchors.every((a) => a.source === 'live')
-                        ? `anchored() + anchoredBy() read live via eth_call on this visit${anchors[0]?.fetchedAt ? `, as of ${formatClockSeconds(anchors[0].fetchedAt)}` : ''}`
-                        : 'Recorded 29 Nov 2026 (contracts/anchor-*.json) — the live eth_call did not land on this visit'
+                        ? `anchored() + anchoredBy() + anchorStatus() + reputation() read live via eth_call on this visit${anchors[0]?.fetchedAt ? `, as of ${formatClockSeconds(anchors[0].fetchedAt)}` : ''}`
+                        : 'Recorded 30 Nov 2026 (contracts/deployment-v2.json) — the live eth_call did not land on this visit'
                     }
                   />
                 </p>
@@ -240,7 +242,7 @@ export default function Landing() {
                     <li key={a.label} className="cb-mono text-[13px] leading-relaxed text-white/90" data-testid={`decision-log-anchor-${a.label}`}>
                       <span className="text-white">{a.label}</span>{' '}
                       <span title={a.hash}>{a.hash.slice(0, 10)}…{a.hash.slice(-6)}</span>{' '}
-                      anchored()={a.anchored ? 'true' : 'false'} · by{' '}
+                      anchored()={a.anchored ? 'true' : 'false'} · {a.statusLabel} · rep {a.reputationLive} · challenge by block {a.challengeDeadlineLive} · by{' '}
                       <span title={a.anchoredByLive}>{a.anchoredByLive.slice(0, 10)}…{a.anchoredByLive.slice(-4)}</span>{' '}
                       ·{' '}
                       <a className="text-white underline" href={EXPLORER_TX(a.anchorTx)} target="_blank" rel="noreferrer" title={a.anchorTx}>
@@ -251,10 +253,10 @@ export default function Landing() {
                   ))}
                 </ul>
                 <p className="mt-3 text-[14px] leading-relaxed text-white/70">
-                  The second live cycle’s revoke (A153118C…, height 10982398) was not anchored
-                  on DecisionLog — the new owner had no EVM twin in use — so the log shows six
-                  anchors, not seven: the three rotation anchors (30 Nov 2026) are all from the
-                  new agent itself.
+                  anchor-1 was challenged by owner veto and anchor-3 by self-contradiction
+                  (reputation 100 → 80); anchor-2 settled unchallenged (+1 → 81); watcher-v2 is
+                  the first anchor the watcher submitted itself through the v2 path. The six v1
+                  anchors remain valid history on the v1 contract.
                 </p>
               </div>
             </div>

@@ -272,22 +272,31 @@ export const EXPLORER_TX = (hash: string) => `https://explore.qore.network/tx/${
 export const EXPLORER_ADDRESS = (address: string) => `https://explore.qore.network/address/${address}?network=testnet`;
 
 /**
- * DecisionLog — the on-chain anchor contract for Clawback decisions
- * (contracts/DecisionLog.sol, Diana EVM chain 9800, deployed block
- * 10952634, deploy tx 0x13e5e15d…, 1,679 bytes, byte-identical to the
- * audited source). It holds no funds and grants no permissions; it
- * only records that a decision hash existed, and who anchored it
- * first (anchoredBy — the attribution mitigation for the permissionless
- * first-write-wins anchor, QCAI ETH-001, by design).
+ * DecisionLogV2 — the on-chain anchor contract for Clawback decisions
+ * (contracts/DecisionLogV2.sol, Diana EVM chain 9800, deployed block
+ * 11017665, deploy tx 0x55b8acdc…, 16,492 bytes, byte-identical to the
+ * audited source). Production switch 30 Nov 2026 (docs/MIGRATION_V2.md):
+ * anchors are PQ-gated — only the agent's own ML-DSA-87 signature
+ * lands one — and every anchor carries a lifecycle status (1 LIVE /
+ * 2 CHALLENGED / 3 SETTLED), a challenge deadline (anchor block +
+ * 1000), and the agent's on-chain reputation (100 start, −10 per
+ * upheld challenge, +1 per settle). The v1 contract (0xdd957eBb…,
+ * permissionless) stays live as history; its six anchors are no
+ * longer read here — the four v2 anchors below are.
  *
- * Until T-2 (29 Nov 2026) this address appeared nowhere on the site
- * except a comment in lib/agent.ts — the dashboard showed the decision
- * log as a sample entry only. Now the contract and its three live
- * anchors are read on every visit (see fetchDecisionLogAnchors).
+ * The four v2 anchors are read on every visit (see
+ * fetchDecisionLogAnchors): anchored() + anchoredBy() (v1-compatible)
+ * plus anchorStatus() + challengeDeadline() per anchor, and
+ * reputation(agent) once.
  */
-export const DECISION_LOG_ADDRESS = '0xdd957eBb73FDE0697b1fAad938b777A3dab56b90';
-export const DECISION_LOG_DEPLOY_TX = '0x13e5e15dc2c62e42bf971ac7e7b178b6235d87666c94793e3596284c2ccbec2b';
-export const DECISION_LOG_DEPLOY_BLOCK = 10952634;
+export const DECISION_LOG_ADDRESS = '0x53EBdEe08096D256ce37C62442fc35C976F68691';
+export const DECISION_LOG_DEPLOY_TX = '0x55b8acdcebf0255ba46b4100b92b842dd0ea1f941c0e07ebe8fc70a07fb775c8';
+export const DECISION_LOG_DEPLOY_BLOCK = 11017665;
+/** The agent whose PQ key gates v2 anchors (unified coin-60 account). */
+export const DECISION_LOG_AGENT_EVM = '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d';
+/** The v1 contract, kept as history (its anchors are valid history,
+ *  but the site now reads v2). */
+export const DECISION_LOG_V1_ADDRESS = '0xdd957eBb73FDE0697b1fAad938b777A3dab56b90';
 /** Diana EVM JSON-RPC endpoint — same-origin proxy, not the direct
  * host: the browser used to fetch https://evm-testnet.qore.host
  * directly, and that direct fetch fails intermittently with
@@ -295,19 +304,16 @@ export const DECISION_LOG_DEPLOY_BLOCK = 10952634;
  * vite.config.ts). The proxy forwards to evm-testnet.qore.host
  * (vercel.json rewrite in production, vite middleware locally). */export const EVM_RPC_URL = '/api/qore-evm';
 
-/** One decision hash ever anchored on DecisionLog. The recorded
-    values come from contracts/anchor-p01.json, anchor-p02.json and
-    anchor-live-unblock.json — verified live 29 Nov 2026 (eth_call:
-    anchored() == true and anchoredBy() matches the recorded address
-    for all three). The second live cycle's revoke (A153118C…, height
-    10982398) is deliberately NOT in this list: it was never anchored
-    — the new owner had no EVM twin in use — and the pages say so
-    instead of hiding it. The three rotation anchors (30 Nov 2026,
-    docs/EVIDENCE.md §13) were verified live the same way
-    (anchored() == true, anchoredBy() = the new agent
-    0x7a69502382a0288041e1c1584faefb4ce2a1cc3d for all three): the
-    rotation anchor itself, the anchor-test decision, and the live
-    revoke by the new agent (61DD9C24…, height 11014795). */
+/** One decision hash ever anchored on DecisionLogV2. The recorded
+    values come from contracts/deployment-v2.json — verified live
+    30 Nov 2026 (eth_call: anchored() == true and anchoredBy() ==
+    the agent for all four; anchorStatus() 2/3/2/1; reputation 81).
+    anchor-1 was challenged by owner veto (rep 100→90), anchor-3 by
+    self-contradiction (rep 90→80), anchor-2 settled unchallenged
+    (rep 80→81), and watcher-v2 is the first anchor the watcher
+    itself submitted through the new v2 path (nonce 3, 30 Nov 2026,
+    tx 0xabc56f84…, block 11019584). The v1 anchors (six, on
+    0xdd957eBb…) remain valid history on the v1 contract. */
 export interface KnownDecisionLogAnchor {
   /** Short label used on the pages. */
   label: string;
@@ -318,50 +324,49 @@ export interface KnownDecisionLogAnchor {
   anchorBlock: number;
   /** Who first anchored it, as recorded at anchor time. */
   anchoredBy: string;
+  /** Recorded anchorStatus() at the time of writing (1 LIVE /
+   * 2 CHALLENGED / 3 SETTLED) — the live read overrides this. */
+  anchorStatus: number;
+  /** Recorded challengeDeadline() (anchor block + 1000). */
+  challengeDeadline: number;
 }
 
 export const DECISION_LOG_ANCHORS: KnownDecisionLogAnchor[] = [
   {
-    label: 'P0.1',
-    hash: '0xe181e81fa535cc7fda87b4e0493f595c9f9904c5e2e90e3a8d6bfd6449ceb061',
-    anchorTx: '0x1ec35d6ab1ff079957faa47742dc5b9c478b735c2edd4a6905ed2b1ed0b922b8',
-    anchorBlock: 10952800,
-    anchoredBy: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48',
-  },
-  {
-    label: 'P0.2',
-    hash: '0xbb8203a6f5e1b2d85b62cc355ebc8fafb7f88b627fd889e308024b12ad22d375',
-    anchorTx: '0x7e6cf5878f300bb614e4dae42139c2e9bb6f4bc95aac9cb36d7c1eca99149407',
-    anchorBlock: 10952802,
-    anchoredBy: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48',
-  },
-  {
-    label: 'live-unblock',
-    hash: '0xdd2dcd791d43abf412531d772127b7948ad6c139a79456ef7f4560a42ca7f1cc',
-    anchorTx: '0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0',
-    anchorBlock: 10978331,
-    anchoredBy: '0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0',
-  },
-  {
-    label: 'rotation',
-    hash: '0x1618c0ad25cdb32dc535f300fefa9e2b2d8f6f276fc04c5dc8180ea208d9a693',
-    anchorTx: '0x11ec9311d64dbecb5906a85a71878184ad83ab85068575742a5631fd7e482109',
-    anchorBlock: 11009742,
+    label: 'anchor-1',
+    hash: '0x758bb2b00125f8f6919cc704ebd0320ed53135c2e3585e8b0258b11c55d72f24',
+    anchorTx: '0xcceed30cc9914907bfdfc970bd0cb79437d956a1a999efceb6a4e16f9d7cf22f',
+    anchorBlock: 11017761,
     anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 2,
+    challengeDeadline: 11018761,
   },
   {
-    label: 'rotation anchor-test',
-    hash: '0xc3c7f0e1f8691a98344ef6570ef65a3afd055c77e3126df306b8c566c9bef581',
-    anchorTx: '0x2a11382adad844d2d4228f56f9d585471ab91733ae81c27c40074d60147591d1',
-    anchorBlock: 11014653,
+    label: 'anchor-2',
+    hash: '0x0360ad299d36b5e191cccc3ddd2d492fc2b78b5f10cd41c38fbcbfd48efa4452',
+    anchorTx: '0xde929c891d3db15575cb7ba54fe7564ddcbd9b91f1e3e9dc5e8267131d0aac23',
+    anchorBlock: 11018155,
     anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 3,
+    challengeDeadline: 11019155,
   },
   {
-    label: 'rotation revoke',
-    hash: '0x7720bd174a8cf89d998ace0d09dfcfaf86d94679b55d00f1b41ba92c4d2305c8',
-    anchorTx: '0xcfdfd0e8a7f25d75582e89aa48d95a4ce46850c667f0939cced9de6d6e3c5f25',
-    anchorBlock: 11014798,
+    label: 'anchor-3',
+    hash: '0x7ccfbd002d0764dc2e017cee7306c689db100f9e885ffcb12885bd2852c076b8',
+    anchorTx: '0x50a67f0b5fe07cf7c5afdcb4ffe22023ec75ceee1295cf9a75fada1f89022568',
+    anchorBlock: 11018174,
     anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 2,
+    challengeDeadline: 11019174,
+  },
+  {
+    label: 'watcher-v2',
+    hash: '0x78364db8456cff90c2a6c148ace055866209c1d96c05d1b5ce785dd880bff342',
+    anchorTx: '0xabc56f848bcca0508d84b927d108068edd3bc558f00e9b558b873cf003ae9cd9',
+    anchorBlock: 11019584,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 1,
+    challengeDeadline: 11020584,
   },
   {
     // First heartbeat anchor (30 Nov 2026): decision dec-e6ec8a687f80,
@@ -378,26 +383,52 @@ export const DECISION_LOG_ANCHORS: KnownDecisionLogAnchor[] = [
   },
 ];
 
+/** Recorded agent reputation at the time of writing (live read
+ *  overrides it; 81 after anchor-2 settled). */
+export const DECISION_LOG_REPUTATION_RECORDED = 81;
+
 export interface DecisionLogAnchorStatus extends KnownDecisionLogAnchor {
-  /** Live anchored() read (true for all three recorded anchors). */
+  /** Live anchored() read (true for all four recorded anchors). */
   anchored: boolean;
   /** Live anchoredBy() read; the recorded checksummed spelling when it matches. */
   anchoredByLive: string;
-  /** 'live' when both eth_calls landed on this visit; 'recorded'
+  /** Live anchorStatus() read (1 LIVE / 2 CHALLENGED / 3 SETTLED);
+   * the recorded status when the read failed. */
+  anchorStatusLive: number;
+  /** 'LIVE' / 'CHALLENGED' / 'SETTLED' for the live status. */
+  statusLabel: string;
+  /** Live challengeDeadline() read (block); the recorded deadline
+   * when the read failed; 0 when never anchored. */
+  challengeDeadlineLive: number;
+  /** Live reputation(agent) read, shared by all four rows; the
+   * recorded reputation when the read failed. */
+  reputationLive: number;
+  /** 'live' when the eth_calls landed on this visit; 'recorded'
       when the read failed and the page shows the recorded values. */
   source: 'live' | 'recorded';
   fetchedAt: number | null;
 }
 
-// Selectors from the compiled artifact (contracts/out/DecisionLog.sol/DecisionLog.json):
-// anchored(bytes32) = dd649146, anchoredBy(bytes32) = 95b29602.
+/** Human label for a DecisionLogV2 anchor status (STATUS_*). */
+export function anchorStatusLabel(status: number): string {
+  return status === 1 ? 'LIVE' : status === 2 ? 'CHALLENGED' : status === 3 ? 'SETTLED' : 'NONE';
+}
+
+// Selectors from the compiled artifact (contracts/out/DecisionLogV2.sol/DecisionLogV2.json):
+// anchored(bytes32) = dd649146, anchoredBy(bytes32) = 95b29602,
+// anchorStatus(bytes32) = d36ad825, challengeDeadline(bytes32) = c6a2397a,
+// reputation(address) = b9f79451.
 const ANCHORED_SELECTOR = 'dd649146';
 const ANCHORED_BY_SELECTOR = '95b29602';
+const ANCHOR_STATUS_SELECTOR = 'd36ad825';
+const CHALLENGE_DEADLINE_SELECTOR = 'c6a2397a';
+const REPUTATION_SELECTOR = 'b9f79451';
 
-/** One eth_call against the Diana EVM RPC. Returns the raw 32-byte
-    result hex, or null on any failure (never throws — the caller
-    falls back to the recorded values instead). */
-async function evmCall(selector: string, hash: string, signal: AbortSignal): Promise<string | null> {
+/** One eth_call against the Diana EVM RPC. `data` is the full
+    calldata hex (selector + ABI-encoded argument). Returns the raw
+    32-byte result hex, or null on any failure (never throws — the
+    caller falls back to the recorded values instead). */
+async function evmCallData(data: string, signal: AbortSignal): Promise<string | null> {
   try {
     const res = await fetch(EVM_RPC_URL, {
       method: 'POST',
@@ -406,7 +437,7 @@ async function evmCall(selector: string, hash: string, signal: AbortSignal): Pro
         jsonrpc: '2.0',
         id: 1,
         method: 'eth_call',
-        params: [{ to: DECISION_LOG_ADDRESS, data: `0x${selector}${hash.slice(2)}` }, 'latest'],
+        params: [{ to: DECISION_LOG_ADDRESS, data }, 'latest'],
       }),
       signal,
     });
@@ -419,36 +450,76 @@ async function evmCall(selector: string, hash: string, signal: AbortSignal): Pro
   }
 }
 
+/** One eth_call for a bytes32 argument (anchored / anchoredBy /
+ * anchorStatus / challengeDeadline). */
+async function evmCall(selector: string, hash: string, signal: AbortSignal): Promise<string | null> {
+  return evmCallData(`0x${selector}${hash.slice(2)}`, signal);
+}
+
+/** One eth_call for an address argument (reputation). */
+async function evmCallAddress(selector: string, address: string, signal: AbortSignal): Promise<string | null> {
+  return evmCallData(`0x${selector}${'00'.repeat(12)}${address.slice(2).toLowerCase()}`, signal);
+}
+
+/** Decode a uint256 eth_call result to a JS number (null when the
+ * call failed). Reputation and block numbers fit easily. */
+function decodeUint(result: string | null): number | null {
+  if (result === null) return null;
+  const n = parseInt(result.slice(-16), 16);
+  return Number.isFinite(n) ? n : null;
+}
+
 /**
- * Read DecisionLog live: anchored(hash) + anchoredBy(hash) for the
- * three known hashes, via eth_call to the Diana EVM RPC. Per-entry
- * fallback: when either call fails (or returns a malformed result),
- * that entry shows the recorded values from contracts/anchor-*.json
- * with source 'recorded' — never a live claim that never happened,
- * never a blank. A live anchoredBy that matches the recorded address
- * (case-insensitive) keeps the recorded checksummed spelling.
+ * Read DecisionLogV2 live: anchored(hash) + anchoredBy(hash) +
+ * anchorStatus(hash) + challengeDeadline(hash) for the four known
+ * hashes, plus reputation(agent) once, via eth_call to the Diana EVM
+ * RPC. Per-entry fallback: when any call fails (or returns a
+ * malformed result), that entry shows the recorded values from
+ * contracts/deployment-v2.json with source 'recorded' — never a live
+ * claim that never happened, never a blank. A live anchoredBy that
+ * matches the recorded address (case-insensitive) keeps the recorded
+ * checksummed spelling.
  */
 export async function fetchDecisionLogAnchors(signal?: AbortSignal): Promise<DecisionLogAnchorStatus[]> {
   const { signal: sig, clear } = withDefaultTimeout(signal);
   try {
+    const reputationRaw = await evmCallAddress(REPUTATION_SELECTOR, DECISION_LOG_AGENT_EVM, sig);
+    const reputationLive = decodeUint(reputationRaw) ?? DECISION_LOG_REPUTATION_RECORDED;
     return await Promise.all(
       DECISION_LOG_ANCHORS.map(async (known) => {
         const fetchedAt = Date.now();
-        const [anchoredRaw, anchoredByRaw] = await Promise.all([
+        const [anchoredRaw, anchoredByRaw, statusRaw, deadlineRaw] = await Promise.all([
           evmCall(ANCHORED_SELECTOR, known.hash, sig),
           evmCall(ANCHORED_BY_SELECTOR, known.hash, sig),
+          evmCall(ANCHOR_STATUS_SELECTOR, known.hash, sig),
+          evmCall(CHALLENGE_DEADLINE_SELECTOR, known.hash, sig),
         ]);
-        if (anchoredRaw !== null && anchoredByRaw !== null) {
+        if (anchoredRaw !== null && anchoredByRaw !== null && statusRaw !== null && deadlineRaw !== null) {
           const liveBy = `0x${anchoredByRaw.slice(-40)}`;
+          const status = decodeUint(statusRaw) ?? known.anchorStatus;
           return {
             ...known,
             anchored: anchoredRaw.slice(-2) !== '00',
             anchoredByLive: liveBy.toLowerCase() === known.anchoredBy.toLowerCase() ? known.anchoredBy : liveBy,
+            anchorStatusLive: status,
+            statusLabel: anchorStatusLabel(status),
+            challengeDeadlineLive: decodeUint(deadlineRaw) ?? known.challengeDeadline,
+            reputationLive,
             source: 'live' as const,
             fetchedAt,
           };
         }
-        return { ...known, anchored: true, anchoredByLive: known.anchoredBy, source: 'recorded' as const, fetchedAt: null };
+        return {
+          ...known,
+          anchored: true,
+          anchoredByLive: known.anchoredBy,
+          anchorStatusLive: known.anchorStatus,
+          statusLabel: anchorStatusLabel(known.anchorStatus),
+          challengeDeadlineLive: known.challengeDeadline,
+          reputationLive,
+          source: 'recorded' as const,
+          fetchedAt: null,
+        };
       }),
     );
   } finally {

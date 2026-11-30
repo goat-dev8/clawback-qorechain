@@ -5,10 +5,17 @@
 //   node scripts/verify-readme.mjs
 //
 // What it checks (Diana testnet, EVM chain 9800):
-//   - DecisionLog code at 0xdd957eBb… is 1,679 bytes, SHA-256 1cec5974…
-//     (byte-identical to the compiled artifact — see README § Evidence)
-//   - deploy tx + live-anchor tx receipts: status 1, expected blocks
-//   - anchored()/anchoredBy() for the two decision hashes in the README
+//   - DecisionLogV2 code at 0x53EBdEe0… is 16,492 bytes, SHA-256 44f0faa9…
+//     (byte-identical to the compiled artifact with the owner immutable
+//     patched in — see contracts/deployment-v2.json)
+//   - deploy tx + watcher-v2 anchor tx receipts: status 1, expected blocks
+//   - the four v2 anchors: anchored()/anchoredBy()/anchorStatus()/
+//     challengeDeadline() per hash, receipt (status 1, expected block,
+//     from the agent to DecisionLogV2), agentNonce = 4, reputation = 81
+//   - both v2 challenges (owner veto, contradiction) + the settle tx:
+//     status 1, expected blocks; the clean bad-signature test: status 0
+//   - the watcher's own v2 window-open tx: code 0, MsgOpenEVMWindow
+//     scoped to DecisionLogV2
 //   - both live revoke txs: code 0 at the recorded heights, with the
 //     recorded memos, and the exact MsgExec{MsgRevoke} payload
 //   - owner grants lists: stranger grant gone, agent grants present
@@ -20,10 +27,6 @@
 //     the new agent and 0 to the retired agent
 //   - live revoke by the NEW agent: code 0 at the recorded height, with
 //     the recorded memo and the exact MsgExec{MsgRevoke} payload
-//   - anchors from the agent itself: anchor-test tx + rotation-revoke
-//     anchor tx receipts (status 1, expected blocks, from the agent to
-//     DecisionLog) and anchored()/anchoredBy() for the rotation-revoke
-//     decision hash
 //   - AI stats endpoint answers with numeric counters
 //   - every https:// link in README.md returns HTTP 2xx/3xx
 //     (the QCAI report link is checked for reachability only — the report
@@ -57,13 +60,22 @@ async function rest(path) {
 }
 
 // ---- Expected values (must match README.md exactly) ----
-const DECISION_LOG = '0xdd957eBb73FDE0697b1fAad938b777A3dab56b90';
-const CODE_SHA256 = '1cec59740ef9265bba1c301225c6b5e50a74b306f11f52fa1cce7bacc357eff0';
-const CODE_BYTES = 1679;
-const DEPLOY_TX = '0x13e5e15dc2c62e42bf971ac7e7b178b6235d87666c94793e3596284c2ccbec2b';
-const DEPLOY_BLOCK = 10952634;
-const ANCHOR_TX = '0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0';
-const ANCHOR_BLOCK = 10978331;
+// DecisionLogV2 (production switch 30 Nov 2026, docs/MIGRATION_V2.md):
+// the v1 contract (0xdd957eBb…, 1,679 bytes) stays live as history;
+// verify-readme now asserts the v2 proofs instead of the v1 ones.
+const DECISION_LOG = '0x53EBdEe08096D256ce37C62442fc35C976F68691';
+const DECISION_LOG_V1 = '0xdd957eBb73FDE0697b1fAad938b777A3dab56b90';
+// On-chain code SHA-256 (owner immutable patched into the artifact's
+// deployedBytecode reproduces it exactly — see
+// contracts/deployment-v2.json; the raw artifact hash is 351166f4…).
+const CODE_SHA256 = '44f0faa94f49ad7a0ec030e7236df059d67a983416da1798529818f4f01249cc';
+const CODE_BYTES = 16492;
+const DEPLOY_TX = '0x55b8acdcebf0255ba46b4100b92b842dd0ea1f941c0e07ebe8fc70a07fb775c8';
+const DEPLOY_BLOCK = 11017665;
+// The watcher-v2 anchor: the first anchor the watcher itself submitted
+// through the new v2 path (nonce 3, 30 Nov 2026).
+const ANCHOR_TX = '0xabc56f848bcca0508d84b927d108068edd3bc558f00e9b558b873cf003ae9cd9';
+const ANCHOR_BLOCK = 11019584;
 const AGENT = 'qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9';
 const OWNER1 = 'qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp';
 const OWNER2 = 'qor178777csnlyrx9cxy4qp37dp75jynpn20x2dls6';
@@ -74,9 +86,29 @@ const REVOKES = [
   { hash: 'A153118C9F291B86348E8C2283EE3A99D0DCD076781A2EA9A69FD1F3D66630F5', height: 10982398, memo: 'clawback:80442613807af547' },
 ];
 const ANCHORS = [
-  { hash: '0xdd2dcd791d43abf412531d772127b7948ad6c139a79456ef7f4560a42ca7f1cc', by: '0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0' },
-  { hash: '0xe181e81fa535cc7fda87b4e0493f595c9f9904c5e2e90e3a8d6bfd6449ceb061', by: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48' },
+  // anchor-1: challenged by owner veto (rep 100 -> 90). Submitted by
+  // the deployer as relayer (v2 relayer model: submitter pays gas,
+  // the agent's signature does the trusting); anchoredBy is the agent.
+  { hash: '0x758bb2b00125f8f6919cc704ebd0320ed53135c2e3585e8b0258b11c55d72f24', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48', status: 2, deadline: 11018761, tx: '0xcceed30cc9914907bfdfc970bd0cb79437d956a1a999efceb6a4e16f9d7cf22f', block: 11017761 },
+  // anchor-2: settled unchallenged (rep 80 -> 81). Relayer: deployer.
+  { hash: '0x0360ad299d36b5e191cccc3ddd2d492fc2b78b5f10cd41c38fbcbfd48efa4452', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48', status: 3, deadline: 11019155, tx: '0xde929c891d3db15575cb7ba54fe7564ddcbd9b91f1e3e9dc5e8267131d0aac23', block: 11018155 },
+  // anchor-3: challenged by self-contradiction (rep 90 -> 80). Relayer: deployer.
+  { hash: '0x7ccfbd002d0764dc2e017cee7306c689db100f9e885ffcb12885bd2852c076b8', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48', status: 2, deadline: 11019174, tx: '0x50a67f0b5fe07cf7c5afdcb4ffe22023ec75ceee1295cf9a75fada1f89022568', block: 11018174 },
+  // watcher-v2: first anchor from the watcher itself via the v2 path (nonce 3, LIVE, rep 81).
+  { hash: '0x78364db8456cff90c2a6c148ace055866209c1d96c05d1b5ce785dd880bff342', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11020584, tx: '0xabc56f848bcca0508d84b927d108068edd3bc558f00e9b558b873cf003ae9cd9', block: 11019584 },
 ];
+// v2 challenges + settle + clean bad-signature proof (contracts/deployment-v2.json).
+const V2_CHALLENGES = [
+  { label: 'owner-veto challenge (anchor-1)', tx: '0x1507844312830f1c8b9567c5a39cb27aabc3febe0f8bfbea7f0643c583d09745', block: 11018146 },
+  { label: 'contradiction challenge (anchor-3)', tx: '0xeb272275ff58c78a1f1dbc3d06025b0efb9365a51c59908260074aac2b7e34e8', block: 11018183 },
+];
+const V2_SETTLE = { label: 'settle (anchor-2)', tx: '0x39c7d1c2ee5fba28a65bcfb534001b4683b43903ec540eb476fd3886a320b978', block: 11019174 };
+const V2_BAD_FRESH = { label: 'bad-fresh (clean bad-signature test)', tx: '0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a', block: 11018262 };
+const V2_AGENT_NONCE = 4;
+const V2_REPUTATION = 81;
+// v1 window the watcher opened for its own v2 anchor (DecisionLogV2-only).
+const V2_WATCHER_WINDOW_TX = 'B319DC6B881706B4668BDC1CB9A82240865100506C8983CE599C80F39A6FA0C9';
+const V2_WATCHER_WINDOW_HEIGHT = 11019581;
 // Agent rotation (30 Nov 2026, docs/EVIDENCE.md §13): the agent was rotated
 // to a fresh unified coin-60 account because the legacy coin-118 key could
 // not sign EVM txs for its own account. The new agent opened its own
@@ -88,12 +120,9 @@ const ROTATION_TXS = [
   { label: 'rotation PQ registration (MsgRegisterPQCKeyV2)', hash: 'F3EB019FE8AEBB345D7301709AB91FEB3CBFDDA5FC10FF3AD3BF79B3A7B8FF2C', height: 11009738 },
   { label: 'rotation scoped window (MsgOpenEVMWindow)', hash: '8E481968396FEED0E6487CB52BF4D48466EA99200C849ABF65CF6633AA4C376C', height: 11009740 },
 ];
-const ANCHOR_AGENT_TX = '0x11ec9311d64dbecb5906a85a71878184ad83ab85068575742a5631fd7e482109';
-const ANCHOR_AGENT_BLOCK = 11009742;
-const ANCHOR_AGENT_HASH = '0x1618c0ad25cdb32dc535f300fefa9e2b2d8f6f276fc04c5dc8180ea208d9a693';
 // Owner re-grant (30 Nov 2026, docs/EVIDENCE.md §13): the deployer granted
 // the NEW agent revoke authority; the new agent then revoked live under
-// the §8b test owner and anchored the decision from its own EVM address.
+// the §8b test owner (61DD9C24…, height 11014795 — verified below).
 const DEPLOYER = 'qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz';
 const REGRANT_MEMO = 'clawback: grant rotated agent revoke-only';
 const REGRANT_TXS = [
@@ -101,11 +130,6 @@ const REGRANT_TXS = [
   { label: 're-grant MsgRevokeAllowance', hash: '8CB63E40C424D29F1AC0CFFE7DB998D55359BB203389B560E7D2AD9541C511CC', height: 11014373, msg: '/cosmos.feegrant.v1beta1.MsgRevokeAllowance' },
 ];
 const ROTATION_REVOKE = { hash: '61DD9C240BD89C92507C4D0BF0A35928765A2500DEF59E3F9BFE2CD1A5996907', height: 11014795, memo: 'clawback:dcacf789768fda9c' };
-const ROTATION_REVOKE_HASH = '0x7720bd174a8cf89d998ace0d09dfcfaf86d94679b55d00f1b41ba92c4d2305c8';
-const ANCHOR_TEST_TX = '0x2a11382adad844d2d4228f56f9d585471ab91733ae81c27c40074d60147591d1';
-const ANCHOR_TEST_BLOCK = 11014653;
-const ROTATION_REVOKE_ANCHOR_TX = '0xcfdfd0e8a7f25d75582e89aa48d95a4ce46850c667f0939cced9de6d6e3c5f25';
-const ROTATION_REVOKE_ANCHOR_BLOCK = 11014798;
 
 console.log('Clawback README verification — Diana testnet');
 console.log('== contract ==');
@@ -113,11 +137,11 @@ try {
   const code = await rpc('eth_getCode', [DECISION_LOG, 'latest']);
   const bytes = Buffer.from(code.slice(2), 'hex');
   const sha = createHash('sha256').update(bytes).digest('hex');
-  bytes.length === CODE_BYTES ? ok(`DecisionLog code is ${CODE_BYTES} bytes`) : bad('DecisionLog code length', `${bytes.length} != ${CODE_BYTES}`);
-  sha === CODE_SHA256 ? ok('DecisionLog code SHA-256 matches artifact') : bad('DecisionLog code SHA-256', sha);
-} catch (e) { bad('DecisionLog eth_getCode', String(e)); }
+  bytes.length === CODE_BYTES ? ok(`DecisionLogV2 code is ${CODE_BYTES} bytes`) : bad('DecisionLogV2 code length', `${bytes.length} != ${CODE_BYTES}`);
+  sha === CODE_SHA256 ? ok('DecisionLogV2 code SHA-256 matches artifact (owner immutable patched)') : bad('DecisionLogV2 code SHA-256', sha);
+} catch (e) { bad('DecisionLogV2 eth_getCode', String(e)); }
 
-for (const [label, tx, block] of [['deploy tx', DEPLOY_TX, DEPLOY_BLOCK], ['live anchor tx', ANCHOR_TX, ANCHOR_BLOCK]]) {
+for (const [label, tx, block] of [['deploy tx', DEPLOY_TX, DEPLOY_BLOCK], ['watcher-v2 anchor tx', ANCHOR_TX, ANCHOR_BLOCK]]) {
   try {
     const r = await rpc('eth_getTransactionReceipt', [tx]);
     if (!r) { bad(`${label} receipt`, 'not found'); continue; }
@@ -126,7 +150,7 @@ for (const [label, tx, block] of [['deploy tx', DEPLOY_TX, DEPLOY_BLOCK], ['live
   } catch (e) { bad(label, String(e)); }
 }
 
-console.log('== anchors ==');
+console.log('== anchors (v2) ==');
 for (const a of ANCHORS) {
   try {
     const anchored = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xdd649146' + a.hash.slice(2) }, 'latest']);
@@ -134,8 +158,60 @@ for (const a of ANCHORS) {
     const by = await rpc('eth_call', [{ to: DECISION_LOG, data: '0x95b29602' + a.hash.slice(2) }, 'latest']);
     const addr = '0x' + by.slice(-40);
     addr.toLowerCase() === a.by.toLowerCase() ? ok(`anchoredBy(${a.hash.slice(0, 10)}…) = ${a.by.slice(0, 10)}…`) : bad(`anchoredBy(${a.hash.slice(0, 10)}…)`, `${addr} != ${a.by}`);
+    const status = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xd36ad825' + a.hash.slice(2) }, 'latest']);
+    parseInt(status.slice(-2), 16) === a.status ? ok(`anchorStatus(${a.hash.slice(0, 10)}…) = ${a.status}`) : bad(`anchorStatus(${a.hash.slice(0, 10)}…)`, `${parseInt(status.slice(-2), 16)} != ${a.status}`);
+    const deadline = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xc6a2397a' + a.hash.slice(2) }, 'latest']);
+    parseInt(deadline, 16) === a.deadline ? ok(`challengeDeadline(${a.hash.slice(0, 10)}…) = ${a.deadline}`) : bad(`challengeDeadline(${a.hash.slice(0, 10)}…)`, `${parseInt(deadline, 16)} != ${a.deadline}`);
+    const r = await rpc('eth_getTransactionReceipt', [a.tx]);
+    if (!r) bad(`anchor tx ${a.hash.slice(0, 10)}… receipt`, 'not found');
+    else {
+      r.status === '0x1' ? ok(`anchor tx ${a.hash.slice(0, 10)}… status 1`) : bad(`anchor tx ${a.hash.slice(0, 10)}… status`, r.status);
+      parseInt(r.blockNumber, 16) === a.block ? ok(`anchor tx ${a.hash.slice(0, 10)}… block ${a.block}`) : bad(`anchor tx ${a.hash.slice(0, 10)}… block`, `${parseInt(r.blockNumber, 16)} != ${a.block}`);
+      r.from.toLowerCase() === a.from.toLowerCase() ? ok(`anchor tx ${a.hash.slice(0, 10)}… sent by ${a.from === a.by ? 'the agent itself' : 'the deployer (relayer)'}`) : bad(`anchor tx ${a.hash.slice(0, 10)}… from`, `${r.from} != ${a.from}`);
+      r.to.toLowerCase() === DECISION_LOG.toLowerCase() ? ok(`anchor tx ${a.hash.slice(0, 10)}… to DecisionLogV2`) : bad(`anchor tx ${a.hash.slice(0, 10)}… to`, String(r.to));
+    }
   } catch (e) { bad(`anchor ${a.hash.slice(0, 10)}`, String(e)); }
 }
+try {
+  const nonce = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xc439fb3d' + '000000000000000000000000' + NEW_AGENT_EVM.slice(2).toLowerCase() }, 'latest']);
+  parseInt(nonce, 16) === V2_AGENT_NONCE ? ok(`agentNonce = ${V2_AGENT_NONCE}`) : bad('agentNonce', `${parseInt(nonce, 16)} != ${V2_AGENT_NONCE}`);
+  const rep = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xb9f79451' + '000000000000000000000000' + NEW_AGENT_EVM.slice(2).toLowerCase() }, 'latest']);
+  parseInt(rep, 16) === V2_REPUTATION ? ok(`reputation(agent) = ${V2_REPUTATION}`) : bad('reputation(agent)', `${parseInt(rep, 16)} != ${V2_REPUTATION}`);
+} catch (e) { bad('agentNonce/reputation', String(e)); }
+for (const c of V2_CHALLENGES) {
+  try {
+    const r = await rpc('eth_getTransactionReceipt', [c.tx]);
+    if (!r) { bad(`${c.label} receipt`, 'not found'); continue; }
+    r.status === '0x1' ? ok(`${c.label} status 1`) : bad(`${c.label} status`, r.status);
+    parseInt(r.blockNumber, 16) === c.block ? ok(`${c.label} block ${c.block}`) : bad(`${c.label} block`, `${parseInt(r.blockNumber, 16)} != ${c.block}`);
+  } catch (e) { bad(c.label, String(e)); }
+}
+try {
+  const r = await rpc('eth_getTransactionReceipt', [V2_SETTLE.tx]);
+  if (!r) bad('settle receipt', 'not found');
+  else {
+    r.status === '0x1' ? ok(`${V2_SETTLE.label} status 1`) : bad(`${V2_SETTLE.label} status`, r.status);
+    parseInt(r.blockNumber, 16) === V2_SETTLE.block ? ok(`${V2_SETTLE.label} block ${V2_SETTLE.block}`) : bad(`${V2_SETTLE.label} block`, `${parseInt(r.blockNumber, 16)} != ${V2_SETTLE.block}`);
+  }
+} catch (e) { bad(V2_SETTLE.label, String(e)); }
+try {
+  const r = await rpc('eth_getTransactionReceipt', [V2_BAD_FRESH.tx]);
+  if (!r) bad('bad-fresh receipt', 'not found');
+  else {
+    r.status === '0x0' ? ok('bad-fresh status 0 (bad signature refused on chain)') : bad('bad-fresh status', r.status);
+    parseInt(r.blockNumber, 16) === V2_BAD_FRESH.block ? ok(`bad-fresh block ${V2_BAD_FRESH.block}`) : bad('bad-fresh block', `${parseInt(r.blockNumber, 16)} != ${V2_BAD_FRESH.block}`);
+  }
+} catch (e) { bad(V2_BAD_FRESH.label, String(e)); }
+try {
+  const d = await rest(`/cosmos/tx/v1beta1/txs/${V2_WATCHER_WINDOW_TX}`);
+  const t = d.tx_response;
+  Number(t.code) === 0 ? ok('watcher-v2 window-open (MsgOpenEVMWindow) code 0') : bad('watcher-v2 window-open code', String(t.code));
+  Number(t.height) === V2_WATCHER_WINDOW_HEIGHT ? ok(`watcher-v2 window-open height ${V2_WATCHER_WINDOW_HEIGHT}`) : bad('watcher-v2 window-open height', `${t.height} != ${V2_WATCHER_WINDOW_HEIGHT}`);
+  const msg = d.tx.body.messages?.[0];
+  msg?.['@type'] === '/qorechain.pqc.v1.MsgOpenEVMWindow' && JSON.stringify(msg).toLowerCase().includes('53ebdee08096d256ce37c62442fc35c976f68691')
+    ? ok('watcher-v2 window-open scoped to DecisionLogV2')
+    : bad('watcher-v2 window-open payload', JSON.stringify(msg));
+} catch (e) { bad('watcher-v2 window-open', String(e)); }
 
 console.log('== live revokes ==');
 for (const rev of REVOKES) {
@@ -168,9 +244,17 @@ try {
   list2.some((g) => g.grantee === STRANGER2)
     ? bad('owner2 stranger grant gone', 'stranger grant still present')
     : ok('owner2 stranger grant gone (revoke held)');
+  // Owner2 was re-granted to the NEW agent (rotation re-grant, expiry
+  // 2026-12-07 — parallel work on the fix/owner2-feegrant branch, 30 Nov
+  // 2026): the load-bearing facts are the two grants to the new agent
+  // and zero to the retired agent. Owner1 still grants the retired
+  // agent (checked above) — that re-grant has not happened for owner1.
   list2.filter((g) => g.grantee === NEW_AGENT).length === 2
-    ? ok('owner2 agent holds exactly its 2 install grants')
-    : bad('owner2 agent grants', JSON.stringify(list2.map((g) => g.grantee)));
+    ? ok('owner2 new agent holds exactly its 2 grants (MsgRevoke + MsgRevokeAllowance)')
+    : bad('owner2 new agent grants', JSON.stringify(list2.map((g) => g.grantee)));
+  list2.some((g) => g.grantee === AGENT)
+    ? bad('owner2 retired agent grants', 'retired agent still holds owner2 grants')
+    : ok('owner2 grants 0 to the retired agent');
 } catch (e) { bad('grants lists', String(e)); }
 
 try {
@@ -199,21 +283,9 @@ for (const t of ROTATION_TXS) {
     Number(tr.height) === t.height ? ok(`rotation ${t.label} height ${t.height}`) : bad(`rotation ${t.label} height`, `${tr.height} != ${t.height}`);
   } catch (e) { bad(`rotation ${t.label}`, String(e)); }
 }
-try {
-  const r = await rpc('eth_getTransactionReceipt', [ANCHOR_AGENT_TX]);
-  if (!r) bad('anchor-from-agent receipt', 'not found');
-  else {
-    r.status === '0x1' ? ok('anchor-from-agent status 1') : bad('anchor-from-agent status', r.status);
-    parseInt(r.blockNumber, 16) === ANCHOR_AGENT_BLOCK ? ok(`anchor-from-agent block ${ANCHOR_AGENT_BLOCK}`) : bad('anchor-from-agent block', `${parseInt(r.blockNumber, 16)} != ${ANCHOR_AGENT_BLOCK}`);
-    r.from.toLowerCase() === NEW_AGENT_EVM.toLowerCase() ? ok('anchor-from-agent sent by the agent itself') : bad('anchor-from-agent from', `${r.from} != ${NEW_AGENT_EVM}`);
-    r.to.toLowerCase() === DECISION_LOG.toLowerCase() ? ok('anchor-from-agent to DecisionLog') : bad('anchor-from-agent to', String(r.to));
-  }
-  const anchored = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xdd649146' + ANCHOR_AGENT_HASH.slice(2) }, 'latest']);
-  anchored.endsWith('1') ? ok('rotation anchor anchored() true') : bad('rotation anchor anchored()', anchored);
-  const by = await rpc('eth_call', [{ to: DECISION_LOG, data: '0x95b29602' + ANCHOR_AGENT_HASH.slice(2) }, 'latest']);
-  const addr = '0x' + by.slice(-40);
-  addr.toLowerCase() === NEW_AGENT_EVM.toLowerCase() ? ok(`rotation anchor anchoredBy = agent ${NEW_AGENT_EVM.slice(0, 10)}…`) : bad('rotation anchor anchoredBy', `${addr} != ${NEW_AGENT_EVM}`);
-} catch (e) { bad('anchor-from-agent', String(e)); }
+// (The rotation anchors on the v1 contract are history now; the v2
+// anchors — including the watcher-v2 anchor from the agent itself —
+// are asserted in the '== anchors (v2) ==' section above.)
 
 console.log('== re-grant + rotation revoke (new agent, deployer owner) ==');
 for (const t of REGRANT_TXS) {
@@ -256,23 +328,9 @@ try {
     ? ok('rotation revoke decodes to MsgExec{MsgRevoke}')
     : bad('rotation revoke payload', JSON.stringify(msg?.['@type']));
 } catch (e) { bad('rotation revoke', String(e)); }
-for (const [label, tx, block] of [['anchor-test (agent itself)', ANCHOR_TEST_TX, ANCHOR_TEST_BLOCK], ['rotation-revoke anchor', ROTATION_REVOKE_ANCHOR_TX, ROTATION_REVOKE_ANCHOR_BLOCK]]) {
-  try {
-    const r = await rpc('eth_getTransactionReceipt', [tx]);
-    if (!r) { bad(`${label} receipt`, 'not found'); continue; }
-    r.status === '0x1' ? ok(`${label} status 1`) : bad(`${label} status`, r.status);
-    parseInt(r.blockNumber, 16) === block ? ok(`${label} block ${block}`) : bad(`${label} block`, `${parseInt(r.blockNumber, 16)} != ${block}`);
-    r.from.toLowerCase() === NEW_AGENT_EVM.toLowerCase() ? ok(`${label} sent by the agent itself`) : bad(`${label} from`, `${r.from} != ${NEW_AGENT_EVM}`);
-    r.to.toLowerCase() === DECISION_LOG.toLowerCase() ? ok(`${label} to DecisionLog`) : bad(`${label} to`, String(r.to));
-  } catch (e) { bad(label, String(e)); }
-}
-try {
-  const anchored = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xdd649146' + ROTATION_REVOKE_HASH.slice(2) }, 'latest']);
-  anchored.endsWith('1') ? ok('rotation-revoke decision anchored() true') : bad('rotation-revoke decision anchored()', anchored);
-  const by = await rpc('eth_call', [{ to: DECISION_LOG, data: '0x95b29602' + ROTATION_REVOKE_HASH.slice(2) }, 'latest']);
-  const addr = '0x' + by.slice(-40);
-  addr.toLowerCase() === NEW_AGENT_EVM.toLowerCase() ? ok(`rotation-revoke anchoredBy = agent ${NEW_AGENT_EVM.slice(0, 10)}…`) : bad('rotation-revoke anchoredBy', `${addr} != ${NEW_AGENT_EVM}`);
-} catch (e) { bad('rotation-revoke anchor read-back', String(e)); }
+// (The v1 anchor-test / rotation-revoke anchor receipts were asserted
+// here before the switch; they are v1 history now. The v2 watcher
+// anchor is asserted in the '== anchors (v2) ==' section above.)
 
 console.log('== AI stats endpoint ==');
 try {
