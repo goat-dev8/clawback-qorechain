@@ -11,11 +11,25 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { MsgRevoke } from "cosmjs-types/cosmos/authz/v1beta1/tx";
+import { encodeFunctionData } from "viem";
 import { AGENT_ADDRESS } from "@clawback/watcher/dist/config.js";
+import { DECISION_LOG_ABI } from "@clawback/watcher/dist/evmAnchor.js";
 import { buildDecisionEntry, Store } from "@clawback/watcher/dist/store.js";
 import { preTxHash } from "../src/tools.js";
 import type { McpConfig } from "../src/config.js";
-import { makeContext, toolListDecisions, toolListGrants, toolRevoke, toolStatus, toolVerifyAnchor, toolVerifyDecision } from "../src/tools.js";
+import {
+  anchorContractFor,
+  DECISION_LOG_V1_ABI,
+  DECISION_LOG_V1_ADDRESS,
+  DECISION_LOG_V2_ADDRESS,
+  makeContext,
+  toolListDecisions,
+  toolListGrants,
+  toolRevoke,
+  toolStatus,
+  toolVerifyAnchor,
+  toolVerifyDecision,
+} from "../src/tools.js";
 import type { AgentConnector } from "../src/agent.js";
 
 const OWNER = "qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz";
@@ -40,7 +54,7 @@ function testCfg(dataDir: string): McpConfig {
     agentKeyPath: path.join(dataDir, "keys", "agent-unified.json"),
     dataDir,
     evmRpc: "https://evm-testnet.qore.host",
-    decisionLog: "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90",
+    decisionLog: DECISION_LOG_V2_ADDRESS,
     sealRecipient: undefined,
     labStrangerKeyPath: undefined,
     watcherMode: "local",
@@ -402,4 +416,240 @@ describe("mcp tools (mocked chain)", () => {
     // of crashing — the hash verdict above is the local part.
     expect(out.revokeTx.error).toBeDefined();
   });
+
+  it("anchorContractFor maps v1, v2, custom and unknown addresses", async () => {
+    const cfg = testCfg(dir);
+    expect(anchorContractFor(DECISION_LOG_V1_ADDRESS, cfg)?.version).toBe(
+      "DecisionLog (v1, legacy)",
+    );
+    expect(anchorContractFor(DECISION_LOG_V2_ADDRESS, cfg)?.version).toBe(
+      "DecisionLogV2",
+    );
+    expect(anchorContractFor("0x0000000000000000000000000000000000000001", cfg)).toBeNull();
+    // A config that still points at v1 reads with the v1 ABI, not v2's.
+    const legacyCfg = { ...cfg, decisionLog: DECISION_LOG_V1_ADDRESS };
+    expect(anchorContractFor(DECISION_LOG_V1_ADDRESS, legacyCfg)?.version).toBe(
+      "DecisionLog (v1, legacy)",
+    );
+    expect(anchorContractFor(DECISION_LOG_V2_ADDRESS, legacyCfg)?.version).toBe(
+      "DecisionLogV2",
+    );
+  });
+
+  it("verify_anchor decodes a v1 anchor tx (legacy contract)", async () => {
+    const entry = (await store.loadDecisions())[0];
+    const txHash = `0x${"aa".repeat(32)}`;
+    const input = encodeFunctionData({
+      abi: DECISION_LOG_V1_ABI,
+      functionName: "anchor",
+      args: [
+        `0x${entry.hash}`,
+        OWNER_EVM,
+        AGENT_EVM,
+        "/cosmos.bank.v1beta1.MsgSend",
+        1,
+      ],
+    });
+    globalThis.fetch = mockEvmFetch({
+      receiptTo: DECISION_LOG_V1_ADDRESS,
+      txHash,
+      txInput: input,
+      stateByAddress: {
+        [DECISION_LOG_V1_ADDRESS.toLowerCase()]: {
+          anchored: true,
+          anchoredBy: AGENT_EVM,
+        },
+      },
+    }) as unknown as typeof fetch;
+    const ctx = makeContext(testCfg(dir), noKeyAgent());
+    const out = await toolJson(await toolVerifyAnchor(ctx, { txHash }));
+    expect(out.ok).toBe(true);
+    expect(out.isDecisionLog).toBe(true);
+    expect(out.anchorContract).toBe("DecisionLog (v1, legacy)");
+    expect(out.anchor.decisionHash).toBe(`0x${entry.hash}`);
+    expect(out.anchor.decision).toBe("revoke");
+    expect(out.anchor.anchored).toBe(true);
+    expect(out.anchor.anchoredByIsAgent).toBe(true);
+    expect(out.anchor.decisionInLocalLog.id).toBe(entry.id);
+  });
+
+  it("verify_anchor decodes a v2 anchor tx (nonce + challenge status)", async () => {
+    const entry = (await store.loadDecisions())[0];
+    const txHash = `0x${"bb".repeat(32)}`;
+    const input = encodeFunctionData({
+      abi: DECISION_LOG_ABI,
+      functionName: "anchor",
+      args: [
+        AGENT_EVM,
+        `0x${entry.hash}`,
+        OWNER_EVM,
+        AGENT_EVM,
+        "/cosmos.bank.v1beta1.MsgSend",
+        1,
+        3n,
+        "0x1234",
+      ],
+    });
+    globalThis.fetch = mockEvmFetch({
+      receiptTo: DECISION_LOG_V2_ADDRESS,
+      txHash,
+      txInput: input,
+      stateByAddress: {
+        [DECISION_LOG_V2_ADDRESS.toLowerCase()]: {
+          anchored: true,
+          anchoredBy: AGENT_EVM,
+          status: 2,
+        },
+      },
+    }) as unknown as typeof fetch;
+    const ctx = makeContext(testCfg(dir), noKeyAgent());
+    const out = await toolJson(await toolVerifyAnchor(ctx, { txHash }));
+    expect(out.ok).toBe(true);
+    expect(out.isDecisionLog).toBe(true);
+    expect(out.anchorContract).toBe("DecisionLogV2");
+    expect(out.anchor.agent.toLowerCase()).toBe(AGENT_EVM.toLowerCase());
+    expect(out.anchor.nonce).toBe("3");
+    expect(out.anchor.status).toBe("CHALLENGED");
+    expect(out.anchor.anchored).toBe(true);
+    expect(out.anchor.anchoredByIsAgent).toBe(true);
+  });
+
+  it("verify_decision falls back to v1 when the v2 read says unanchored", async () => {
+    // The anchor tx receipt points at an unknown contract (a stale
+    // receipt), so the tool tries v2 first, then v1 — and the v1 read
+    // is the one that says anchored.
+    const entry = (await store.loadDecisions())[0];
+    const txHash = `0x${"cc".repeat(32)}`;
+    const anchoredEntry = { ...entry, anchorTxHash: txHash };
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(
+      path.join(dir, "decisions.jsonl"),
+      JSON.stringify(anchoredEntry) + "\n",
+    );
+    globalThis.fetch = mockEvmFetch({
+      receiptTo: "0x0000000000000000000000000000000000000001",
+      txHash,
+      txInput: "0x",
+      stateByAddress: {
+        [DECISION_LOG_V2_ADDRESS.toLowerCase()]: {
+          anchored: false,
+          anchoredBy: "0x0000000000000000000000000000000000000000",
+        },
+        [DECISION_LOG_V1_ADDRESS.toLowerCase()]: {
+          anchored: true,
+          anchoredBy: AGENT_EVM,
+        },
+      },
+    }) as unknown as typeof fetch;
+    const ctx = makeContext(testCfg(dir), noKeyAgent());
+    const out = await toolJson(await toolVerifyDecision(ctx, { decisionId: entry.id }));
+    expect(out.ok).toBe(true);
+    expect(out.anchor.contract).toBe("DecisionLog (v1, legacy)");
+    expect(out.anchor.anchored).toBe(true);
+    expect(out.anchor.anchoredByIsAgent).toBe(true);
+  });
 });
+
+/** EVM addresses used in the anchor-calldata fixtures below. */
+const AGENT_EVM = "0x7a69502382a0288041e1c1584faefb4ce2a1cc3d";
+const OWNER_EVM = "0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48";
+
+/**
+ * Mock fetch for the Diana EVM RPC surface viem uses (eth_chainId,
+ * eth_getTransactionReceipt, eth_getTransactionByHash, eth_call).
+ * Non-EVM URLs 404, like the REST surface these tests do not mock.
+ */
+function mockEvmFetch(opts: {
+  receiptTo: string;
+  txHash: string;
+  txInput: string;
+  stateByAddress: Record<
+    string,
+    { anchored: boolean; anchoredBy: string; status?: number }
+  >;
+}) {
+  const sel = (abi: readonly unknown[], fn: string) =>
+    encodeFunctionData({
+      abi: abi as never,
+      functionName: fn as never,
+      args: [`0x${"00".repeat(32)}`] as never,
+    }).slice(0, 10);
+  const anchoredSel = sel(DECISION_LOG_ABI, "anchored");
+  const anchoredBySel = sel(DECISION_LOG_ABI, "anchoredBy");
+  const statusSel = sel(DECISION_LOG_ABI, "anchorStatus");
+  const boolRes = (b: boolean) => `0x${"0".repeat(63)}${b ? "1" : "0"}`;
+  const addrRes = (a: string) => `0x${"0".repeat(24)}${a.slice(2).toLowerCase()}`;
+  const uintRes = (n: number) => `0x${n.toString(16).padStart(64, "0")}`;
+  return vi.fn(async (url: string, init?: { body?: unknown }) => {
+    const u = String(url);
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    if (!u.includes("evm-testnet.qore.host")) {
+      return new Response("not found", { status: 404 });
+    }
+    const req = JSON.parse(String(init?.body ?? "{}"));
+    const respond = (method: string, params: unknown[]) => {
+      if (method === "eth_chainId") return "0x2648";
+      if (method === "eth_blockNumber") return "0xa8558b";
+      if (method === "eth_getTransactionReceipt") {
+        return {
+          blockHash: `0x${"11".repeat(32)}`,
+          blockNumber: "0xa81fc7",
+          contractAddress: null,
+          cumulativeGasUsed: "0x1000",
+          effectiveGasPrice: "0x1",
+          from: AGENT_EVM,
+          gasUsed: "0x1000",
+          logs: [],
+          logsBloom: `0x${"00".repeat(256)}`,
+          status: "0x1",
+          to: opts.receiptTo,
+          transactionHash: opts.txHash,
+          transactionIndex: "0x0",
+          type: "0x2",
+        };
+      }
+      if (method === "eth_getTransactionByHash") {
+        return {
+          blockHash: `0x${"11".repeat(32)}`,
+          blockNumber: "0xa81fc7",
+          chainId: "0x2648",
+          from: AGENT_EVM,
+          gas: "0x1000",
+          gasPrice: "0x1",
+          hash: opts.txHash,
+          input: opts.txInput,
+          maxFeePerGas: "0x1",
+          maxPriorityFeePerGas: "0x1",
+          nonce: "0x0",
+          to: opts.receiptTo,
+          transactionIndex: "0x0",
+          type: "0x2",
+          value: "0x0",
+          accessList: [],
+        };
+      }
+      if (method === "eth_call") {
+        const call = params[0] as { to: string; data: string };
+        const st = opts.stateByAddress[call.to.toLowerCase()] ?? {
+          anchored: false,
+          anchoredBy: "0x0000000000000000000000000000000000000000",
+        };
+        if (call.data.startsWith(anchoredSel)) return boolRes(st.anchored);
+        if (call.data.startsWith(anchoredBySel)) return addrRes(st.anchoredBy);
+        if (call.data.startsWith(statusSel)) return uintRes(st.status ?? 1);
+        throw new Error(`unexpected eth_call ${call.data.slice(0, 10)}`);
+      }
+      throw new Error(`unexpected rpc method ${method}`);
+    };
+    const one = (r: { id?: unknown; method: string; params?: unknown[] }) => ({
+      jsonrpc: "2.0",
+      id: r.id ?? 1,
+      result: respond(r.method, r.params ?? []),
+    });
+    return json(Array.isArray(req) ? req.map(one) : one(req));
+  });
+}

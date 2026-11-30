@@ -42,6 +42,7 @@ import {
 } from "@clawback/watcher/dist/signer.js";
 import {
   anchorDecision,
+  ANCHOR_STATUS_LABELS,
   DECISION_LOG_ABI,
 } from "@clawback/watcher/dist/evmAnchor.js";
 import {
@@ -84,6 +85,136 @@ function dianaChain(evmRpc: string) {
 function evmClient(cfg: McpConfig) {
   const chain = dianaChain(cfg.evmRpc);
   return createPublicClient({ chain, transport: http(cfg.evmRpc) });
+}
+
+/**
+ * DecisionLog v1 (legacy, permissionless) — still live as history.
+ * Anchors landed before the 30 Nov 2026 switch to DecisionLogV2 live
+ * here. A verify tool that only reads the configured (v2) contract
+ * reports those live anchors as unanchored — a false negative the
+ * 30 Nov 2026 client test caught (its steps 5/7/12d all mis-reported
+ * genuine v1 anchors after the v2 switch). The verify tools below
+ * therefore read the contract the anchor tx actually went to.
+ */
+export const DECISION_LOG_V1_ADDRESS =
+  "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90";
+
+/** DecisionLogV2 (production) — the configured default. */
+export const DECISION_LOG_V2_ADDRESS =
+  "0x53EBdEe08096D256ce37C62442fc35C976F68691";
+
+/** Minimal v1 ABI: only what verification needs. */
+export const DECISION_LOG_V1_ABI = [
+  {
+    name: "anchor",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "decisionHash", type: "bytes32" },
+      { name: "owner", type: "address" },
+      { name: "grantee", type: "address" },
+      { name: "msgTypeUrl", type: "string" },
+      { name: "decision", type: "uint8" },
+    ],
+    outputs: [],
+  },
+  {
+    name: "anchored",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "decisionHash", type: "bytes32" }],
+    outputs: [{ name: "", type: "bool" }],
+  },
+  {
+    name: "anchoredBy",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "decisionHash", type: "bytes32" }],
+    outputs: [{ name: "", type: "address" }],
+  },
+] as const;
+
+export interface AnchorContract {
+  address: string;
+  abi: typeof DECISION_LOG_ABI | typeof DECISION_LOG_V1_ABI;
+  version: "DecisionLogV2" | "DecisionLog (v1, legacy)";
+}
+
+/**
+ * Which anchor contract an address is: the legacy v1 one, the
+ * production v2 one, a custom-configured (v2-code) one, or neither.
+ * The known addresses win over the configured one, so a config that
+ * still points at v1 is read with the v1 ABI, not the v2 ABI.
+ * Exported for tests.
+ */
+export function anchorContractFor(
+  to: string | null | undefined,
+  cfg: McpConfig,
+): AnchorContract | null {
+  const t = (to ?? "").toLowerCase();
+  if (!t) return null;
+  if (t === DECISION_LOG_V1_ADDRESS.toLowerCase()) {
+    return {
+      address: DECISION_LOG_V1_ADDRESS,
+      abi: DECISION_LOG_V1_ABI,
+      version: "DecisionLog (v1, legacy)",
+    };
+  }
+  if (t === DECISION_LOG_V2_ADDRESS.toLowerCase()) {
+    return {
+      address: DECISION_LOG_V2_ADDRESS,
+      abi: DECISION_LOG_ABI,
+      version: "DecisionLogV2",
+    };
+  }
+  if (t === cfg.decisionLog.toLowerCase()) {
+    // A custom deployment: assume v2 code (the production shape).
+    return {
+      address: cfg.decisionLog,
+      abi: DECISION_LOG_ABI,
+      version: "DecisionLogV2",
+    };
+  }
+  return null;
+}
+
+/** The other known anchor contract (the fallback when the first read fails). */
+function otherAnchorContract(
+  known: AnchorContract,
+  cfg: McpConfig,
+): AnchorContract {
+  if (known.version === "DecisionLog (v1, legacy)") {
+    const v2 = cfg.decisionLog.toLowerCase() === DECISION_LOG_V2_ADDRESS.toLowerCase()
+      ? cfg.decisionLog
+      : DECISION_LOG_V2_ADDRESS;
+    return { address: v2, abi: DECISION_LOG_ABI, version: "DecisionLogV2" };
+  }
+  return {
+    address: DECISION_LOG_V1_ADDRESS,
+    abi: DECISION_LOG_V1_ABI,
+    version: "DecisionLog (v1, legacy)",
+  };
+}
+
+/** Read anchored()/anchoredBy() for one hash from one anchor contract. */
+async function readAnchorState(
+  client: ReturnType<typeof evmClient>,
+  contract: AnchorContract,
+  decisionHash: Hex,
+): Promise<{ anchored: boolean; anchoredBy: string }> {
+  const anchored = (await client.readContract({
+    address: contract.address as Address,
+    abi: contract.abi,
+    functionName: "anchored",
+    args: [decisionHash],
+  })) as boolean;
+  const anchoredBy = (await client.readContract({
+    address: contract.address as Address,
+    abi: contract.abi,
+    functionName: "anchoredBy",
+    args: [decisionHash],
+  })) as string;
+  return { anchored, anchoredBy };
 }
 
 /** The agent's EVM address (public): the unified agent's qor1 address
@@ -168,6 +299,11 @@ function decisionSummary(d: DecisionEntry) {
     grantExpiration: d.grantExpiration ?? null,
     txHash: d.txHash,
     anchorTxHash: d.anchorTxHash,
+    /** QoreSeal ML-KEM-1024 envelope sealing this decision's content
+     * (seal.ts): true when the entry carries one, false when it was
+     * logged unsealed. The envelope itself is in the decision log. */
+    sealed: d.sealed != null,
+    sealRecipient: d.sealed?.recipient ?? null,
   };
 }
 
@@ -354,33 +490,70 @@ export async function toolVerifyDecision(
       };
     }
   }
-  // On-chain: the DecisionLog anchor, if any.
+  // On-chain: the DecisionLog anchor, if any. The anchor tx went to
+  // exactly one of the two anchor contracts (v1 history, v2
+  // production) — read that one first, and fall back to the other
+  // when the first read says "not anchored" or fails, so a v1 anchor
+  // is never mis-reported as unanchored after the v2 switch.
   if (entry.anchorTxHash) {
     try {
       const client = evmClient(ctx.cfg);
       const receipt = await client.getTransactionReceipt({
         hash: entry.anchorTxHash as Hex,
       });
-      const anchored = (await client.readContract({
-        address: ctx.cfg.decisionLog as Address,
-        abi: DECISION_LOG_ABI,
-        functionName: "anchored",
-        args: [`0x${entry.hash}` as Hex],
-      })) as boolean;
-      const anchoredBy = (await client.readContract({
-        address: ctx.cfg.decisionLog as Address,
-        abi: DECISION_LOG_ABI,
-        functionName: "anchoredBy",
-        args: [`0x${entry.hash}` as Hex],
-      })) as string;
-      result.anchor = {
-        txHash: entry.anchorTxHash,
-        blockNumber: receipt.blockNumber.toString(),
-        status: receipt.status,
-        anchored,
-        anchoredBy,
-        anchoredByIsAgent: anchoredBy.toLowerCase() === agentEvmAddress().toLowerCase(),
-      };
+      const target = anchorContractFor(receipt.to, ctx.cfg);
+      const candidates = target
+        ? [target, otherAnchorContract(target, ctx.cfg)]
+        : [
+            anchorContractFor(ctx.cfg.decisionLog, ctx.cfg) ?? {
+              address: ctx.cfg.decisionLog,
+              abi: DECISION_LOG_ABI,
+              version: "DecisionLogV2" as const,
+            },
+            {
+              address: DECISION_LOG_V1_ADDRESS,
+              abi: DECISION_LOG_V1_ABI,
+              version: "DecisionLog (v1, legacy)" as const,
+            },
+          ];
+      let state: { anchored: boolean; anchoredBy: string } | null = null;
+      let used: AnchorContract | null = null;
+      for (const c of candidates) {
+        try {
+          const s = await readAnchorState(client, c, `0x${entry.hash}` as Hex);
+          if (!state) {
+            state = s;
+            used = c;
+          }
+          if (s.anchored) {
+            state = s;
+            used = c;
+            break;
+          }
+        } catch {
+          // Try the next contract.
+        }
+      }
+      if (state && used) {
+        result.anchor = {
+          txHash: entry.anchorTxHash,
+          blockNumber: receipt.blockNumber.toString(),
+          status: receipt.status,
+          contract: used.version,
+          contractAddress: used.address,
+          anchored: state.anchored,
+          anchoredBy: state.anchoredBy,
+          anchoredByIsAgent:
+            state.anchoredBy.toLowerCase() === agentEvmAddress().toLowerCase(),
+        };
+      } else {
+        result.anchor = {
+          txHash: entry.anchorTxHash,
+          blockNumber: receipt.blockNumber.toString(),
+          status: receipt.status,
+          error: "anchor state unreadable on both DecisionLog contracts",
+        };
+      }
     } catch (err) {
       result.anchor = {
         txHash: entry.anchorTxHash,
@@ -412,43 +585,87 @@ export async function toolVerifyAnchor(ctx: ToolContext, args: { txHash: string 
         status: receipt.status,
         from: receipt.from,
         to: receipt.to,
-        isDecisionLog: (receipt.to ?? "").toLowerCase() === ctx.cfg.decisionLog.toLowerCase(),
+        // Either anchor contract counts: v1 history and v2 production.
+        isDecisionLog: anchorContractFor(receipt.to, ctx.cfg) !== null,
+        anchorContract: anchorContractFor(receipt.to, ctx.cfg)?.version ?? null,
+        anchorContractAddress:
+          anchorContractFor(receipt.to, ctx.cfg)?.address ?? null,
       };
-      if (tx.input && tx.input !== "0x") {
+      const target = anchorContractFor(receipt.to, ctx.cfg);
+      if (tx.input && tx.input !== "0x" && target) {
         try {
           const decoded = decodeFunctionData({
-            abi: DECISION_LOG_ABI,
+            abi: target.abi,
             data: tx.input,
           });
           if (decoded.functionName === "anchor") {
-            const [decisionHash, owner, grantee, msgTypeUrl, decision] =
-              decoded.args as [string, string, string, string, number];
-            const anchored = (await client.readContract({
-              address: ctx.cfg.decisionLog as Address,
-              abi: DECISION_LOG_ABI,
-              functionName: "anchored",
-              args: [decisionHash as Hex],
-            })) as boolean;
-            const anchoredBy = (await client.readContract({
-              address: ctx.cfg.decisionLog as Address,
-              abi: DECISION_LOG_ABI,
-              functionName: "anchoredBy",
-              args: [decisionHash as Hex],
-            })) as string;
+            // v2 anchor(agent, hash, owner, grantee, msgTypeUrl,
+            // decision, nonce, signature); v1 anchor(hash, owner,
+            // grantee, msgTypeUrl, decision). Decode per contract.
+            let decisionHash: string;
+            let owner: string;
+            let grantee: string;
+            let msgTypeUrl: string;
+            let decision: number;
+            let nonce: bigint | null = null;
+            let agent: string | null = null;
+            if (target.version === "DecisionLogV2") {
+              const args = decoded.args as unknown as [
+                string,
+                string,
+                string,
+                string,
+                string,
+                number,
+                bigint,
+                string,
+              ];
+              [agent, decisionHash, owner, grantee, msgTypeUrl, decision, nonce] =
+                args;
+            } else {
+              const args = decoded.args as unknown as [
+                string,
+                string,
+                string,
+                string,
+                number,
+              ];
+              [decisionHash, owner, grantee, msgTypeUrl, decision] = args;
+            }
+            const state = await readAnchorState(
+              client,
+              target,
+              decisionHash as Hex,
+            );
+            // v2 only: the challenge-window status of the anchor.
+            let statusLabel: string | null = null;
+            if (target.version === "DecisionLogV2") {
+              const status = (await client.readContract({
+                address: target.address as Address,
+                abi: DECISION_LOG_ABI,
+                functionName: "anchorStatus",
+                args: [decisionHash as Hex],
+              })) as number;
+              statusLabel = ANCHOR_STATUS_LABELS[status] ?? String(status);
+            }
             const decisions = await ctx.store.loadDecisions();
             const entry = decisions.find(
               (d) => d.hash.toLowerCase() === decisionHash.slice(2).toLowerCase(),
             );
             out.anchor = {
               decisionHash,
+              agent,
               owner,
               grantee,
               msgTypeUrl,
               decision: ["keep", "revoke", "review"][decision] ?? decision,
-              anchored,
-              anchoredBy,
+              nonce: nonce === null ? null : nonce.toString(),
+              status: statusLabel,
+              anchored: state.anchored,
+              anchoredBy: state.anchoredBy,
               anchoredByIsAgent:
-                anchoredBy.toLowerCase() === agentEvmAddress().toLowerCase(),
+                state.anchoredBy.toLowerCase() ===
+                agentEvmAddress().toLowerCase(),
               decisionInLocalLog: entry ? decisionSummary(entry) : null,
             };
           } else {
@@ -458,6 +675,8 @@ export async function toolVerifyAnchor(ctx: ToolContext, args: { txHash: string 
           out.decodedFunction = null;
           out.note = "input data is not a DecisionLog call";
         }
+      } else if (tx.input && tx.input !== "0x" && !target) {
+        out.note = "tx did not go to either DecisionLog contract";
       }
       return ok(out);
     } catch (err) {
