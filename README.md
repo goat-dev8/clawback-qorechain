@@ -255,11 +255,11 @@ Re-run by hand on 30 Nov 2026 for this README. Commands are the ones to repeat.
 | Suite | Result | Command | When |
 |---|---|---|---|
 | Foundry (`DecisionLog`) | **17/17 pass** | `forge test` (repo root) | 30 Nov 2026 |
-| Watcher vitest | **70/70 pass** (8 files: rules, explainer, indexer, store, signer, evmAnchor, spending-rules, watch) | `npm test` in `packages/watcher` | 30 Nov 2026 |
+| Watcher vitest | **93/93 pass** (12 files: rules, explainer, indexer, store, signer, evmAnchor, spending-rules, watch, discovery, heartbeat, seal, config) | `npm test` in `packages/watcher` | 30 Nov 2026 |
 | Frontend vitest | **124/124 pass** (11 files) | `npx vitest run` in `apps/web` | 30 Nov 2026 |
 | Playwright (desktop + mobile) | **84 passed, 4 failed** (88 total) — all 4 are the known flaky load gate, see note below | `npx playwright test` in `apps/web` | 30 Nov 2026 |
 
-Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5) to 114/114, then to 124/124 in this round; the watcher from 42/42 to 45/45, then to 69/69 (unified-key rotation support + `test/evmAnchor.test.ts`), then to 70/70 (failed-revoke hash regression test, `docs/EVIDENCE.md` §14) — fix work since then added tests; the numbers above are the ones this README round actually produced (re-run 30 Nov 2026). The Foundry suite covers anchor event + marked, double-anchor revert, bad/keep/review decisions, same-hash/different-grantee and same-hash/different-decision reverts, different hashes both anchor, permissionless anchor by design, zero addresses, empty and long `msgTypeUrl`, fuzz over hash × decision (256 runs), plus the 2 `anchoredBy` attribution tests. The signer test is the regression test for the live-unblock encoding bug (§8 above).
+Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5) to 114/114, then to 124/124 in this round; the watcher from 42/42 to 45/45, then to 69/69 (unified-key rotation support + `test/evmAnchor.test.ts`), then to 70/70 (failed-revoke hash regression test, `docs/EVIDENCE.md` §14), then to 93/93 (owner2 feegrant restoration + 07:32 staleness regressions, `docs/EVIDENCE.md` §16) — fix work since then added tests; the numbers above are the ones this README round actually produced (re-run 30 Nov 2026). The Foundry suite covers anchor event + marked, double-anchor revert, bad/keep/review decisions, same-hash/different-grantee and same-hash/different-decision reverts, different hashes both anchor, permissionless anchor by design, zero addresses, empty and long `msgTypeUrl`, fuzz over hash × decision (256 runs), plus the 2 `anchoredBy` attribution tests. The signer test is the regression test for the live-unblock encoding bug (§8 above).
 
 **Playwright triage — read this, the number alone misleads.** The full run (84/4, 88 total — the suite grew from 72 with the dashboard-tab and judge-B specs) ran on this VM against the local preview build, after the copy-drift fix below. All 4 remaining failures are the known flaky load gate:
 
@@ -353,10 +353,11 @@ Re-take them any time: `node apps/web/shot-live.mjs` (Playwright, live site, no 
 # Watcher / agent (runs on the OWNER's own machine; keys stay local)
 cd packages/watcher
 npm install
-npm test            # vitest: 70/70
+npm test            # vitest: 93/93
 npm run build
 npx tsx src/cli.ts init                              # agent key, local file chmod 600
 npx tsx src/cli.ts grant-agent --owner-key <owner key file> --owner <qor1...>
+# ^ grants BOTH halves: GenericAuthorization(MsgRevoke) + (MsgRevokeAllowance), 7 days
 npx tsx src/cli.ts watch --owner <qor1...>           # watch loop
 npx tsx src/cli.ts scan --owner <qor1...>            # read-only single pass, no agent key
 npx tsx src/cli.ts status --owner <qor1...>          # status + recent decisions (hash-checked)
@@ -395,7 +396,7 @@ npx playwright test  # desktop + mobile
 
 ## Verification
 
-**Last verified: 30 Nov 2026** — `node scripts/verify-readme.mjs`: **100/100 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, re-grant to the new agent + live rotation revoke + agent anchors, AI stats, links — see the tables above for the per-item date and method).
+**Last verified: 30 Nov 2026** — `node scripts/verify-readme.mjs`: **101/101 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, re-grant to the new agent + live rotation revoke + agent anchors, AI stats, links — see the tables above for the per-item date and method).
 
 ```bash
 node scripts/verify-readme.mjs

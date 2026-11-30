@@ -46,8 +46,11 @@ Other honest limits:
 
 ## How it works
 
-1. Owner creates an agent key (`clawback init`) and grants it revoke-only
-   authority, expiring in 7 days (`clawback grant-agent`).
+1. Owner creates an agent key (`clawback init`) and grants it both halves
+   of revoke authority — `GenericAuthorization(MsgRevoke)` and
+   `GenericAuthorization(MsgRevokeAllowance)` — expiring in 7 days
+   (`clawback grant-agent`; `--revoke-only` / `--allowance-only` grant a
+   single half).
 2. The watcher (`clawback watch --owner <addr>`) polls the Cosmos REST API
    for new blocks, collects authz grants and feegrant allowances for the
    owner, and checks the chain AI flag for transactions touching those
@@ -84,7 +87,7 @@ npm run build
 # 1. Create the agent key (local file, chmod 600)
 npx tsx src/cli.ts init
 # 2. Fund the agent address with testnet QOR (dashboard faucet)
-# 3. Owner grants the agent revoke-only authority (owner signs with own key)
+# 3. Owner grants the agent both halves of revoke authority (owner signs with own key)
 npx tsx src/cli.ts grant-agent --owner-key <owner key file> --owner <qor1...>
 # 4. Watch
 npx tsx src/cli.ts watch --owner <qor1...>

@@ -11,7 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { MsgRevoke } from "cosmjs-types/cosmos/authz/v1beta1/tx";
 import { MsgRevokeAllowance } from "cosmjs-types/cosmos/feegrant/v1beta1/tx";
-import { agentRevokeFeegrant, agentRevokeGrant, type AgentConnection } from "../src/signer.js";
+import { agentRevokeFeegrant, agentRevokeGrant, resolveGrantHalves, type AgentConnection } from "../src/signer.js";
 
 const OWNER = "qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp";
 const AGENT = "qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9";
@@ -81,5 +81,17 @@ describe("agentRevokeFeegrant nested encoding (W-1, 29 Nov 2026)", () => {
     expect(decoded.granter).toBe(OWNER);
     expect(decoded.grantee).toBe(STRANGER);
     expect(seen[0].memo).toBe("clawback:abcdef0123456789");
+  });
+});
+
+describe("resolveGrantHalves — grant-agent grants both halves by default", () => {
+  it("defaults to both halves (the 8DB574C8… half-grant must not recur)", () => {
+    expect(resolveGrantHalves(["node", "cli.ts", "grant-agent"])).toBe("both");
+    expect(resolveGrantHalves([])).toBe("both");
+  });
+
+  it("honours the single-half flags", () => {
+    expect(resolveGrantHalves(["grant-agent", "--revoke-only"])).toBe("revoke-only");
+    expect(resolveGrantHalves(["grant-agent", "--allowance-only"])).toBe("allowance-only");
   });
 });

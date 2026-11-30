@@ -6,7 +6,10 @@
  *   clawback scan --owner <addr>            one scan pass, print decisions (no signing without a key)
  *   clawback watch --owner <addr>           loop: scan, explain, revoke, log
  *   clawback status [--owner <addr>]        grants + recent decisions + resume height
- *   clawback grant-agent --owner-key <file> owner grants the agent revoke-only authority
+ *   clawback grant-agent --owner-key <file> owner grants the agent its revoke authority:
+ *                                         BOTH GenericAuthorization(MsgRevoke) and
+ *                                         GenericAuthorization(MsgRevokeAllowance), 7 days
+ *                                         (--revoke-only / --allowance-only grant one half)
  *   clawback pause --owner-key <file>       owner revokes the agent's own grant
  *   clawback e2e                            live end-to-end run on Diana testnet
  *   clawback anchor-test --owner <addr>     live: agent opens its own scoped
@@ -36,7 +39,7 @@ import { fetchEvmWindow, fetchKemKey } from "@qorechain/sdk";
 import { getAiStats, getJson, getLatestHeight, listAuthzGrants } from "./indexer.js";
 import { loadConfig } from "./config.js";
 import { describeKey, loadKeyFile, loadOrGenerateKeyFile, loadOrGenerateUnifiedKeyFile } from "./keys.js";
-import { connectClassicalKey, connectKey, grantAgentRevokeOnly, ownerRevokeAgent } from "./signer.js";
+import { connectClassicalKey, connectKey, grantAgentRevokeAllowance, grantAgentRevokeOnly, ownerRevokeAgent, resolveGrantHalves } from "./signer.js";
 import { anchorDecision } from "./evmAnchor.js";
 import { HEARTBEAT_INTERVAL_BLOCKS } from "./heartbeat.js";
 import { Sealer, sha256Hex } from "./seal.js";
@@ -73,7 +76,10 @@ Usage:
   clawback scan --owner <addr>             One scan pass (decisions printed; revokes only with an agent key)
   clawback watch --owner <addr>            Continuous watch loop
   clawback status [--owner <addr>]         Show grants, recent decisions, resume height
-  clawback grant-agent --owner-key <file>  Owner grants the agent revoke-only authority (7 days)
+  clawback grant-agent --owner-key <file>  Owner grants the agent its revoke authority — BOTH
+                                           GenericAuthorization(MsgRevoke) and GenericAuthorization
+                                           (MsgRevokeAllowance) (7 days). --revoke-only /
+                                           --allowance-only grant a single half.
   clawback pause --owner-key <file>        Owner revokes the agent's own grant
   clawback e2e                             Live grant -> detect -> revoke -> verify run on testnet
   clawback anchor-test --owner <addr>      Live: agent opens its own scoped EVM window and anchors
@@ -85,7 +91,8 @@ Usage:
 
 Env: CLAWBACK_REST, CLAWBACK_OWNER, CLAWBACK_ALLOWLIST, CLAWBACK_LIMIT_UQOR,
      CLAWBACK_FLAG_BUDGET, CLAWBACK_POLL_SECONDS, CLAWBACK_LLM_ENDPOINT,
-     CLAWBACK_AGENT_KEY (default data/keys/agent.json),
+     CLAWBACK_AGENT_KEY (default: data/keys/agent-unified.json when it exists,
+     else data/keys/agent.json — the retired agent; never rely on the fallback),
      CLAWBACK_SEAL_RECIPIENT (default: the agent itself),
      CLAWBACK_LAB_STRANGER_KEY (default data/keys/attack-lab-stranger.json),
      CLAWBACK_WATCHER_MODE (local | hosted, default local).
@@ -117,7 +124,8 @@ async function main(): Promise<void> {
     console.log(
       "Fund this address with testnet QOR (dashboard faucet), then have the owner run:\n" +
         `  clawback grant-agent --owner-key <owner key file>\n` +
-        "The owner grants ONLY GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke).",
+        "The owner grants BOTH GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke) and " +
+        "GenericAuthorization(/cosmos.feegrant.v1beta1.MsgRevokeAllowance).",
     );
     return;
   }
@@ -226,7 +234,7 @@ async function main(): Promise<void> {
   if (cmd === "grant-agent") {
     const ownerKeyPath = arg("--owner-key");
     if (!ownerKeyPath || !owner) {
-      console.error("Usage: clawback grant-agent --owner-key <file> --owner <qor1...>");
+      console.error("Usage: clawback grant-agent --owner-key <file> --owner <qor1...> [--revoke-only | --allowance-only]");
       process.exitCode = 2;
       return;
     }
@@ -239,9 +247,17 @@ async function main(): Promise<void> {
     const ownerKey = await loadKeyFile(ownerKeyPath);
     const agentKey = await loadKeyFile(agentKeyPath);
     const conn = await connectKey({ ...cfg, owner }, ownerKey);
-    const res = await grantAgentRevokeOnly(conn.tx, owner, agentKey.address, 7);
-    console.log(`Owner granted agent ${agentKey.address} revoke-only authority.`);
-    console.log(`Tx: ${res.transactionHash} (height ${res.height})`);
+    const halves = resolveGrantHalves(process.argv);
+    if (halves !== "allowance-only") {
+      const res = await grantAgentRevokeOnly(conn.tx, owner, agentKey.address, 7);
+      console.log(`Owner granted agent ${agentKey.address} GenericAuthorization(MsgRevoke).`);
+      console.log(`Tx: ${res.transactionHash} (height ${res.height})`);
+    }
+    if (halves !== "revoke-only") {
+      const res = await grantAgentRevokeAllowance(conn.tx, owner, agentKey.address, 7);
+      console.log(`Owner granted agent ${agentKey.address} GenericAuthorization(MsgRevokeAllowance).`);
+      console.log(`Tx: ${res.transactionHash} (height ${res.height})`);
+    }
     return;
   }
 

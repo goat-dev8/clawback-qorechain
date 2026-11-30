@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+
 /** Shared configuration. Everything here is public except key material,
  * which is never read through this module. Env vars only; no secrets. */
 
@@ -93,11 +96,27 @@ export const REFUSED_VIA_AUTHZ: readonly string[] = [
   MSG_GRANT,
 ];
 
+/** Default agent key file: the unified (coin-60) production key when it
+ * exists, else the legacy native key. Same resolution as the MCP server
+ * (packages/mcp-server/src/config.ts). 30 Nov 2026: the old hard-coded
+ * default "data/keys/agent.json" pointed at the RETIRED agent after the
+ * rotation to qor10f54…, so any CLI run without CLAWBACK_AGENT_KEY
+ * silently ran as the retired agent — the 07:32 UTC mis-keyed scan
+ * (EVIDENCE.md §16) that mis-decided the new agent's own grants. An
+ * explicit CLAWBACK_AGENT_KEY always wins.
+ */
+export function defaultAgentKeyPath(dataDir: string): string {
+  const unified = path.join(dataDir, "keys", "agent-unified.json");
+  if (existsSync(unified)) return unified;
+  return path.join(dataDir, "keys", "agent.json");
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): WatcherConfig {
   const allowlist = (env.CLAWBACK_ALLOWLIST ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  const dataDir = env.CLAWBACK_DATA_DIR ?? "data";
   return {
     rest: (env.CLAWBACK_REST ?? REST_DEFAULT).replace(/\/$/, ""),
     owner: (env.CLAWBACK_OWNER ?? "").trim(),
@@ -107,8 +126,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WatcherConfig 
     pollSeconds: Number(env.CLAWBACK_POLL_SECONDS ?? "15"),
     llmEndpoint: env.CLAWBACK_LLM_ENDPOINT?.trim() || undefined,
     llmApiKey: env.CLAWBACK_LLM_API_KEY?.trim() || undefined,
-    agentKeyPath: env.CLAWBACK_AGENT_KEY ?? "data/keys/agent.json",
-    dataDir: env.CLAWBACK_DATA_DIR ?? "data",
+    agentKeyPath: env.CLAWBACK_AGENT_KEY ?? defaultAgentKeyPath(dataDir),
+    dataDir,
     evmRpc: (env.CLAWBACK_EVM_RPC ?? EVM_RPC_DEFAULT).replace(/\/$/, ""),
     decisionLog: (env.CLAWBACK_DECISION_LOG ?? DECISION_LOG_DEFAULT).trim(),
     sealRecipient: env.CLAWBACK_SEAL_RECIPIENT?.trim() || undefined,

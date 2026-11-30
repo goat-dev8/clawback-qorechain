@@ -753,6 +753,10 @@ watcher vitest 69/69, web vitest 124/124 after the switch. (Note:
 agent; the new agent needs `--key data/keys/agent-unified.json` or
 `CLAWBACK_AGENT_KEY`. One such mistaken re-grant happened during
 this proof, tx `54A8F9B2…` height 11014704, harmless duplicate.)
+**UPDATE (§16, 30 Nov 2026):** both traps in this note are now fixed
+in code — `grant-agent` grants BOTH halves by default and `--key`
+defaults to the unified key file when it exists, so a bare re-grant
+can no longer half-grant or re-grant the retired agent.
 There is NO Render watcher holding an agent key to swap: `render.yaml`
 is a read-only demo (`CLAWBACK_OWNER=""`, no key by design), no
 Render credentials exist on this machine, and no `onrender.com`
@@ -946,3 +950,172 @@ failed attempts are in the local decision log (215 → 229 entries,
 hash check still OK) as honest records. Lesson recorded: always pass
 `CLAWBACK_AGENT_KEY=data/keys/agent-unified.json` for production
 scans; the hosted service does this by construction.
+
+## 16. Missing owner2 feegrant half restored + 07:32 staleness root-caused and fixed (30 Nov 2026)
+
+**The missing grant.** `node scripts/verify-readme.mjs` went 100/1 —
+the single failure `owner2 agent grants`. Live state, read first-hand:
+owner2 `qor178777…` held exactly ONE grant to the new agent
+`qor10f54…`, `GenericAuthorization(MsgRevoke)`, exp
+2026-12-07T07:01:16Z; the `GenericAuthorization(MsgRevokeAllowance)`
+half never existed. The grant that did exist is tx `8DB574C8…`,
+height 11014747 (§13) — a single `MsgGrant` for the MsgRevoke half
+only. (Full hash not recovered: the LCD tx-search endpoint returns
+empty for both `tx.height` and `message.sender` event queries, so the
+prefix + height + live grant row stand as the record.)
+
+**Why it was missing — a CLI gap, not a chain failure.** The owner2
+grant was made with a bare `clawback grant-agent`, and until this fix
+that command called ONLY `grantAgentRevokeOnly`: the
+`grantAgentRevokeAllowance` helper existed in
+`packages/watcher/src/signer.ts` (used only by the `feegrant-proof.ts`
+script) but NO command called it, so there was no CLI path to the
+second half at all. The deployer's pair came via the QoreX re-grant
+page (both halves, `BD109362…` + `8CB63E40…`); owner2's came via the
+CLI and silently stopped at half. A bare re-grant could never again
+produce a fully-granted agent — until the fix below, it could never
+produce one at all through the CLI.
+
+**Correction to the check itself.** The failing check as written did
+NOT expect two new-agent grants: `scripts/verify-readme.mjs` still
+filtered owner2's list by `AGENT` — the RETIRED agent — a line the
+rotation commit `0834262` never updated (the deployer section of the
+same script WAS rotated to `NEW_AGENT` + "0 to the retired agent").
+Owner2's retired-agent grants are gone from the live list (they were
+still present at 07:02 UTC, decisions lines 213–214, KEEP
+R-ALLOWLIST; most likely cleared by the hosted watcher after go-live
+via owner discovery — no tx pinned down here), so the old
+expectation could never pass again. The line now filters `NEW_AGENT`,
+mirroring the deployer check. The end state the check asserts is
+unchanged in intent: the §8b owner holds exactly the new agent's 2
+install grants.
+
+**Restoration (CLI, no browser).** Owner2's own key file
+`data/keys/verify2-owner.json` (test-owner key on disk; env seed and
+deployer key never used or read), explicit `--key
+data/keys/agent-unified.json` (the new agent), `--allowance-only` so
+only the missing half was created:
+
+`npx tsx src/cli.ts grant-agent --owner-key data/keys/verify2-owner.json --key data/keys/agent-unified.json --owner qor178777csnlyrx9cxy4qp37dp75jynpn20x2dls6 --allowance-only`
+
+- Tx `5D003C812B7F87F1E3CC5296A7278C1F3AC391BCEC6DD502F9E46CF2AFF4FD00`,
+  height 11019094, code 0, memo `clawback: grant agent revoke-allowance`,
+  `MsgGrant` owner2 → new agent,
+  `GenericAuthorization(/cosmos.feegrant.v1beta1.MsgRevokeAllowance)`,
+  exp **2026-12-07T08:46:56.564Z** (~7 days).
+- Live list after: exactly 2 grants to the new agent — MsgRevoke exp
+  2026-12-07T07:01:16Z, MsgRevokeAllowance exp 2026-12-07T08:46:56Z.
+- Spend: owner2 balance 49,058 → 23,155 uqor = **25,903 uqor
+  (~0.026 QOR)** fee, paid by the test owner. Agent balance untouched.
+- `node scripts/verify-readme.mjs`: **101/101** after the grant and
+  the check correction.
+
+**Staleness investigation — the 07:32 flip.** Same grant, two
+opposite decisions 34 minutes apart (local decision log,
+`packages/watcher/data/decisions.jsonl`):
+
+- 06:58:27Z, lines 204–205: owner1's new-agent grants KEEP,
+  R-AGENT-GRANT (+ R-NEW-GRANT). The run was connected with the NEW
+  agent key (`CLAWBACK_AGENT_KEY=data/keys/agent-unified.json`, the
+  rotation-proof run).
+- 07:32:25Z / 07:32:26Z, lines 223–224 (`dec-900310f61a1a`,
+  `dec-1c47fb41dd70`): the SAME grants REVOKE, R-UNKNOWN only. All 14
+  decisions in lines 216–229 are deployer-owner, R-UNKNOWN, no
+  R-NEW-GRANT (firstSeen was already >10 min old — the grants were
+  re-scanned, not new).
+
+Findings, each verified rather than assumed:
+
+1. **R-AGENT-GRANT is NOT new-grant-only.** The exemption has no age
+   condition: the old agent's grants, first seen 17:54 UTC 29 Nov,
+   were still KEEP R-AGENT-GRANT at 19:37 (lines 12–13). The flip
+   was not grant age.
+2. **Root cause 1 — the engine gate matched only the connected key.**
+   `isAgentOwnGrant` compared the grantee to `agentAddress ?? AGENT_ADDRESS`:
+   with a connected key it NEVER consulted the production address.
+   The 07:32 run connected with the DEFAULT key file — the retired
+   agent `qor12gcm3…` — because `CLAWBACK_AGENT_KEY` was unset, so
+   the new agent's grants looked like unknown grantees. Fix
+   (`packages/watcher/src/rules.ts`): a grant is agent-own if its
+   grantee equals the connected address OR the production
+   `AGENT_ADDRESS`. Which key is connected now decides who SIGNS
+   revokes, never whether the production agent's install grants are
+   protected. The exemption stays narrow (MsgRevoke /
+   MsgRevokeAllowance only; MsgSend to the agent still revokes;
+   expiry and AI-flag still beat it, as before).
+3. **Root cause 2 — the default key pointed at the retired agent.**
+   `loadConfig` hard-coded `agentKeyPath: "data/keys/agent.json"`,
+   which stopped being the production identity at the rotation.
+   Fix (`packages/watcher/src/config.ts`): new exported
+   `defaultAgentKeyPath(dataDir)` prefers
+   `<dataDir>/keys/agent-unified.json` when it exists, else
+   `agent.json` — the same resolution the MCP server already had
+   (`packages/mcp-server/src/config.ts`). An explicit
+   `CLAWBACK_AGENT_KEY` always wins. This fixes the default for
+   every CLI command (scan / watch / grant-agent / pause), not just
+   the one that bit.
+4. **Why the failed revokes named the OLD agent.** The inner
+   `MsgRevoke` was built CORRECTLY — `agentRevokeGrant` passes
+   `grant.grantee` (the new agent) and the grant's own `msgTypeUrl`
+   (`packages/watcher/src/watch.ts` call site; no builder bug
+   there). The error names the MsgExec EXECUTOR: the chain checks
+   whether the executor holds a grant from the granter for the
+   nested message type, i.e. (owner1, retired agent, MsgRevoke) —
+   and the retired agent holds 0 deployer grants (§13). So the
+   simulation failed before the inner message was ever reached.
+   Independent confirmation the attempts cost nothing: all 14
+   entries have `txHash: null` (simulation failure = no broadcast,
+   not a landed failed tx), the retired agent's balance is still
+   exactly **14,056 uqor** — unchanged since the §15 sweep — and
+   §15's no-`clawback:`-memo check over blocks 11016018–11016080
+   stands.
+5. **The hosted watcher is exonerated.** At 07:32 UTC the Render
+   service was not live yet: the first deploy failed, the live code
+   (`d6c0000`) deployed ~08:00, D5 documented 08:03. The hosted
+   service runs with `CLAWBACK_AGENT_KEY_JSON` =
+   `agent-unified.json` by construction and revoked 7 stale grants
+   live after go-live. The 07:32 run was a LOCAL mis-keyed scan.
+6. **The web dashboard was checked, not affected.**
+   `apps/web/src/lib/rules.ts` compares against the production
+   `AGENT_ADDRESS` (new agent since `0834262`) and has no
+   connected-key concept, so it could never make this flip.
+7. **How close this came to real damage.** The mis-decision alone
+   was harmless only because the stale identity held no deployer
+   authority. The retired agent DID still hold owner2 grants at
+   07:02 (lines 213–214) — had the 07:32 run also scanned owner2,
+   its MsgExec would have passed simulation and the watcher would
+   have revoked the production agent's own owner2 grant live. The
+   rules fix (finding 2) closes that hole even if a stale key is
+   ever connected again.
+
+**Fixes (branch `fix/owner2-feegrant`, this commit).**
+
+- `packages/watcher/src/cli.ts` — `grant-agent` grants BOTH halves
+  by default; `--revoke-only` / `--allowance-only` grant a single
+  half; usage text updated (was: "revoke-only authority (7 days)").
+- `packages/watcher/src/signer.ts` — `resolveGrantHalves(argv)` pure
+  helper (`both` default).
+- `packages/watcher/src/rules.ts` — `isAgentOwnGrant` also matches
+  the production `AGENT_ADDRESS`.
+- `packages/watcher/src/config.ts` — `defaultAgentKeyPath(dataDir)`
+  + `loadConfig` uses it when `CLAWBACK_AGENT_KEY` is unset.
+- `scripts/verify-readme.mjs` — owner2 check filters `NEW_AGENT`.
+- Tests: `test/rules.test.ts` (+1: production grant KEEP under a
+  stale connected key, both halves, stranger still revokes),
+  `test/config.test.ts` (new, 5: unified-preferred / legacy
+  fallback / env-wins), `test/signer.test.ts` (+2: halves default
+  and flags). Watcher vitest **93/93 (12 files)**, `tsc` clean.
+  README test table + `verify-readme` count updated to match
+  (93/93, 101/101).
+
+**Spend for this fix:** 25,903 uqor (~0.026 QOR) from the §8b test
+owner for the restoration grant; 0 QOR for the 07:32 attempts
+(simulation failures, no broadcast); 0 QOR for the code fixes and
+test runs.
+
+**Residual (unchanged, D6 scheduled).** Both owner2 halves expire
+7 Dec 2026 (MsgRevoke 07:01:16Z, MsgRevokeAllowance 08:46:56Z) and
+the deployer's the same day 06:49:08Z; re-grant ~5–6 Dec so the
+fresh 7-day grants cover judging through 15 Dec. A bare
+`grant-agent` can no longer half-grant, so the D6 re-grant needs no
+flags.
