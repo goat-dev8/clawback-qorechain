@@ -12,6 +12,14 @@
  *   clawback anchor-test --owner <addr>     live: agent opens its own scoped
  *                                           EVM window + anchors a logged test
  *                                           decision on DecisionLog
+ *   clawback seal-status                     KEM registry status for the seal
+ *                                           recipient (registers the agent's
+ *                                           key first when it is the recipient)
+ *   clawback seal-verify                     re-open every sealed decision in
+ *                                           the local log with the agent's seal
+ *                                           keys (read-only, no chain writes)
+ *   clawback heartbeat [--force]             fire one heartbeat anchor now
+ *                                           (when due, or with --force)
  *   clawback spending-rules --print         owner-side MsgUpdateSpendingRules:
  *                                           print the message + install steps
  *                                           (no signing, no broadcast)
@@ -24,20 +32,29 @@
 
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { fetchEvmWindow } from "@qorechain/sdk";
-import { getAiStats, getJson, listAuthzGrants } from "./indexer.js";
+import { fetchEvmWindow, fetchKemKey } from "@qorechain/sdk";
+import { getAiStats, getJson, getLatestHeight, listAuthzGrants } from "./indexer.js";
 import { loadConfig } from "./config.js";
 import { describeKey, loadKeyFile, loadOrGenerateKeyFile, loadOrGenerateUnifiedKeyFile } from "./keys.js";
-import { connectKey, grantAgentRevokeOnly, ownerRevokeAgent } from "./signer.js";
+import { connectClassicalKey, connectKey, grantAgentRevokeOnly, ownerRevokeAgent } from "./signer.js";
 import { anchorDecision } from "./evmAnchor.js";
+import { HEARTBEAT_INTERVAL_BLOCKS } from "./heartbeat.js";
+import { Sealer, sha256Hex } from "./seal.js";
 import {
   buildUpdateSpendingRules,
   clawbackDefaultRules,
   describeSpendingRules,
   SPENDING_RULES_TYPE_URL,
 } from "./spending-rules.js";
-import { buildDecisionEntry, Store } from "./store.js";
-import { runScanPass, watchLoop } from "./watch.js";
+import { Store } from "./store.js";
+import {
+  buildSealedEntry,
+  maybeHeartbeat,
+  runDiscoveryPasses,
+  runScanPass,
+  watchLoop,
+  type ScanPassOptions,
+} from "./watch.js";
 import { runE2E } from "./e2e.js";
 
 function arg(name: string, def?: string): string | undefined {
@@ -68,7 +85,10 @@ Usage:
 
 Env: CLAWBACK_REST, CLAWBACK_OWNER, CLAWBACK_ALLOWLIST, CLAWBACK_LIMIT_UQOR,
      CLAWBACK_FLAG_BUDGET, CLAWBACK_POLL_SECONDS, CLAWBACK_LLM_ENDPOINT,
-     CLAWBACK_AGENT_KEY (default data/keys/agent.json).
+     CLAWBACK_AGENT_KEY (default data/keys/agent.json),
+     CLAWBACK_SEAL_RECIPIENT (default: the agent itself),
+     CLAWBACK_LAB_STRANGER_KEY (default data/keys/attack-lab-stranger.json),
+     CLAWBACK_WATCHER_MODE (local | hosted, default local).
 Keys live in local files (chmod 600) and are never printed.`);
 }
 
@@ -110,8 +130,10 @@ async function main(): Promise<void> {
     }
     const runCfg = { ...cfg, owner };
     let agent = null;
+    let agentKey = null;
     if (existsSync(runCfg.agentKeyPath)) {
       const key = await loadKeyFile(runCfg.agentKeyPath);
+      agentKey = key;
       console.log(`Agent key loaded: ${describeKey(key)}`);
       agent = await connectKey(runCfg, key);
       console.log(`Agent connected (hybrid-signed): ${agent.agentAddress}`);
@@ -121,9 +143,45 @@ async function main(): Promise<void> {
           `Run 'clawback init' to create one.`,
       );
     }
+    // KEM sealing (seal.ts): resolve the recipient's registered key;
+    // registers the agent's own key first when it is the recipient.
+    // A null sealer means "log unsealed" — revokes never wait on it.
+    const scanOpts: ScanPassOptions = {};
+    if (agent && agentKey) {
+      try {
+        scanOpts.sealer = await Sealer.resolve(runCfg, agent, agentKey, runCfg.sealRecipient);
+        if (scanOpts.sealer) {
+          console.log(
+            `KEM sealing ON: recipient ${scanOpts.sealer.recipient.address} ` +
+              `(mlkem1024, registered height ${scanOpts.sealer.recipient.registeredHeight})`,
+          );
+        }
+      } catch (err) {
+        console.error(
+          `[clawback] sealer resolution failed: ${err instanceof Error ? err.message : String(err)} — continuing unsealed.`,
+        );
+      }
+      // Attack Lab spend probe (labSpend.ts): the stranger signs
+      // classically; without its key file the probe is disabled.
+      const strangerPath =
+        runCfg.labStrangerKeyPath ?? "data/keys/attack-lab-stranger.json";
+      if (existsSync(strangerPath)) {
+        try {
+          const strangerKey = await loadKeyFile(strangerPath);
+          const conn = await connectClassicalKey(runCfg, strangerKey);
+          scanOpts.labStranger = { tx: conn.tx, address: conn.address };
+          console.log(`Lab stranger connected (classical): ${conn.address}`);
+        } catch (err) {
+          console.error(
+            `[clawback] lab stranger connect failed: ${err instanceof Error ? err.message : String(err)} — probe disabled.`,
+          );
+        }
+      }
+    }
     if (cmd === "scan") {
-      const report = await runScanPass(runCfg, store, agent);
+      const report = await runScanPass(runCfg, store, agent, { ...scanOpts, heartbeat: true });
       printReport(report);
+      await runDiscoveryPasses(runCfg, store, agent, scanOpts, printReport);
       return;
     }
     console.log(
@@ -132,7 +190,7 @@ async function main(): Promise<void> {
     );
     const controller = new AbortController();
     process.on("SIGINT", () => controller.abort());
-    await watchLoop(runCfg, store, agent, printReport, controller.signal);
+    await watchLoop(runCfg, store, agent, printReport, controller.signal, scanOpts);
     return;
   }
 
@@ -142,6 +200,8 @@ async function main(): Promise<void> {
     const check = Store.verifyDecisions(decisions);
     console.log(`Resume height: ${state.lastHeight || "(not started)"}`);
     console.log(`Decisions logged: ${decisions.length} (hash check: ${check.ok ? "OK" : `BAD: ${check.bad.join(", ")}`})`);
+    console.log(`  sealed (QoreSeal ML-KEM-1024): ${decisions.filter((d) => d.sealed).length} of ${decisions.length}`);
+    console.log(`  heartbeats: ${decisions.filter((d) => d.kind === "heartbeat").length} (last heartbeat height: ${state.lastHeartbeatHeight || "none yet"}; interval ${HEARTBEAT_INTERVAL_BLOCKS} blocks)`);
     if (owner) {
       const grants = await listAuthzGrants(cfg, owner);
       console.log(`Live authz grants for ${owner}: ${grants.length}`);
@@ -238,29 +298,40 @@ async function main(): Promise<void> {
     console.log(`Agent key loaded: ${describeKey(key)}`);
     const agent = await connectKey({ ...cfg, owner }, key);
     console.log(`Agent connected (hybrid-signed): ${agent.agentAddress} (EVM ${agent.evmAddress})`);
+    let anchorSealer = null;
+    try {
+      anchorSealer = await Sealer.resolve(cfg, agent, key, cfg.sealRecipient);
+    } catch (err) {
+      console.error(
+        `[clawback] sealer resolution failed: ${err instanceof Error ? err.message : String(err)} — anchor-test entry unsealed.`,
+      );
+    }
     const before = await fetchEvmWindow({ rest: cfg.rest, address: agent.agentAddress });
     console.log(
       `Agent window before: found=${before.found} live=${before.live} ` +
         `remainingTxs=${before.remainingTxs} remainingValue=${before.remainingValue} ` +
         `targets=${JSON.stringify(before.allowedTargets)}`,
     );
-    const entry = buildDecisionEntry({
-      owner,
-      grantee,
-      kind: "test",
-      msgTypeUrl,
-      decision: "revoke",
-      rulesHit: ["ANCHOR-TEST"],
-      explanation:
-        "LIVE ANCHOR TEST: this entry evaluates no live grant — it exists to prove " +
-        "the agent anchors decision hashes through its own scoped EVM window " +
-        "(DecisionLog only). The hash below is the real SHA-256 of this entry; " +
-        "the anchor tx is a real value-0 EVM call from the agent account.",
-      llmText: null,
-      llmPrompt: null,
-      aiFlagged: false,
-      txHash: null,
-    });
+    const entry = buildSealedEntry(
+      {
+        owner,
+        grantee,
+        kind: "test",
+        msgTypeUrl,
+        decision: "revoke",
+        rulesHit: ["ANCHOR-TEST"],
+        explanation:
+          "LIVE ANCHOR TEST: this entry evaluates no live grant — it exists to prove " +
+          "the agent anchors decision hashes through its own scoped EVM window " +
+          "(DecisionLog only). The hash below is the real SHA-256 of this entry; " +
+          "the anchor tx is a real value-0 EVM call from the agent account.",
+        llmText: null,
+        llmPrompt: null,
+        aiFlagged: false,
+        txHash: null,
+      },
+      anchorSealer,
+    );
     console.log(`Test decision: ${entry.id} hash=${entry.hash}`);
     try {
       const res = await anchorDecision(agent, cfg, entry);
@@ -279,6 +350,140 @@ async function main(): Promise<void> {
       );
       process.exitCode = 1;
     }
+    return;
+  }
+
+  if (cmd === "seal-status") {
+    // KEM registry status for the seal recipient (seal.ts). Resolves
+    // the sealer — which REGISTERS the agent's key first when the
+    // agent is the recipient and no key is registered yet (one
+    // MsgRegisterKEMKey, ~40,000 uqor). Also reports the granter's
+    // registry state, so the missing step for sealing-to-granter is
+    // visible in one command.
+    if (!existsSync(cfg.agentKeyPath)) {
+      console.error(`No agent key at ${cfg.agentKeyPath}. Run 'clawback init' first.`);
+      process.exitCode = 2;
+      return;
+    }
+    const key = await loadKeyFile(cfg.agentKeyPath);
+    const agent = await connectKey({ ...cfg, owner: owner || cfg.owner }, key);
+    const recipient = cfg.sealRecipient ?? agent.agentAddress;
+    const granterKem = owner
+      ? await fetchKemKey({ rest: cfg.rest, address: owner })
+      : null;
+    if (granterKem) {
+      console.log(
+        `Granter ${owner}: KEM ${granterKem.found ? `registered (algorithm ${granterKem.key?.algorithmName ?? "?"}, height ${granterKem.key?.registeredHeight})` : "NOT registered (found:false)"}`,
+      );
+    }
+    const sealer = await Sealer.resolve(cfg, agent, key, recipient);
+    if (!sealer) {
+      console.log(
+        `Seal recipient ${recipient}: NO registered KEM key — decisions are logged UNSEALED.`,
+      );
+      return;
+    }
+    console.log(`Seal recipient: ${sealer.recipient.address}`);
+    console.log(`  algorithm: mlkem1024 (id 2), registered height ${sealer.recipient.registeredHeight}`);
+    console.log(`  pubkey sha256: ${sha256Hex(sealer.recipient.mlkemPublicKey)}`);
+    console.log(`  recipient is the agent itself: ${sealer.recipient.isAgent}`);
+    return;
+  }
+
+  if (cmd === "seal-verify") {
+    // Re-open every sealed decision in the local log with the agent's
+    // seal keys and check the plaintext matches the stored entry
+    // field-for-field. Read-only: no registration, no broadcast.
+    if (!existsSync(cfg.agentKeyPath)) {
+      console.error(`No agent key at ${cfg.agentKeyPath}. Run 'clawback init' first.`);
+      process.exitCode = 2;
+      return;
+    }
+    const key = await loadKeyFile(cfg.agentKeyPath);
+    const agent = await connectKey({ ...cfg, owner: owner || cfg.owner }, key);
+    const sealer = await Sealer.openOnly(cfg, agent, key);
+    if (!sealer) {
+      console.log("No KEM key registered for the agent — nothing sealed can be verified.");
+      process.exitCode = 1;
+      return;
+    }
+    const decisions = await store.loadDecisions();
+    const sealed = decisions.filter((d) => d.sealed);
+    let ok = 0;
+    const bad: string[] = [];
+    for (const d of sealed) {
+      try {
+        const plain = sealer.openDecision(d.sealed!);
+        const match =
+          plain.owner === d.owner &&
+          plain.grantee === d.grantee &&
+          plain.kind === d.kind &&
+          plain.msgTypeUrl === d.msgTypeUrl &&
+          plain.decision === d.decision &&
+          JSON.stringify(plain.rulesHit) === JSON.stringify(d.rulesHit) &&
+          plain.explanation === d.explanation &&
+          plain.ts === d.ts;
+        if (!match) throw new Error("plaintext fields do not match the stored entry");
+        ok++;
+      } catch (err) {
+        bad.push(`${d.id}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    console.log(`Sealed decisions: ${sealed.length} (of ${decisions.length} total)`);
+    console.log(`Opened + field-matched: ${ok}`);
+    if (bad.length > 0) {
+      console.log(`FAILED: ${bad.length}`);
+      for (const b of bad) console.log(`  - ${b}`);
+      process.exitCode = 1;
+    } else {
+      console.log("All sealed envelopes open to exactly the stored decision content.");
+    }
+    return;
+  }
+
+  if (cmd === "heartbeat") {
+    // Fire one heartbeat anchor now (heartbeat.ts). Respects the
+    // interval unless --force is given. Registers the agent KEM key
+    // first when sealing is on and the key is missing (sealer
+    // resolution, same as scan/watch).
+    if (!owner) {
+      console.error("Missing owner address: pass --owner <qor1...> or set CLAWBACK_OWNER.");
+      process.exitCode = 2;
+      return;
+    }
+    if (!existsSync(cfg.agentKeyPath)) {
+      console.error(`No agent key at ${cfg.agentKeyPath}. Run 'clawback init' first.`);
+      process.exitCode = 2;
+      return;
+    }
+    const key = await loadKeyFile(cfg.agentKeyPath);
+    const agent = await connectKey({ ...cfg, owner }, key);
+    let sealer = null;
+    try {
+      sealer = await Sealer.resolve(cfg, agent, key, cfg.sealRecipient);
+    } catch (err) {
+      console.error(
+        `[clawback] sealer resolution failed: ${err instanceof Error ? err.message : String(err)} — heartbeat unsealed.`,
+      );
+    }
+    if (process.argv.includes("--force")) {
+      const state = await store.loadState();
+      state.lastHeartbeatHeight = 0;
+      await store.saveState(state);
+    }
+    const height = await getLatestHeight(cfg);
+    const decisions = await store.loadDecisions();
+    const hb = await maybeHeartbeat({ ...cfg, owner }, store, agent, height, decisions.length, sealer);
+    if (!hb) {
+      const state = await store.loadState();
+      console.log(
+        `Heartbeat not due: last=${state.lastHeartbeatHeight || "none"} height=${height} ` +
+          `interval=${HEARTBEAT_INTERVAL_BLOCKS} blocks — next at ${(state.lastHeartbeatHeight || 0) + HEARTBEAT_INTERVAL_BLOCKS}. Use --force to fire one now.`,
+      );
+      return;
+    }
+    console.log(`Heartbeat decision ${hb.entryHash.slice(0, 16)}… height=${hb.height}`);
+    console.log(hb.anchorTxHash ? `  anchor tx: ${hb.anchorTxHash}` : "  anchor FAILED (entry stored unanchored)");
     return;
   }
 
@@ -343,14 +548,14 @@ async function main(): Promise<void> {
 }
 
 function printReport(report: Awaited<ReturnType<typeof runScanPass>>): void {
-  console.log(`\n[clawback] height ${report.height} — ${report.grantsSeen} grant(s) seen`);
+  console.log(`\n[clawback] owner ${report.owner} — height ${report.height} — ${report.grantsSeen} grant(s) seen`);
   if (report.aiStats) {
     console.log(
       `  chain AI (aggregate only): routed ${report.aiStats.txsRouted}, flagged ${report.aiStats.txsFlagged}, rejected ${report.aiStats.txsRejected}`,
     );
   }
   for (const d of report.decisions) {
-    console.log(`  [${d.decision}] ${d.grantee} ${d.msgTypeUrl} rules=${d.rulesHit.join(",") || "none"} tx=${d.txHash ?? "-"}`);
+    console.log(`  [${d.decision}] ${d.grantee} ${d.msgTypeUrl} rules=${d.rulesHit.join(",") || "none"} tx=${d.txHash ?? "-"} sealed=${d.sealed ? "yes" : "no"}`);
     console.log(`      ${d.explanation}`);
   }
   for (const n of report.evmNotes) console.log(`  NOTE (cannot revoke): ${n}`);
@@ -359,6 +564,15 @@ function printReport(report: Awaited<ReturnType<typeof runScanPass>>): void {
   }
   for (const a of report.anchorsSubmitted) {
     console.log(`  ANCHORED decision ${a.decisionHash.slice(0, 16)}… tx=${a.txHash}`);
+  }
+  for (const h of report.heartbeats) {
+    console.log(
+      `  HEARTBEAT decision ${h.entryHash.slice(0, 16)}… height=${h.height} ` +
+        (h.anchorTxHash ? `anchor tx=${h.anchorTxHash}` : "anchor FAILED (entry stored unanchored)"),
+    );
+  }
+  for (const s of report.labSpends) {
+    console.log(`  LAB ${s.phase}: tx=${s.txHash} code=${s.code}${s.rawLog ? ` log=${s.rawLog.slice(0, 160)}` : ""}`);
   }
 }
 

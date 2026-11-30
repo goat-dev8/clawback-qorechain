@@ -20,6 +20,11 @@ const cfg: WatcherConfig = {
   llmApiKey: undefined,
   agentKeyPath: "data/keys/agent.json",
   dataDir: "data",
+  evmRpc: "https://evm-testnet.qore.host",
+  decisionLog: "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90",
+  sealRecipient: undefined,
+  labStrangerKeyPath: undefined,
+  watcherMode: "local",
 };
 
 function mockFetch(routes: Record<string, unknown>): typeof fetch {

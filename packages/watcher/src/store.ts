@@ -5,9 +5,13 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import type { SealedDecision } from "./seal.js";
 
 export interface WatcherState {
   lastHeight: number;
+  /** Height of the last ANCHORED heartbeat (0 = none yet). The next
+   * heartbeat is due HEARTBEAT_INTERVAL_BLOCKS later (heartbeat.ts). */
+  lastHeartbeatHeight: number;
   /** grant instance key -> first-seen ISO time. Key: `${kind}:${grantee}:${msgTypeUrl}|${expiration}`
    * (see revokeDedupeKey in watch.ts) — a re-created grant is a new instance. */
   seenGrants: Record<string, string>;
@@ -40,6 +44,13 @@ export interface DecisionEntry {
    * commits to the hash computed BEFORE the anchor tx exists, so the
    * stored hash must recompute without this field (see hashEntry). */
   anchorTxHash: string | null;
+  /** QoreSeal ML-KEM-1024 envelope sealing this decision's content to
+   * the recipient's chain-registered KEM key (seal.ts). Unlike
+   * anchorTxHash it IS part of the hashed entry: the envelope is
+   * produced BEFORE the entry is hashed, so the stored hash commits
+   * to it. Null when sealing was disabled (no registered recipient
+   * key) or the seal failed — an unsealed entry still verifies. */
+  sealed?: SealedDecision | null;
   /** SHA-256 of the canonical JSON of this entry without `hash` itself. */
   hash: string;
 }
@@ -90,6 +101,7 @@ export function buildDecisionEntry(
     ...clean,
     grantExpiration: clean.grantExpiration ?? null,
     anchorTxHash: clean.anchorTxHash ?? null,
+    sealed: clean.sealed ?? null,
     ts,
   };
   const hash = hashEntry(withoutHash);
@@ -113,7 +125,7 @@ export class Store {
       const raw = await readFile(this.statePath, "utf8");
       return JSON.parse(raw) as WatcherState;
     } catch {
-      return { lastHeight: 0, seenGrants: {}, updatedAt: new Date().toISOString() };
+      return { lastHeight: 0, lastHeartbeatHeight: 0, seenGrants: {}, updatedAt: new Date().toISOString() };
     }
   }
 
@@ -129,6 +141,15 @@ export class Store {
   async appendDecision(entry: DecisionEntry): Promise<void> {
     await mkdir(this.dataDir, { recursive: true });
     await appendFile(this.decisionsPath, JSON.stringify(entry) + "\n", { mode: 0o600 });
+  }
+
+  /** Append one JSON record to a sibling JSONL file in the data dir
+   * (e.g. lab-spend.jsonl for Attack Lab probe results). */
+  async appendJsonl(filename: string, record: unknown): Promise<void> {
+    await mkdir(this.dataDir, { recursive: true });
+    await appendFile(path.join(this.dataDir, filename), JSON.stringify(record) + "\n", {
+      mode: 0o600,
+    });
   }
 
   async loadDecisions(): Promise<DecisionEntry[]> {

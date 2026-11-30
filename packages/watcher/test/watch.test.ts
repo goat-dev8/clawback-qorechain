@@ -36,26 +36,34 @@ const MSG_REVOKE = "/cosmos.authz.v1beta1.MsgRevoke";
 describe("revokeDedupeKey", () => {
   it("same grant instance (same expiry) dedupes to the same key", () => {
     expect(
-      revokeDedupeKey("authz", STRANGER, MSG_SEND, "2026-12-07T02:31:52.457Z"),
+      revokeDedupeKey(OWNER, "authz", STRANGER, MSG_SEND, "2026-12-07T02:31:52.457Z"),
     ).toBe(
-      revokeDedupeKey("authz", STRANGER, MSG_SEND, "2026-12-07T02:31:52.457Z"),
+      revokeDedupeKey(OWNER, "authz", STRANGER, MSG_SEND, "2026-12-07T02:31:52.457Z"),
     );
   });
 
   it("re-created grant (new expiry) is a different key", () => {
     expect(
-      revokeDedupeKey("authz", STRANGER, MSG_SEND, "2026-12-07T02:31:52.457Z"),
+      revokeDedupeKey(OWNER, "authz", STRANGER, MSG_SEND, "2026-12-07T02:31:52.457Z"),
     ).not.toBe(
-      revokeDedupeKey("authz", STRANGER, MSG_SEND, "2026-12-07T02:47:18.031Z"),
+      revokeDedupeKey(OWNER, "authz", STRANGER, MSG_SEND, "2026-12-07T02:47:18.031Z"),
     );
   });
 
   it("a grant with no expiry keys on the empty expiry", () => {
-    expect(revokeDedupeKey("authz", STRANGER, MSG_SEND, null)).toBe(
-      `authz:${STRANGER}:${MSG_SEND}|`,
+    expect(revokeDedupeKey(OWNER, "authz", STRANGER, MSG_SEND, null)).toBe(
+      `${OWNER}|authz:${STRANGER}:${MSG_SEND}|`,
     );
-    expect(revokeDedupeKey("authz", STRANGER, MSG_SEND, undefined)).toBe(
-      revokeDedupeKey("authz", STRANGER, MSG_SEND, null),
+    expect(revokeDedupeKey(OWNER, "authz", STRANGER, MSG_SEND, undefined)).toBe(
+      revokeDedupeKey(OWNER, "authz", STRANGER, MSG_SEND, null),
+    );
+  });
+
+  it("the same grant from a different owner is a different key (owner discovery)", () => {
+    expect(
+      revokeDedupeKey(OWNER, "authz", STRANGER, MSG_SEND, "2026-12-07T02:31:52.457Z"),
+    ).not.toBe(
+      revokeDedupeKey("qor1otherowner", "authz", STRANGER, MSG_SEND, "2026-12-07T02:31:52.457Z"),
     );
   });
 });
@@ -124,6 +132,9 @@ describe("runScanPass re-created grants", () => {
     dataDir: "",
     evmRpc: "https://evm-testnet.qore.host",
     decisionLog: "0xdd957eBb73FDE0697b1fAad938b777A3dab56b90",
+    sealRecipient: undefined,
+    labStrangerKeyPath: undefined,
+    watcherMode: "local",
   };
   const agent = { agentAddress: AGENT } as never;
 
@@ -193,6 +204,30 @@ describe("runScanPass re-created grants", () => {
       const r3 = await runScanPass(runCfg, store, agent);
       expect(r3.revokesSubmitted).toHaveLength(1);
       expect(vi.mocked(agentRevokeGrant).mock.calls).toHaveLength(2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a pass for a discovered owner attributes entries to that owner", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "clawback-watch-"));
+    try {
+      const store = new Store(dir);
+      const runCfg = { ...cfg, dataDir: dir };
+      vi.mocked(scanOnce).mockImplementation(async () => ({
+        height: 11004037,
+        grants: [strangerGrant("2026-12-07T02:31:52.457Z")],
+        feegrants: [],
+        touchingTxs: [],
+        flagged: {},
+        aiStats: null,
+        evmNotes: [],
+      }));
+      const r = await runScanPass(runCfg, store, agent, { owner: "qor1visitor" });
+      expect(r.owner).toBe("qor1visitor");
+      expect(r.decisions).toHaveLength(1);
+      expect(r.decisions[0].owner).toBe("qor1visitor");
+      expect(r.revokesSubmitted).toHaveLength(1);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

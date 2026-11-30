@@ -26,11 +26,20 @@ export interface WatcherConfig {
   evmRpc: string;
   /** DecisionLog contract the agent anchors decision hashes on. */
   decisionLog: string;
+  /** Seal recipient (qor1...): whose chain-registered KEM key decision
+   * details are sealed to. Unset = the agent itself (seal.ts). */
+  sealRecipient: string | undefined;
+  /** Path to the Attack Lab stranger key file (chmod 600, gitignored).
+   * Unset = data/keys/attack-lab-stranger.json when it exists; the
+   * lab spend probe is disabled without it. */
+  labStrangerKeyPath: string | undefined;
+  /** "local" (operator machine) or "hosted" (Render). Recorded on
+   * heartbeat entries so the two are never confused. */
+  watcherMode: string;
 }
 
 export const CHAIN_ID = "qorechain-diana";
-export const EVM_CHAIN_ID = 9800;
-export const EVM_RPC_DEFAULT = "https://evm-testnet.qore.host";
+export const EVM_CHAIN_ID = 9800;export const EVM_RPC_DEFAULT = "https://evm-testnet.qore.host";
 /** DecisionLog (Diana EVM, chain 9800) — anchors decision hashes.
  * Deployed 29 Nov 2026; see docs/EVIDENCE.md §2. The agent's EVM
  * window admits ONLY this target (evmAnchor.ts). */
@@ -102,6 +111,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WatcherConfig 
     dataDir: env.CLAWBACK_DATA_DIR ?? "data",
     evmRpc: (env.CLAWBACK_EVM_RPC ?? EVM_RPC_DEFAULT).replace(/\/$/, ""),
     decisionLog: (env.CLAWBACK_DECISION_LOG ?? DECISION_LOG_DEFAULT).trim(),
+    sealRecipient: env.CLAWBACK_SEAL_RECIPIENT?.trim() || undefined,
+    labStrangerKeyPath: env.CLAWBACK_LAB_STRANGER_KEY?.trim() || undefined,
+    watcherMode: (env.CLAWBACK_WATCHER_MODE ?? "local").trim() || "local",
   };
 }
 

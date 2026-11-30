@@ -72,7 +72,7 @@ describe("decision log hashing", () => {
       const store = new Store(dir);
       const s0 = await store.loadState();
       expect(s0.lastHeight).toBe(0);
-      await store.saveState({ lastHeight: 10939717, seenGrants: { "authz:qor1x:/cosmos.bank.v1beta1.MsgSend": "2026-11-29T02:00:00Z" }, updatedAt: "" });
+      await store.saveState({ lastHeight: 10939717, lastHeartbeatHeight: 0, seenGrants: { "authz:qor1x:/cosmos.bank.v1beta1.MsgSend": "2026-11-29T02:00:00Z" }, updatedAt: "" });
       const s1 = await new Store(dir).loadState();
       expect(s1.lastHeight).toBe(10939717);
       expect(s1.seenGrants["authz:qor1x:/cosmos.bank.v1beta1.MsgSend"]).toBe("2026-11-29T02:00:00Z");

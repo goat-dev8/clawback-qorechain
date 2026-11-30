@@ -136,7 +136,11 @@ export async function connectKey(
  * so the returned code/height are the DeliverTx result, like the
  * TxClient's commit mode.
  */
-function connectUnifiedTx(cfg: WatcherConfig, unified: UnifiedAccount): TxClient {
+function connectUnifiedTx(
+  cfg: WatcherConfig,
+  unified: UnifiedAccount,
+  forceClassical = false,
+): TxClient {
   const rest = cfg.rest;
   const hybridSigner = new EthNativeSigner(unified, { rest });
   const classicalSigner = new EthNativeSigner(unified, { rest, signMode: "classical" });
@@ -159,8 +163,10 @@ function connectUnifiedTx(cfg: WatcherConfig, unified: UnifiedAccount): TxClient
       _fee: unknown,
       memo?: string,
     ): Promise<BroadcastResult> {
-      const status = await fetchPqcStatus({ rest, address: unified.cosmos });
-      const signer = status?.registered ? hybridSigner : classicalSigner;
+      const status = forceClassical
+        ? null
+        : await fetchPqcStatus({ rest, address: unified.cosmos });
+      const signer = forceClassical || !status?.registered ? classicalSigner : hybridSigner;
       const { accountNumber, sequence } = await fetchAccountSequence(rest, unified.cosmos);
       const res = await signer.signAndBroadcast(transport, {
         chainId: CHAIN_ID,
@@ -183,7 +189,7 @@ function connectUnifiedTx(cfg: WatcherConfig, unified: UnifiedAccount): TxClient
 }
 
 /** Fixed fee table for unified txs (see connectUnifiedTx). */
-function unifiedFee(messages: readonly EncodeObject[]): StdFee {
+export function unifiedFee(messages: readonly EncodeObject[]): StdFee {
   const types = messages.map((m) => m.typeUrl);
   if (types.some((t) => t.includes("MsgRegisterPQCKey"))) {
     return { amount: [{ denom: "uqor", amount: "60000" }], gas: "600000" };
@@ -207,7 +213,7 @@ async function fetchAccountSequence(
   };
 }
 
-async function broadcastAndWaitTx(
+export async function broadcastAndWaitTx(
   rest: string,
   txBytes: Uint8Array,
 ): Promise<{
@@ -258,6 +264,34 @@ async function broadcastAndWaitTx(
     }
   }
   throw new Error(`tx ${hash} not indexed after 60s`);
+}
+
+/** Classical-only connection for a key that must NEVER register a PQC
+ * key (the Attack Lab stranger, labSpend.ts): a fresh account signs
+ * classically — that is what fresh accounts use before PQC
+ * registration — and no registration is attempted. Unified (coin-60)
+ * keys only: the stranger key is generated unified for exactly this
+ * reason. Returns a TxClient so callers signAndBroadcast like the
+ * agent; the fee table is the same fixed table (40,000 uqor / 400k
+ * gas for a MsgExec). */
+export async function connectClassicalKey(
+  cfg: WatcherConfig,
+  key: KeyFile,
+): Promise<{ tx: TxClient; address: string; evmAddress: string }> {
+  if (key.derivation !== "unified") {
+    throw new Error(
+      `Classical-only connection needs a unified (coin-60) key file; ${key.label} is ${key.derivation ?? "native"}.`,
+    );
+  }
+  const unified = await deriveUnifiedAccount(key.mnemonic);
+  if (unified.cosmos !== key.address) {
+    throw new Error(`Key file address mismatch for ${key.label}.`);
+  }
+  return {
+    tx: connectUnifiedTx(cfg, unified, true),
+    address: unified.cosmos,
+    evmAddress: qorToEvm(unified.cosmos),
+  };
 }
 
 /** Owner grants the agent ONLY GenericAuthorization(MsgRevoke), expiring.

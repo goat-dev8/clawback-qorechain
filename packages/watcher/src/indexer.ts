@@ -161,6 +161,34 @@ export async function listAuthzGrants(
   return data.grants ?? [];
 }
 
+/**
+ * Owner discovery for the Public Attack Lab: every account that granted
+ * THE AGENT GenericAuthorization(MsgRevoke) is an owner the agent is
+ * installed on — the install grant IS the registration, so any visitor
+ * who installs the agent is discovered on the next pass with no other
+ * step. Verified live 30 Nov 2026: the endpoint returns the deployer's
+ * two grants (MsgRevoke + MsgRevokeAllowance, exp 2026-12-07) and the
+ * §8b owner's MsgRevoke grant. Returns distinct granter addresses
+ * holding a live MsgRevoke grant to the agent.
+ */
+export async function discoverOwners(
+  cfg: WatcherConfig,
+  agentAddress: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<string[]> {
+  const data = await getJson<{ grants?: RestGrant[] }>(
+    `${cfg.rest}/cosmos/authz/v1beta1/grants/grantee/${agentAddress}?pagination.limit=100`,
+    fetchFn,
+  );
+  const owners = new Set<string>();
+  for (const g of data.grants ?? []) {
+    if (g.authorization?.msg === "/cosmos.authz.v1beta1.MsgRevoke") {
+      owners.add(g.granter);
+    }
+  }
+  return [...owners];
+}
+
 /** Feegrant allowances are keyed by grantee, not granter: check each known
  * grantee for an allowance granted by the owner. */
 export async function getFeegrantAllowance(
