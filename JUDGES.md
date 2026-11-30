@@ -130,7 +130,7 @@ authorized path from a website. That is documented, not hidden.
 
 ```sh
 node scripts/verify-readme.mjs
-# Expect: "201 passed, 0 failed. README verified against the live chain."
+# Expect: "202 passed, 0 failed. README verified against the live chain."
 ```
 
 This re-reads the live chain and every link in the README: contract
@@ -154,15 +154,24 @@ re-verification commands for the two live public-key hashes.
 ## Deeper: the test suites (beyond the 5 minutes)
 
 These need installs; all were run from a clean clone on 30 Nov 2026
-and passed. Install order matters — build the watcher before the
-MCP server, because the MCP server imports the watcher's `dist/`:
+and passed. Install order matters — install and build the watcher
+FIRST, because the forge V2 suite's `--ffi` helper imports
+`@qorechain/pqc` from `packages/watcher/node_modules` (run `forge
+test` before the watcher install and 26 forge tests fail), and build
+the watcher before the MCP server, because the MCP server imports
+the watcher's `dist/`:
 
 ```sh
 export PATH="$HOME/.foundry/bin:$PATH"   # or install foundry: https://getfoundry.sh
+
+cd packages/watcher
+npm ci && npm run build                  # watcher first — forge needs its node_modules
+cd ../..
+
 forge test                                # expect: 61 passed, 0 failed
 
 cd packages/watcher
-npm ci && npm run build && npm test      # expect: 98 passed (12 files)
+npm test                                 # expect: 98 passed (12 files)
 
 cd ../mcp-server
 npm ci && npm run build && npm test      # expect: 18 passed
