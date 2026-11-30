@@ -1,0 +1,409 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-30T00:00:00Z",
+    "tools": [
+      {
+        "vendor": "clawback",
+        "name": "scripts/cbom.mjs",
+        "version": "1.0.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "clawback@0.1.0",
+      "name": "clawback",
+      "version": "0.1.0",
+      "description": "Post-quantum AI agent that watches QoreChain grants and revokes the dangerous ones (Diana testnet)."
+    },
+    "properties": [
+      {
+        "name": "clawback:generated",
+        "value": "2026-11-30"
+      },
+      {
+        "name": "clawback:generator",
+        "value": "node scripts/cbom.mjs (versions + hashes from lockfiles, contract sources hashed at generation)"
+      },
+      {
+        "name": "clawback:live-key-verification",
+        "value": "ML-DSA-87 + ML-KEM-1024 public-key SHA-256 verified first-hand against the QoreChain PQC/KEM registry 30 Nov 2026; re-verify with the commands in docs/CBOM.md"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:mldsa87-agent-key",
+      "name": "ML-DSA-87 agent key (dilithium5)",
+      "properties": [
+        {
+          "name": "crypto:algorithm",
+          "value": "ML-DSA-87 (FIPS 204, Dilithium5)"
+        },
+        {
+          "name": "crypto:key-size-bytes",
+          "value": "2592"
+        },
+        {
+          "name": "crypto:public-key-sha256",
+          "value": "1fe20e1737fff7853b41384320c524a474fcc3b27ce2b42b4b4018c231b39e8b"
+        },
+        {
+          "name": "crypto:holder",
+          "value": "qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l"
+        },
+        {
+          "name": "crypto:registry",
+          "value": "GET /qorechain/pqc/v1/account/<agent> — found:true, algorithm_id 1, possessionProven:true"
+        },
+        {
+          "name": "crypto:created-height",
+          "value": "11009738"
+        },
+        {
+          "name": "crypto:used-for",
+          "value": "Agent identity; ML-DSA-87 signatures on every DecisionLogV2 anchor, verified on chain through the pqcVerify precompile (contracts/DecisionLogV2.sol, packages/watcher/src/evmAnchor.ts)"
+        },
+        {
+          "name": "crypto:implemented-by",
+          "value": "@qorechain/pqc, @qorechain/sdk"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:mlkem1024-seal-key",
+      "name": "ML-KEM-1024 seal key (QoreSeal)",
+      "properties": [
+        {
+          "name": "crypto:algorithm",
+          "value": "ML-KEM-1024 (FIPS 203)"
+        },
+        {
+          "name": "crypto:key-size-bytes",
+          "value": "1568"
+        },
+        {
+          "name": "crypto:public-key-sha256",
+          "value": "6a8c7d687692c3942dc5e99dfdce9b5f4ae4fe1d6d6c8529bc0d8e182c6e518a"
+        },
+        {
+          "name": "crypto:holder",
+          "value": "qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l"
+        },
+        {
+          "name": "crypto:registry",
+          "value": "GET /qorechain/pqc/v1/kem/<agent> — found:true, algorithm_id 2"
+        },
+        {
+          "name": "crypto:registered-height",
+          "value": "11018742"
+        },
+        {
+          "name": "crypto:used-for",
+          "value": "QoreSeal sealing of every decision payload (packages/watcher/src/seal.ts, mode mlkem); recipient is the agent — the granter has no registered KEM key (registry found:false), so sealing to the granter is impossible until one is registered"
+        },
+        {
+          "name": "crypto:implemented-by",
+          "value": "@qorechain/qoreseal"
+        },
+        {
+          "name": "crypto:live-proof",
+          "value": "4 sealed decisions in packages/watcher/data/decisions.jsonl (dec-e6ec8a687f80 et al.); seal-verify re-opens 4/4; dec-e6ec8a687f80 anchored live, tx 0xb313674fe652a14b20cdcd44b4ac38b60a436ef56bda360f8d9d6dfa632f0f40, block 11018779"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:secp256k1-agent-key",
+      "name": "ECDSA secp256k1 agent key (coin-60)",
+      "properties": [
+        {
+          "name": "crypto:algorithm",
+          "value": "ECDSA over secp256k1"
+        },
+        {
+          "name": "crypto:used-for",
+          "value": "Agent's unified EVM account (0x7a69502382a0288041e1c1584faefb4ce2a1cc3d): submits anchor() transactions; the chain attributes the anchor to the agent because the key IS the account (packages/watcher/src/signer.ts, keys.ts)"
+        },
+        {
+          "name": "crypto:implemented-by",
+          "value": "@qorechain/sdk (deriveUnifiedAccount), viem, @noble/curves"
+        },
+        {
+          "name": "crypto:note",
+          "value": "Private key material is NEVER in this CBOM. The public key is on chain in the PQC account record (ecdsa_pubkey, hybrid key type)."
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:sha256",
+      "name": "SHA-256",
+      "properties": [
+        {
+          "name": "crypto:algorithm",
+          "value": "SHA-256"
+        },
+        {
+          "name": "crypto:used-for",
+          "value": "Decision-log entry hashes (packages/watcher/src/store.ts), QoreSeal envelope + plaintext hashes (packages/watcher/src/seal.ts), contract artifact hashes"
+        },
+        {
+          "name": "crypto:implemented-by",
+          "value": "node:crypto (built-in), @noble/hashes"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:keccak256",
+      "name": "Keccak-256",
+      "properties": [
+        {
+          "name": "crypto:algorithm",
+          "value": "Keccak-256"
+        },
+        {
+          "name": "crypto:used-for",
+          "value": "EVM addressing and hashing (contract calls, function selectors)"
+        },
+        {
+          "name": "crypto:implemented-by",
+          "value": "viem, @noble/hashes"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:bip39-mnemonic",
+      "name": "BIP-39 mnemonic (agent key derivation)",
+      "properties": [
+        {
+          "name": "crypto:algorithm",
+          "value": "BIP-39 mnemonic + BIP-32 derivation (coin-60 unified, coin-118 legacy)"
+        },
+        {
+          "name": "crypto:used-for",
+          "value": "Derives the agent's keys from its key file (packages/watcher/src/keys.ts, signer.ts). The mnemonic itself is secret and NEVER in this CBOM."
+        },
+        {
+          "name": "crypto:implemented-by",
+          "value": "@qorechain/sdk, @scure/bip39, @scure/bip32"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:x25519-not-used",
+      "name": "X25519 — NOT USED",
+      "properties": [
+        {
+          "name": "crypto:algorithm",
+          "value": "X25519 (NOT USED)"
+        },
+        {
+          "name": "crypto:used-for",
+          "value": "Explicitly absent: QoreSeal sealing uses mode mlkem because the on-chain KEM registry publishes only the ML-KEM-1024 encapsulation key — there is no X25519 key on chain, so the hybrid seal mode cannot be used for a registry-sourced recipient (packages/watcher/src/seal.ts)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40qorechain/sdk@0.14.0",
+      "name": "@qorechain/sdk",
+      "version": "0.14.0",
+      "purl": "pkg:npm/%40qorechain/sdk@0.14.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "130a07d965f985150aebce5adcd0c3774759727ed02ffe8cd7586e561ecac77ee714332bc85f10007ac97b4b68f047119919cb6cc1f950d9d96e3a08e3cc28f5"
+        }
+      ],
+      "scope": "required",
+      "description": "PQC key derivation (derivePqcCanonical, deriveUnifiedAccount), hybrid signing, KEM registry reads, EVM window calls."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40qorechain/pqc@0.2.3",
+      "name": "@qorechain/pqc",
+      "version": "0.2.3",
+      "purl": "pkg:npm/%40qorechain/pqc@0.2.3",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "60bcdc7f091eabd982c937057ff050141eddb0d224c8571496e072a75ceb27b4910243e3f1cc0f9afee3b70e577a1ecaf34160c3396fb417996ff773ce49d664"
+        }
+      ],
+      "scope": "required",
+      "description": "ML-DSA-87 implementation behind @qorechain/sdk (transitive dependency of the SDK)."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40qorechain/qoreseal@0.1.0",
+      "name": "@qorechain/qoreseal",
+      "version": "0.1.0",
+      "purl": "pkg:npm/%40qorechain/qoreseal@0.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3815304d5b226f34c7ff33a9a93ea592aee61ff74283dcd5e214b0ded10c52db6ddc96f806a178045ebf0ec66acd2635fa3a0fbac9b7811badc75ee457e1dbe7"
+        }
+      ],
+      "scope": "required",
+      "description": "QoreSeal ML-KEM-1024 seal/open (deriveSealKeys, seal, open)."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40qorechain/qoresign@0.1.0",
+      "name": "@qorechain/qoresign",
+      "version": "0.1.0",
+      "purl": "pkg:npm/%40qorechain/qoresign@0.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3c5e31db41b7975f90ca6efad963aea06bffd2337e04c7aa20f5b06481a5c45d0e32e94e2155f6b3bcb305a4e3ac02548a5a94c0929436d0ef2e73c43c9143f2"
+        }
+      ],
+      "scope": "optional",
+      "description": "Declared direct dependency of @clawback/watcher, but NO source file imports it (verified 30 Nov 2026) — the ML-DSA-87 path goes through @qorechain/sdk/@qorechain/pqc. Listed for completeness; a candidate for removal."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/viem@2.58.8",
+      "name": "viem",
+      "version": "2.58.8",
+      "purl": "pkg:npm/viem@2.58.8",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "91004ff63da090bd63f9e088577aacf9c7d2d8dbe5b65357d81709d82d6a2a50888cfea26eabc895948937c389f8247c8ffa49a545281bdef5efdba939b730de"
+        }
+      ],
+      "scope": "required",
+      "description": "EVM client: anchor() calls, eth_call reads (anchored/anchoredBy/anchorStatus), Keccak-256."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40noble/curves@1.9.7",
+      "name": "@noble/curves",
+      "version": "1.9.7",
+      "purl": "pkg:npm/%40noble/curves@1.9.7",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "81b286711518223037ff308235a5837224cc148d1d0a4be8bb74cbf199b2e4d73bb09e3b6b48ed39e6684da33192ea91a3d71186339d6495de831604e4537fc7"
+        }
+      ],
+      "scope": "required",
+      "description": "secp256k1 (watcher resolution; 2.4.0 is also resolved in apps/web and packages/mcp-server)."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40noble/hashes@1.8.0",
+      "name": "@noble/hashes",
+      "version": "1.8.0",
+      "purl": "pkg:npm/%40noble/hashes@1.8.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8c2b3d95d77b370ce98170c87fa3f7f8dac787dfec0fa0907711f28d023e87feab0cda3cf32a41c71cf8e540ee647cfdaf7b4dcfb37f5489d256855db57108e0"
+        }
+      ],
+      "scope": "required",
+      "description": "SHA-256 / Keccak-256 (watcher resolution; 2.4.0 is also resolved in apps/web and packages/mcp-server)."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40scure/bip39@1.6.0",
+      "name": "@scure/bip39",
+      "version": "1.6.0",
+      "purl": "pkg:npm/%40scure/bip39@1.6.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "fa517405b2e224dc1595ebf878a7a5c355962da88a5f0eec4a5f13e85bc195691d5fef78686278a3c5e351d9728530a377c73e077293dc97d2f0fd1b2d1354e8"
+        }
+      ],
+      "scope": "required",
+      "description": "BIP-39 mnemonic handling (watcher resolution; 2.4.0 is also resolved in apps/web and packages/mcp-server)."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40cosmjs/crypto@0.38.1",
+      "name": "@cosmjs/crypto",
+      "version": "0.38.1",
+      "purl": "pkg:npm/%40cosmjs/crypto@0.38.1",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "af52900a328074c81ad9a67f9e48142d11787e2b0f64c17a12bb9c56c32690048180397493dfef0fd2bd7c751d18294cbf4a0e6047f0393fd44c147b2b63ae60"
+        }
+      ],
+      "scope": "required",
+      "description": "Cosmos signing helpers (secp256k1, SHA-256, ripemd160) for the authz/feegrant revoke path."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40modelcontextprotocol/sdk@1.32.2",
+      "name": "@modelcontextprotocol/sdk",
+      "version": "1.32.2",
+      "purl": "pkg:npm/%40modelcontextprotocol/sdk@1.32.2",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "496b15b47ff4bd42d2412b6867ac711f62b4f4b8bc7d7613302eb865ea2009da59dd74a2d5e08f381c95d4ea6e271b88dce7261e1a2c0d66328a2d3bb693ec2f"
+        }
+      ],
+      "scope": "required",
+      "description": "Official MCP SDK (stdio + Streamable HTTP transports for packages/mcp-server). No cryptography of its own; listed because the MCP server is part of the audited surface."
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/node-crypto@24.22.1",
+      "name": "node:crypto (Node.js built-in)",
+      "version": "24.22.1",
+      "description": "SHA-256 for decision hashes and seal hashes (packages/watcher/src/store.ts, seal.ts). Version is the Node.js runtime the repo was verified on (node --version, 30 Nov 2026); the module ships with the runtime, not npm.",
+      "scope": "required"
+    },
+    {
+      "type": "file",
+      "bom-ref": "contracts/DecisionLogV2.sol",
+      "name": "contracts/DecisionLogV2.sol",
+      "version": "0.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "89138bd9d5629c06aea2348a112137df1e3a64a1929c0f052386411c98165f64"
+        }
+      ],
+      "description": "DecisionLogV2: PQ-gated anchors (pqcVerify precompile), 1000-block challenge window (challengeByOwner / challengeContradiction), reputation. Deployed 0x53EBdEe08096D256ce37C62442fc35C976F68691, Diana chain 9800, tx 0x55b8acdcebf0255ba46b4100b92b842dd0ea1f941c0e07ebe8fc70a07fb775c8, block 11017665; on-chain code SHA-256 44f0faa94f49ad7a0ec030e7236df059d67a983416da1798529818f4f01249cc (byte-identical to the compiled artifact, see contracts/deployment-v2.json).",
+      "scope": "required"
+    },
+    {
+      "type": "file",
+      "bom-ref": "contracts/DecisionLog.sol",
+      "name": "contracts/DecisionLog.sol",
+      "version": "0.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18494c5a6955880b9b6491dbe8b0e23e3a6517bf0826e1da7dd0cc48694cc67d"
+        }
+      ],
+      "description": "DecisionLog v1 (legacy, permissionless): history only since the 30 Nov 2026 v2 switch. Deployed 0xdd957eBb73FDE0697b1fAad938b777A3dab56b90, block 10952634.",
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "bom-ref": "forge-std@v1.17.0",
+      "name": "forge-std",
+      "version": "v1.17.0",
+      "description": "Foundry test standard library (contracts/lib/forge-std, git rev f3dae6e6ee381f25eb6a246f7da9b85c91a68219). Test-only; not deployed.",
+      "scope": "optional"
+    }
+  ]
+}
