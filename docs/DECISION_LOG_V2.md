@@ -119,8 +119,10 @@ Full tx-by-tx record: `contracts/deployment-v2.json`. What landed:
 - **owner-veto challenge #1** — tx `0x15078443…`, block 11018146:
   anchor #1 CHALLENGED, rep 100 → 90.
 - **anchor #2** (nonce 1) — tx `0xde929c89…`, block 11018155, status 1:
-  anchored, LIVE, rep 90. **Settle pending** (Phase C): callable after
-  block 11019155 (~10:55 EET 30 Nov), expected rep 80 → 81.
+  anchored, LIVE, rep 90. **Settled (Phase C, 30 Nov ~11:00 EET)** — tx
+  `0x39c7d1c2…`, block 11019174, status 1, gas 43,739: anchor #2 status 3
+  (SETTLED), rep 80 → 81. Final on-chain state: anchor #1 CHALLENGED,
+  anchor #2 SETTLED, anchor #3 CHALLENGED, reputation 81, agentNonce 3.
 - **anchor #3** (nonce 2) — tx `0x50a67f0b…`, block 11018174, status 1:
   anchored, LIVE, rep 90.
 - **contradiction challenge #3** — tx `0xeb272275…`, block 11018183:
@@ -146,9 +148,11 @@ nonce comes due. Deployer spend for the whole v2 sequence: 0.879 QOR
 
 ### Still to run
 
-Settle anchor #2 after block 11019155, then the production switch
-(`docs/MIGRATION_V2.md`) and the merge into main. All from the
-deployer via MetaMask; all gas paid by the deployer.
+The production switch (`docs/MIGRATION_V2.md`) and the merge into main
+— after a fresh independent re-judge of the v2 story. All from the
+deployer via MetaMask; all gas paid by the deployer. Live-test
+sequence is complete: deploy + 3 anchors + 2 challenges + clean
+bad-sig proof + settle, all on chain (see `contracts/deployment-v2.json`).
 
 ## 4. Deploy + live tests (browser handoff)
 
