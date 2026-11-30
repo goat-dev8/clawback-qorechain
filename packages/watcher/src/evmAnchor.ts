@@ -158,6 +158,13 @@ export function windowAdmitsAnchor(window: EvmWindow, decisionLog: string): bool
   if (window.remainingTxs < 1n || window.remainingBlocks < 1n) return false;
   if (window.remainingValue < ANCHOR_WINDOW_RESERVE_UQOR) return false;
   const targets = window.allowedTargets.map((t) => t.toLowerCase());
+  // An empty target list is an UNSCOPED window: it admits any target.
+  // Live proof: the §8 anchor (tx 0x4d5c66f0…) landed through the
+  // owner's unscoped window (allowedTargets []). A non-empty list must
+  // name DecisionLog. (Before this fix the empty list was read as
+  // "admits nothing", which blocked the round-3 operator anchor even
+  // though the deployer held a live unscoped window.)
+  if (targets.length === 0) return true;
   return targets.includes(decisionLog.toLowerCase());
 }
 

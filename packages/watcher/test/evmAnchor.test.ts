@@ -105,8 +105,13 @@ describe("window scope check", () => {
     ).toBe(false);
   });
 
+  it("admits an unscoped window (empty target list admits any target)", () => {
+    // Live proof: the §8 anchor (tx 0x4d5c66f0…) landed through the
+    // owner's unscoped window (allowedTargets []).
+    expect(windowAdmitsAnchor(window({ allowedTargets: [] }), DECISION_LOG_DEFAULT)).toBe(true);
+  });
+
   it("refuses a window scoped to anything but DecisionLog", () => {
-    expect(windowAdmitsAnchor(window({ allowedTargets: [] }), DECISION_LOG_DEFAULT)).toBe(false);
     expect(
       windowAdmitsAnchor(
         window({ allowedTargets: ["0x52c2aEa7F7EF598801f27D8b2F2fFEFff9F5664e"] }),
