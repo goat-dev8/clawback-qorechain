@@ -182,8 +182,17 @@ export async function runScanPass(
       } catch (err) {
         // A failed revoke is itself a decision outcome: log it with the error
         // in the explanation and keep watching. Never crash the loop.
+        // Strip the old id/hash exactly like the success re-hash above:
+        // spreading `entry` whole would hash the STALE id/hash into the
+        // new hash, which verifyDecisions can never reproduce (live bug
+        // 29 Nov 2026, dec-e95d848c7242 — the log's only BAD entry).
+        // buildDecisionEntry also strips them at runtime (store.ts),
+        // this is the call-site half of the fix.
+        const { hash: _oldHash, id: _oldId, ...rest } = entry;
+        void _oldHash;
+        void _oldId;
         const failed = buildDecisionEntry({
-          ...entry,
+          ...rest,
           explanation:
             entry.explanation +
             ` Revoke attempt FAILED on chain: ${err instanceof Error ? err.message : String(err)}. ` +

@@ -81,6 +81,48 @@ describe("decision log hashing", () => {
     }
   });
 
+  it("a failed-revoke rebuild (spread of a built entry) still verifies", () => {
+    // Regression test for dec-e95d848c7242 (29 Nov 2026): watch.ts logged
+    // a failed revoke as buildDecisionEntry({ ...entry, explanation: ... }).
+    // The spread smuggled the entry's stale id/hash into the hashed
+    // payload, so verifyDecisions — which strips id/hash before
+    // re-hashing — could never reproduce the stored hash, and `clawback
+    // status` reported BAD for the log's only such entry. The rebuild
+    // must verify, and its id must be derived from its own hash.
+    const base = {
+      owner: "qor1owner",
+      grantee: "qor1stranger",
+      kind: "authz",
+      msgTypeUrl: "/cosmos.bank.v1beta1.MsgSend",
+      decision: "revoke" as const,
+      rulesHit: ["R-UNKNOWN"],
+      explanation: "Unknown grantee.",
+      llmText: null,
+      llmPrompt: null,
+      aiFlagged: false,
+      txHash: null,
+      ts: "2026-11-29T16:06:13.409Z",
+    };
+    const entry = buildDecisionEntry(base);
+    const failed = buildDecisionEntry({
+      ...entry,
+      explanation:
+        entry.explanation +
+        " Revoke attempt FAILED on chain: Query failed with (6): rpc error. " +
+        "The grant is still live; Clawback will retry on the next pass.",
+      txHash: null,
+    } as never);
+    expect(failed.id).not.toBe(entry.id);
+    expect(failed.hash).not.toBe(entry.hash);
+    expect(failed.id).toBe(`dec-${failed.hash.slice(0, 12)}`);
+    expect(Store.verifyDecisions([entry, failed]).ok).toBe(true);
+    // The rebuild must hash exactly the fields it logs — identical to
+    // building the same content fresh, with no trace of the old id/hash.
+    const fresh = buildDecisionEntry({ ...base, explanation: failed.explanation });
+    expect(failed.hash).toBe(fresh.hash);
+    expect(failed.id).toBe(fresh.id);
+  });
+
   it("hashEntry is key-order independent (canonical JSON)", () => {
     const x = hashEntry({
       owner: "a",

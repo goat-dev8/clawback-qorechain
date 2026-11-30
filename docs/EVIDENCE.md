@@ -801,3 +801,70 @@ Live proof on the production config (deployer owner):
   left in place — they expire 6–7 Dec and the old agent still
   protects those test owners; the new agent is now additionally
   granted by the §8b owner.
+
+## 14. Decision-log hash check: one BAD entry, root-caused and repaired (30 Nov 2026)
+
+`clawback status` reported `Decisions logged: 196 (hash check: BAD:
+dec-e95d848c7242)` — one entry in the local decision log
+(`packages/watcher/data/decisions.jsonl`, gitignored, line 5 of 215)
+failed `Store.verifyDecisions`. Diagnosis, by recomputing the hash
+two independent ways (the TS verifier and a from-scratch Python
+re-implementation of the canonical JSON + SHA-256):
+
+- **The entry's content was never corrupted.** The entry is a
+  `revoke` decision from 29 Nov 2026 16:06:13Z (owner
+  `qor1xcex7…`, grantee `qor1j8qgkj0zjnrshgy7qt927vqwelseg69rzrqj29`,
+  `/cosmos.bank.v1beta1.MsgSend`, 9.99 QOR, rules R-UNKNOWN /
+  R-LARGE-LIMIT / R-NEW-GRANT). Its explanation ends with a genuine
+  failure note: the revoke attempt failed on chain (`Query failed
+  with (6): … empty address string is not allowed … gas used:
+  '148897'`), so the grant stayed live. It is the ONLY entry in the
+  log whose explanation contains "Revoke attempt FAILED" — and the
+  only BAD one.
+- **Root cause: a code bug in the failed-revoke path, not tampering.**
+  In `packages/watcher/src/watch.ts` the `catch` block rebuilt the
+  entry as `buildDecisionEntry({ ...entry, explanation: … })`,
+  spreading the already-built entry — including its stale `id` and
+  `hash` — into the builder. `buildDecisionEntry` hashed the payload
+  WITH those stale fields in it, while `verifyDecisions` strips
+  `id`/`hash` before re-hashing, so the stored hash could never
+  reproduce. Proof, byte-exact: the stored hash
+  `e95d848c7242…` equals SHA-256 of the canonical JSON of the entry
+  INCLUDING the pre-failure id `dec-d924eb0e81dc` and hash
+  `d924eb0e81dc…`, and equals nothing else tried (plain recompute
+  gives `f9b0614f9f96…`). The success path, three lines above in the
+  same function, already destructured `{ hash, id, ...rest }` before
+  re-hashing — the failure path was the one place that did not.
+  TypeScript did not catch it: the builder's input type forbids
+  `id`/`hash`, but object spreads bypass excess-property checks.
+- **Nothing on chain was affected.** Read back live from DecisionLog
+  `0xdd957eBb73FDE0697b1fAad938b777A3dab56b90` (chain 9800):
+  `anchored()` is `false` and `anchoredBy` is the zero address for
+  the stored hash, for the pre-failure hash, and for the corrected
+  hash. The entry was never anchored (the anchor step runs only
+  after a successful revoke) and its `txHash` is null. No chain
+  history was rewritten, and none needed to be.
+- **Fix (code).** `packages/watcher/src/store.ts`: `buildDecisionEntry`
+  now strips any smuggled `id`/`hash` at runtime before hashing, so
+  no future caller can pollute a hash this way. `src/watch.ts`: the
+  failed-revoke path now strips the old `id`/`hash` explicitly, like
+  the success path. Regression test in `test/store.test.ts` replays
+  the exact failed-revoke rebuild and asserts it verifies and hashes
+  identically to a fresh build of the same content — it FAILS on the
+  old `store.ts` and passes on the fixed one. Watcher vitest 70/70
+  (was 69/69); README test counts updated to 70/70.
+- **Fix (data, local file only).** Line 5 of `data/decisions.jsonl`
+  was repaired in place: only the `id` and `hash` values changed,
+  every other field byte-identical (verified by diffing the parsed
+  entry before/after). Old `dec-e95d848c7242` /
+  `e95d848c7242fc25…` → new `dec-f9b0614f9f96` /
+  `f9b0614f9f96c925e71482b53b45f3b086e351eb91eb953059c8839511cbe764`
+  (the hash the verifier computes over the stored content). The old
+  id/hash appear nowhere else in the repo. The file is gitignored,
+  so this repair lives on this machine's log only; the committed
+  record of it is this section.
+- **Verification.** After the repair + `npm run build`:
+  `clawback status --owner qor1xcex7…` prints `Decisions logged:
+  215 (hash check: OK)` (215, not 196 — 19 entries were appended
+  between the flag and this repair). No spend: read-only chain
+  checks + local file edit + tests, 0 QOR.

@@ -72,11 +72,24 @@ export function buildDecisionEntry(
     anchorTxHash?: string | null;
   },
 ): DecisionEntry {
-  const ts = input.ts ?? new Date().toISOString();
+  // Defence in depth (30 Nov 2026, dec-e95d848c7242): a caller that
+  // spreads an already-built entry (`{ ...entry, ... }`) smuggles its
+  // stale `id` and `hash` into the payload. The type above forbids
+  // them, but object spreads bypass excess-property checks, so the
+  // stale values used to be hashed INTO the new hash — and
+  // verifyDecisions (which strips id/hash before re-hashing) could
+  // never reproduce it. Strip them at runtime, unconditionally.
+  const { id: _staleId, hash: _staleHash, ...clean } = input as typeof input & {
+    id?: unknown;
+    hash?: unknown;
+  };
+  void _staleId;
+  void _staleHash;
+  const ts = clean.ts ?? new Date().toISOString();
   const withoutHash = {
-    ...input,
-    grantExpiration: input.grantExpiration ?? null,
-    anchorTxHash: input.anchorTxHash ?? null,
+    ...clean,
+    grantExpiration: clean.grantExpiration ?? null,
+    anchorTxHash: clean.anchorTxHash ?? null,
     ts,
   };
   const hash = hashEntry(withoutHash);
