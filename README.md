@@ -155,6 +155,36 @@ The table is a snapshot as of 30 Nov 2026 (head 11027356, `agentNonce` 11). The 
 
 The clean bad-signature proof also landed on chain: a fresh hash + a signature made for a different message, nonce 3 — [`0xf49e55dd…`](https://explore.qore.network/tx/0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a) (11018262), receipt `status 0`, `eth_call` reverted `BadAgentSignature`. Re-run everything with `node scripts/verify-readme.mjs` (201 checks, all live).
 
+### KEM sealing — every decision payload is sealed (30 Nov 2026)
+
+The watcher seals each decision's content with QoreSeal ML-KEM-1024
+to a chain-registered KEM key (`packages/watcher/src/seal.ts`, mode
+`mlkem`) — the seal is stored on the decision entry and is part of
+its hash, so a sealed entry verifies exactly like an unsealed one.
+`LIVE` — the agent's KEM key is registered:
+`GET /qorechain/pqc/v1/kem/qor10f54…` returns `found:true`,
+`mlkem1024`, registered height 11018742 (pubkey 1,568 bytes, SHA-256
+`6a8c7d68…` — re-verify with the commands in `docs/CBOM.md`). Four
+sealed decisions are in the log; `clawback seal-verify` re-opens all
+4 and field-matches them (4/4, re-run 30 Nov 2026). One of them is
+anchored live: heartbeat `dec-e6ec8a687f80`, anchor tx
+[`0xb313674f…`](https://explore.qore.network/tx/0xb313674fe652a14b20cdcd44b4ac38b60a436ef56bda360f8d9d6dfa632f0f40)
+(block 11018779, `anchored()=true`, `anchoredBy` = the agent).
+
+The honest limit: the recipient is the **agent**, not the granter —
+the granter has no registered KEM key (`found:false`, re-confirmed
+live 30 Nov 2026), so sealing to the granter is impossible until a
+key is registered for that address, and registering it has no
+authorized path available to this watcher (QoreX refuses
+`MsgRegisterKEMKey` from any website; signing with the deployer key
+locally would need the env seed, which is forbidden). Sealing to the
+agent proves the mechanism end to end; the confidentiality gain lands
+when the recipient flips to the granter (`CLAWBACK_SEAL_RECIPIENT`,
+no code change). The MCP server exposes the seal per decision
+(`sealed` / `sealRecipient` in `clawback_list_decisions`). Full
+reasoning + proofs: `docs/KEM_HEARTBEAT_ATTACK_LAB.md` §1/§4;
+cryptography inventory: [`cbom.json`](cbom.json), [`docs/CBOM.md`](docs/CBOM.md).
+
 ### Live revokes
 
 The watcher itself detected the dangerous grant and revoked it — no manual revoke, no throwaway probe agent.
@@ -284,19 +314,20 @@ Re-run by hand on 30 Nov 2026 for this README. Commands are the ones to repeat.
 
 | Suite | Result | Command | When |
 |---|---|---|---|
-| Foundry (`DecisionLog`) | **17/17 pass** | `forge test` (repo root) | 30 Nov 2026 |
-| Watcher vitest | **93/93 pass** (12 files: rules, explainer, indexer, store, signer, evmAnchor, spending-rules, watch, discovery, heartbeat, seal, config) | `npm test` in `packages/watcher` | 30 Nov 2026 |
-| Frontend vitest | **124/124 pass** (11 files) | `npx vitest run` in `apps/web` | 30 Nov 2026 |
+| Foundry (`DecisionLog` + `DecisionLogV2`) | **61/61 pass** (2 suites: v1 + v2 incl. challenge, settle, reputation, fuzz 256 runs) | `forge test` (repo root) | 30 Nov 2026 |
+| Watcher vitest | **98/98 pass** (12 files: rules, explainer, indexer, store, signer, evmAnchor, spending-rules, watch, discovery, heartbeat, seal, config) | `npm test` in `packages/watcher` | 30 Nov 2026 |
+| MCP server vitest | **18/18 pass** (mocked chain incl. v1/v2 anchor verification) | `npm test` in `packages/mcp-server` (build the watcher first: `npm run build` in `packages/watcher`) | 30 Nov 2026 |
+| Frontend vitest | **142/142 pass** (12 files) | `npx vitest run` in `apps/web` | 30 Nov 2026 |
 | Playwright (desktop + mobile) | **84 passed, 4 failed** (88 total) — all 4 are the known flaky load gate, see note below | `npx playwright test` in `apps/web` | 30 Nov 2026 |
 
-Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5) to 114/114, then to 124/124 in this round; the watcher from 42/42 to 45/45, then to 69/69 (unified-key rotation support + `test/evmAnchor.test.ts`), then to 70/70 (failed-revoke hash regression test, `docs/EVIDENCE.md` §14), then to 93/93 (owner2 feegrant restoration + 07:32 staleness regressions, `docs/EVIDENCE.md` §16) — fix work since then added tests; the numbers above are the ones this README round actually produced (re-run 30 Nov 2026). The Foundry suite covers anchor event + marked, double-anchor revert, bad/keep/review decisions, same-hash/different-grantee and same-hash/different-decision reverts, different hashes both anchor, permissionless anchor by design, zero addresses, empty and long `msgTypeUrl`, fuzz over hash × decision (256 runs), plus the 2 `anchoredBy` attribution tests. The signer test is the regression test for the live-unblock encoding bug (§8 above).
+Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5) to 114/114, then to 124/124, then to 142/142 in this round (12 files); the watcher from 42/42 to 45/45, then to 69/69 (unified-key rotation support + `test/evmAnchor.test.ts`), then to 70/70 (failed-revoke hash regression test, `docs/EVIDENCE.md` §14), then to 93/93 (owner2 feegrant restoration + 07:32 staleness regressions, `docs/EVIDENCE.md` §16), then to 98/98 (seal + heartbeat + anchor tests); the Foundry suite from 17/17 (v1 only) to 61/61 (v1 + v2: challenge, settle, reputation, agent rotation, fuzz); the MCP suite from 14 to 18 (v1/v2 anchor verification). The numbers above are the ones this README round actually produced (re-run 30 Nov 2026, including from a clean clone).
 
 **Playwright triage — read this, the number alone misleads.** The full run (84/4, 88 total — the suite grew from 72 with the dashboard-tab and judge-B specs) ran on this VM against the local preview build, after the copy-drift fix below. All 4 remaining failures are the known flaky load gate:
 
 - **FIXED 30 Nov 2026 — the hero copy drift (was 2 real failures, desktop + mobile).** `tests/e2e.spec.ts:55` expected the hero preview to say "The agent, at work — live on the page", but the component (`src/components/cut-hero.tsx:158`) says "The agent, at work — a recorded run" — the W-2 copy fix (commit `37b3882`) changed the wording and the test was never updated. Fixed by updating the test to the honest "a recorded run" wording; the re-run after the fix is 84/88 with only the flaky load gate failing (see below). The proof band now reads "4 revokes · 6 anchors" — the rotation revoke (`61DD9C24…`, h11014795) and the three rotation anchors from the new agent are in `DECISION_LOG_ANCHORS` (`apps/web/src/lib/data.ts`).
 - **4 are the known flaky load gate** — the 4x-CPU-throttled scroll (`tests/e2e.spec.ts:366`) and the Judge B 4x-throttle check (`tests/judge-b-qa.spec.ts:62`), each failing on desktop + mobile: long-frame budget misses under VM load. The scroll test **passed** on targeted re-run; the Judge B check failed on both viewports in the targeted re-run while the box was loaded. `docs/EVIDENCE.md` §5 records the same gate failing and then passing twice in a row on re-runs.
 
-The unit suites (17/70/124) are green. The Playwright figure is a snapshot of a loaded VM, not a verdict on the product — the coordinator's final verification round re-runs the suite on a quiet rig.
+The unit suites (61/98/18/142) are green. The Playwright figure is a snapshot of a loaded VM, not a verdict on the product — the coordinator's final verification round re-runs the suite on a quiet rig.
 
 ---
 
@@ -383,7 +414,7 @@ Re-take them any time: `node apps/web/shot-live.mjs` (Playwright, live site, no 
 # Watcher / agent (runs on the OWNER's own machine; keys stay local)
 cd packages/watcher
 npm install
-npm test            # vitest: 93/93
+npm test            # vitest: 98/98
 npm run build
 npx tsx src/cli.ts init                              # agent key, local file chmod 600
 npx tsx src/cli.ts grant-agent --owner-key <owner key file> --owner <qor1...>
@@ -413,12 +444,12 @@ Full instructions: `packages/watcher/README.md`. Lab runbook: `docs/LAB.md`. Pro
 
 ```bash
 # Contract
-forge test           # 17/17
+forge test           # 61/61
 forge script contracts/script/Deploy.s.sol --broadcast   # Diana, chain 9800
 
 # Frontend
 cd apps/web
-npx vitest run       # 124/124
+npx vitest run       # 142/142
 npx playwright test  # desktop + mobile
 ```
 
@@ -433,6 +464,8 @@ node scripts/verify-readme.mjs
 ```
 
 Re-checks every on-chain claim and every live link in this README and fails if anything drifted: contract code length + SHA-256, deploy and anchor receipts (status + block), `anchored()`/`anchoredBy()` for both decision hashes, both live revoke txs (code, height, memo, `MsgExec{MsgRevoke}` payload), both owner grants lists (stranger grant gone, agent grants present), agent PQC account (registered, ML-DSA-87, PoP true, 2,592-byte pubkey), AI stats endpoint, and every `https://` link in this file. It does not re-run the test suites and does not assert the QCAI score (see [Audit](#audit) for why).
+
+**For judges, start here:** [`JUDGES.md`](JUDGES.md) is a 5-minute keyless walkthrough (no keys, no wallet) — every check is a copy-paste `curl` against the live chain, tested verbatim from a clean clone on 30 Nov 2026. Cryptography inventory: [`cbom.json`](cbom.json) (CycloneDX 1.6, 21 components) + [`docs/CBOM.md`](docs/CBOM.md).
 
 **Rule: any deploy or fix updates this README in the same commit.** If a number moves, the README moves with it — or the number comes out. The coordinator's final verification round re-runs this script and the test suites before anything ships.
 
@@ -452,7 +485,7 @@ Re-checks every on-chain claim and every live link in this README and fails if a
 | QCAI 85/100 MEDIUM, 0C/0H/1M/1L/1Info | `RECORDED` 29 Nov 2026 — score + findings in `docs/audit/stage-1-2026-11-29.json` (`overallScore 85`); verdicts (0 real findings) in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795976969192-422C4A55) |
 | QCAI Stage 2 85/100 MEDIUM, 0 real findings | `RECORDED` 29 Nov 2026 — same unchanged source; score + findings in `docs/audit/stage-2-2026-11-29.json`; verdicts in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795980109070-75945E83) |
 | Harsh QA defects, 29 Nov 2026 (VM) | `FIXED — 17/18, LIVE` | 17 of 18 defects fixed in the round and live on Vercel (fix commits `eca7df9`, `bd911e8`, `ed1760e`, `205cbbb`, `39aedf4`, `6a3599e`, `e238f27`). D6 is still open: the MetaMask warning text was never captured — that needs a healthy rig, not a code fix. Suites re-run 29 Nov 2026: forge 17/17, watcher 45/45, frontend 114/114. Full report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29-clawback.md` (outside this repo). |
-| Test counts (17 / 70 / 124 / Playwright) | `RECORDED` from runs on 30 Nov 2026 | Commands in § Tests |
+| Test counts (61 / 98 / 18 / 142) | `RECORDED` from runs on 30 Nov 2026 (incl. a clean clone) | Commands in § Tests |
 | Live site screenshots | `LIVE` capture 30 Nov 2026 ~01:37 UTC | `docs/screenshots/`, no wallet |
 | Agent balances / funding state | `RECORDED` at end of round 2 | `docs/EVIDENCE.md` §8b |
 
@@ -482,3 +515,18 @@ stranger — decision `dec-e116c983149f`, tx
 `packages/mcp-server/test/mcp-client-transcript.md`. Honest limits
 (agent funds, no hosted loop in this package, slow cold start) are in
 `packages/mcp-server/README.md`.
+
+**Verification covers both anchor contracts (30 Nov 2026).** The v2
+switch broke the verify tools: `clawback_verify_decision` reported a
+live v1 anchor as unanchored, and `clawback_verify_anchor` refused to
+decode v1 anchor txs at all (the build itself failed to compile
+against the v2 ABI). Fixed the same day: both tools now read the
+contract the anchor tx actually went to — v1 history
+(`0xdd95…b90`) or v2 production (`0x53EB…691`) — and report which
+one verified it. Unit tests 14 → 18 (mocked EVM RPC: v1 decode, v2
+decode with nonce + challenge status, v1 fallback). Fresh live client
+run after the fix: the sealed heartbeat `dec-e6ec8a687f80` verifies
+`anchored=true, anchoredBy=agent` on DecisionLog (v1, legacy), the
+rotation anchor and the MCP revoke anchor both decode and verify, and
+decision summaries expose `sealed` / `sealRecipient` (KEM seal
+visible through MCP). Keyless walkthrough for judges: [`JUDGES.md`](JUDGES.md).
