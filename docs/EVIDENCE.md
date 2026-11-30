@@ -717,3 +717,87 @@ production watcher must keep running on the OLD agent key, and the
 new key must NOT be made the production `AGENT_ADDRESS` / Render
 key. The anchor half of proposal A is now MET; the rotation
 completes when the re-grant lands and production switches over.
+
+**UPDATE — owner re-grant LANDED (30 Nov 2026 ~06:52 UTC).** QoreX
+`signAndBroadcast` of `MsgGrant` from the re-grant page
+(`p0-closeout-qorex/clawback-regrant.html`, encoders byte-verified
+against the SDK, 179B / 191B), deployer
+`qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz` signing in VM Chrome
+`:9226`. Both txs code 0, `shield=shielded`, memo
+`clawback: grant rotated agent revoke-only`, fee 60,000 uqor each:
+
+| Grant | Tx hash | Code | Height | Expiry |
+|---|---|---|---|---|
+| `GenericAuthorization(MsgRevoke)` → `qor10f54…` | `BD109362A4A58C393C85EF7A7F7482DC845618BA1FA3C42A492BFF374E212A5E` | 0 | 11014366 | 2026-12-07T06:49:08.782Z |
+| `GenericAuthorization(MsgRevokeAllowance)` → `qor10f54…` | `8CB63E40C424D29F1AC0CFFE7DB998D55359BB203389B560E7D2AD9541C511CC` | 0 | 11014373 | 2026-12-07T06:49:08.782Z |
+
+Verified independently on chain (REST, not just the page): the
+deployer grants list now holds 14 grants (was 12), including exactly
+these two to `qor10f54…`; both txs read back code 0,
+`/cosmos.authz.v1beta1.MsgGrant`. Spend: **0.12 QOR total from the
+deployer** (0.06 + 0.06 fee). Operational note: QoreX approve is
+TWO-TAP — "Approve" becomes "Tap again to approve"; a single-click
+auto-approver leaves the request pending (first attempt stalled
+~2 min, second grant refused while the first was pending — no funds
+lost, no tx submitted). The old agent `qor12gcm3…` still holds NO
+grants from the deployer (0 in the list — see below); its authority
+now lives only with the test owners from §8/§8b/§12.
+
+**UPDATE — production switch DONE (30 Nov 2026 ~07:02 UTC).**
+`AGENT_ADDRESS` → `qor10f54…` in `packages/watcher/src/config.ts`
+and `apps/web/src/lib/agent.ts` (comments updated, incl. the stale
+"CURRENT agent qor12gcm3…" line in `apps/web/src/lib/install.ts`);
+watcher vitest 69/69, web vitest 124/124 after the switch. (Note:
+`clawback grant-agent` defaults `--key` to `data/keys/agent.json`
+— the OLD agent's file — so a bare re-grant re-grants the retired
+agent; the new agent needs `--key data/keys/agent-unified.json` or
+`CLAWBACK_AGENT_KEY`. One such mistaken re-grant happened during
+this proof, tx `54A8F9B2…` height 11014704, harmless duplicate.)
+There is NO Render watcher holding an agent key to swap: `render.yaml`
+is a read-only demo (`CLAWBACK_OWNER=""`, no key by design), no
+Render credentials exist on this machine, and no `onrender.com`
+URL appears anywhere in the repo — production is the operator-run
+CLI with `CLAWBACK_AGENT_KEY=data/keys/agent-unified.json`.
+Live proof on the production config (deployer owner):
+- Read-only scan: both new-agent grants `[keep] R-AGENT-GRANT`
+  (the switched config pre-allow-lists the new agent); the other 12
+  deployer grants read `[revoke]` (stale probe leftovers — NOT
+  revoked here; out of scope).
+- `clawback anchor-test --owner qor1h8zf7…` with the new key:
+  window-open tx `8EA7A8D1…` height 11014650 code 0 (fee 80,000
+  uqor), anchor tx
+  `0x2a11382adad844d2d4228f56f9d585471ab91733ae81c27c40074d60147591d1`
+  block 11014653 gas 73,010, decision `dec-c3c7f0e1f869`,
+  `anchoredBy` = the agent `0x7a695023…`. Fresh scoped window live
+  (opened 11014650, expiry 11015850, DecisionLog only).
+- **Live revoke by the NEW agent** (script
+  `packages/watcher/rotate-revoke-proof.ts`, record
+  `rotate-revoke-proof.json`), under the §8b test owner
+  `qor178777…` (new agent granted there first: tx `8DB574C8…`
+  height 11014747, expiry 2026-12-07T07:01:16Z; old agent's grants
+  allow-listed so they were untouched): plant `SendAuthorization`
+  10 QOR tx `12FD6827…` height 11014786 code 0 → stranger spends
+  0.01 QOR tx `A343E659…` height 11014790 code 0 (grant proven live)
+  → watcher scan revokes it, tx
+  `61DD9C24…` height 11014795 code 0, `MsgExec{MsgRevoke}`, memo
+  `clawback:dcacf789768fda9c`, decision `dec-7720bd174a8c` (rules
+  R-UNKNOWN, R-LARGE-LIMIT, R-NEW-GRANT), decision anchored on
+  DecisionLog tx
+  `0xcfdfd0e8a7f25d75582e89aa48d95a4ce46850c667f0939cced9de6d6e3c5f25`
+  block 11014798, `anchoredBy` = the agent `0x7a695023…` (read back
+  live) → stranger spends again, tx `8758C7D2…` height 11014800
+  **code 2, "authorization not found"**. The planted grant is gone
+  from the owner's list. Rotation complete: the new agent holds
+  revoke authority, connects hybrid-signed, anchors from its own
+  window, and revokes live.
+- Spend for the switch + proofs: deployer 0.12 QOR (grants); new
+  agent 0.136426 QOR (anchor-test 0.088213 + revoke cycle 0.048213;
+  balance 251,787 → 125,361 uqor, incl. +10,000 from the proof
+  spend); §8b test owner 0.077863 QOR (new-agent grant 25,705 +
+  plant 25,538 + mistaken old-agent re-grant 26,620 uqor);
+  stranger 0.067394 QOR (proof spends). Session total ≈ 0.40 QOR.
+- Old-agent cleanup: nothing to clean for the deployer (0 grants).
+  The old agent's test-owner grants (§8/§8b/§12) were deliberately
+  left in place — they expire 6–7 Dec and the old agent still
+  protects those test owners; the new agent is now additionally
+  granted by the §8b owner.

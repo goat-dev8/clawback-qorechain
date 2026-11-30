@@ -13,10 +13,17 @@
  *
  * VERIFIED LIVE 29 Nov 2026 (probe C passed): MsgGrant from a page
  * via QoreX was signed in the browser and the agent's grant read back
- * on chain — the CURRENT agent qor12gcm3… holds GenericAuthorization
- * (MsgRevoke), expiring 2026-12-06T16:05:28Z, and MsgRevokeAllowance,
- * expiring 2026-12-06T16:05:32Z, both from the live-unblock owner
- * qor1xcex7… (read live 29 Nov 2026 ~18:10 UTC). The old
+ * on chain — the CURRENT agent qor10f54… (rotated 30 Nov 2026,
+ * EVIDENCE.md §13) holds GenericAuthorization (MsgRevoke), tx
+ * BD109362A4A58C393C85EF7A7F7482DC845618BA1FA3C42A492BFF374E212A5E
+ * (height 11014366), and MsgRevokeAllowance, tx
+ * 8CB63E40C424D29F1AC0CFFE7DB998D55359BB203389B560E7D2AD9541C511CC
+ * (height 11014373), both expiring 2026-12-07T06:49:08Z, from the
+ * deployer qor1h8zf7… (read live 30 Nov 2026 ~06:52 UTC). The
+ * previous agent qor12gcm3… held its grants from the live-unblock
+ * owner qor1xcex7… (MsgRevoke exp 2026-12-06T16:05:28Z,
+ * MsgRevokeAllowance exp 2026-12-06T16:05:32Z, read live 29 Nov
+ * 2026 ~18:10 UTC). The old
  * 2026-12-06T09:21:16.476Z / 2026-12-06T03:03:36Z expiries belonged
  * to the superseded agent qor1rs0tn0…, whose key was lost — never
  * cite them as this agent's proof. This flow is therefore defensive

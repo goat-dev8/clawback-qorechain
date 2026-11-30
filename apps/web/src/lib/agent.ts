@@ -2,6 +2,14 @@
  * Clawback agent identity — the ONE agent account the install flow
  * grants revoke-only authority to.
  *
+ * ROTATED 30 Nov 2026 (EVIDENCE.md §13): the account below is the
+ * unified (coin-60) agent qor10f54…, re-granted by the deployer
+ * (MsgRevoke tx BD109362…, MsgRevokeAllowance tx 8CB63E40…, both
+ * code 0, expiry 2026-12-07T06:49:08Z). The 29 Nov verification
+ * record that follows describes the PREVIOUS agent qor12gcm3…
+ * (legacy coin-118 — it could never anchor through its own scoped
+ * EVM window, which is why the rotation happened).
+ *
  * Verified live 29 Nov 2026 (live-unblock run, from the chain, not from
  * a config file):
  * - Account `qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9` exists on
@@ -62,8 +70,10 @@
  * both, with expiries.)
  */
 
-/** The agent account. Public address — never a key. */
-export const AGENT_ADDRESS = 'qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9';
+/** The agent account. Public address — never a key.
+ * Rotated 30 Nov 2026 from qor12gcm3… to the unified (coin-60) agent
+ * (EVIDENCE.md §13): re-granted by the deployer, both authorities. */
+export const AGENT_ADDRESS = 'qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l';
 
 /** Owner used in the live-unblock run that installed this agent (public). */
 export const PROBE_OWNER_ADDRESS = 'qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp';

@@ -1,0 +1,30 @@
+{
+  "startedAt": "2026-11-30T07:02:08.981Z",
+  "owner": "qor178777csnlyrx9cxy4qp37dp75jynpn20x2dls6",
+  "stranger": "qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm",
+  "agent": "qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l",
+  "plantTx": {
+    "hash": "12FD68272257AD17087B38CB2C88186C61AF7200339B3C17DCB7D07D1BE4A03F",
+    "height": 11014786,
+    "code": 0
+  },
+  "spendBeforeTx": {
+    "hash": "A343E6595C26F61B6233457FC064E78FABF7D5B46C80CBC5B47661F7CCA77C82",
+    "height": 11014790,
+    "code": 0
+  },
+  "revokeDecision": {
+    "txHash": "61DD9C240BD89C92507C4D0BF0A35928765A2500DEF59E3F9BFE2CD1A5996907",
+    "rules": [
+      "R-UNKNOWN",
+      "R-LARGE-LIMIT",
+      "R-NEW-GRANT"
+    ],
+    "id": "dec-7720bd174a8c"
+  },
+  "spendAfterTx": {
+    "transactionHash": "8758C7D27BEE5A03EAD80FA7B700D975F974997E19402D5DF272B188232E5BF8",
+    "code": 2,
+    "rawLog": "transaction failed in module \"authz\" with code 2: failed to execute message; message index: 0: failed to get grant with given granter: qor178777csnlyrx9cxy4qp37dp75jynpn20x2dls6, grantee: qor1q5j6aelh2qccya3j09py2wt9w2gv26k8af3thm & msgType: /cosmos.bank.v1beta1.MsgSend : authorization not found (tx 8758C7D27BEE5A03EAD80FA7B700D975F974997E19402D5DF272B188232E5BF8)"
+  }
+}

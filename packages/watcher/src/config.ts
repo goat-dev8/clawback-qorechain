@@ -63,8 +63,11 @@ export const MSG_REVOKE_AUTHENTICATOR =
  * its own authorisation.
  * Supersedes qor1rs0tn0y04uhv559rt6m8dt69a2vp8d9fpqfeug (29 Nov 2026):
  * that agent's key file was never on disk or on Render, so a fresh
- * identity was created instead of waiting for the lost key. */
-export const AGENT_ADDRESS = "qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9";
+ * identity was created instead of waiting for the lost key.
+ * Rotated 30 Nov 2026 to the unified (coin-60) agent below: the
+ * legacy key cannot sign EVM txs for its own account, so it could
+ * never anchor through its own scoped window (EVIDENCE.md §13). */
+export const AGENT_ADDRESS = "qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l";
 
 /** Message types the chain refuses inside an authz MsgExec (see README scope table).
  * The agent never attempts these; they are listed so the explainer can name them. */
