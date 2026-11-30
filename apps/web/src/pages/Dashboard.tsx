@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DECISION_LOG_ADDRESS, DECISION_LOG_DEPLOY_BLOCK, DECISION_LOG_DEPLOY_TX, EXPLORER_ADDRESS, EXPLORER_TX, SNAPSHOT, fetchConnectedGrants, fetchDecisionLogAnchors, fetchGrants, fetchLiveStats, fetchTxByHash, findAgentRevokeTx, formatUqor, formatCaptured, formatClockSeconds, getLiveFetchedAt, grantRowToInput, verifySpendRefusal, type AiStats, type AuthzGrantRow, type ConnectedGrants, type DecisionLogAnchorStatus, type FeegrantRow } from '../lib/data';
+import { DECISION_LOG_ADDRESS, DECISION_LOG_DEPLOY_BLOCK, DECISION_LOG_DEPLOY_TX, DECISION_LOG_REPUTATION_RECORDED, EXPLORER_ADDRESS, EXPLORER_TX, SNAPSHOT, fetchConnectedGrants, fetchDecisionLogAnchors, fetchGrants, fetchLiveStats, fetchTxByHash, findAgentRevokeTx, formatUqor, formatCaptured, formatClockSeconds, getLiveFetchedAt, grantRowToInput, verifySpendRefusal, type AiStats, type AuthzGrantRow, type ConnectedGrants, type DecisionLogAnchorStatus, type FeegrantRow } from '../lib/data';
 import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput, type OwnerPolicy, type RuleOutcome } from '../lib/rules';
 import { AGENT_ADDRESS, AGENT_ALLOWANCE_GRANT_EXPIRY, AGENT_GRANT_EXPIRY, AGENT_GRANT_GRANTER, AGENT_GRANT_MSG, AGENT_PROOF_HEIGHT, AGENT_PROOF_HEIGHT_2, AGENT_PROOF_HEIGHT_ROTATION, AGENT_PROOF_TX, AGENT_PROOF_TX_2, AGENT_PROOF_TX_ROTATION, INSTALL_EXPIRY_DAYS, LAB_GRANT_LIMIT_UQOR, LAB_STRANGER_ADDRESS, PROBE_D_GRANT_TX, PROBE_D_REVOKE_TX } from '../lib/agent';
 import { InstallError, requestInstallInQorex, requestLabGrantInQorex, verifyAgentGrantLive } from '../lib/install';
@@ -228,10 +228,12 @@ export default function Dashboard() {
   const proofLiveNote = proofGrants
     ? `Read live from the authz grants endpoint on this visit${proofGrants.fetchedAt ? `, as of ${formatClockSeconds(proofGrants.fetchedAt)}` : ''}.`
     : 'Recorded 29 Nov 2026 — the live read did not land on this visit.';
-  // DecisionLog anchors, read live on every visit (T-2, 29 Nov 2026):
-  // anchored(hash) + anchoredBy(hash) via eth_call to the Diana EVM
-  // contract. When the read fails, fetchDecisionLogAnchors falls back
-  // to the recorded values (contracts/anchor-*.json) tagged RECORDED.
+  // DecisionLogV2 anchors, read live on every visit (30 Nov 2026):
+  // anchored(hash) + anchoredBy(hash) + anchorStatus(hash) +
+  // challengeDeadline(hash) via eth_call to the Diana EVM
+  // contract, plus reputation(agent). When the read fails,
+  // fetchDecisionLogAnchors falls back to the recorded values
+  // (contracts/deployment-v2.json) tagged RECORDED.
   const [anchors, setAnchors] = useState<DecisionLogAnchorStatus[] | null>(null);
   useEffect(() => {
     let alive = true;
@@ -953,7 +955,7 @@ export default function Dashboard() {
             <a className="cb-mono text-white underline" href={EXPLORER_ADDRESS(DECISION_LOG_ADDRESS)} target="_blank" rel="noreferrer" title={DECISION_LOG_ADDRESS}>
               DecisionLog
             </a>{' '}
-            (block {DECISION_LOG_DEPLOY_BLOCK}) — the six anchors are listed in the Proof log tab, read live on this visit.
+            (block {DECISION_LOG_DEPLOY_BLOCK}) — the four v2 anchors are listed in the Proof log tab, read live on this visit.
           </p>
         </section>
           </div>
@@ -1698,8 +1700,8 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
                     kind={anchors && anchors.every((a) => a.source === 'live') ? 'LIVE' : 'RECORDED'}
                     title={
                       anchors && anchors.every((a) => a.source === 'live')
-                        ? `anchored() + anchoredBy() read live via eth_call on this visit${anchors[0]?.fetchedAt ? `, as of ${formatClockSeconds(anchors[0].fetchedAt)}` : ''}`
-                        : 'Recorded 29 Nov 2026 (contracts/anchor-*.json) — the live eth_call did not land on this visit'
+                        ? `anchored() + anchoredBy() + anchorStatus() + reputation() read live via eth_call on this visit${anchors[0]?.fetchedAt ? `, as of ${formatClockSeconds(anchors[0].fetchedAt)}` : ''}`
+                        : 'Recorded 30 Nov 2026 (contracts/deployment-v2.json) — the live eth_call did not land on this visit'
                     }
                   />
                 }
@@ -1715,7 +1717,16 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
                   </>
                 }
               />
-              <FactRow label="Chain" value="qorechain-diana · EVM chain 9800 · 1,679 bytes, byte-identical to the audited source" />
+              <FactRow label="Chain" value="qorechain-diana · EVM chain 9800 · DecisionLogV2 · 16,492 bytes, byte-identical to the audited source" />
+              <FactRow
+                label="Agent reputation"
+                value={
+                  <>
+                    {anchors?.[0]?.reputationLive ?? DECISION_LOG_REPUTATION_RECORDED} (started at 100 · −10 per
+                    upheld challenge, +1 per settle)
+                  </>
+                }
+              />
             </div>
             <ul className="mt-3 grid gap-3 md:grid-cols-3">
               {(anchors ?? []).map((a) => (
@@ -1735,6 +1746,13 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
                     {a.hash.slice(0, 10)}…{a.hash.slice(-6)}
                   </p>
                   <p className="mt-1 text-[14px]">anchored(): <span className="cb-mono">{a.anchored ? 'true' : 'false'}</span></p>
+                  <p className="mt-1 text-[14px]">
+                    status: <span className="cb-mono">{a.statusLabel}</span> · rep{' '}
+                    <span className="cb-mono">{a.reputationLive}</span>
+                  </p>
+                  <p className="mt-1 text-[14px] text-inksoft">
+                    challengeable until block <span className="cb-mono">{a.challengeDeadlineLive}</span>
+                  </p>
                   <p className="cb-mono mt-1 break-all text-[13px] text-inksoft" title={a.anchoredByLive}>{a.anchoredByLive}</p>
                   <p className="mt-1 text-[14px]">
                     <a className="cb-mono text-claw underline" href={EXPLORER_TX(a.anchorTx)} target="_blank" rel="noreferrer" title={a.anchorTx}>
@@ -1746,10 +1764,10 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
               ))}
             </ul>
             <p className="mt-3 text-[14px] text-inksoft">
-              The second live cycle’s revoke (<span className="cb-mono">A153118C…</span>, height 10982398) was
-              not anchored on DecisionLog — the new owner had no EVM twin in use — so the log shows
-              six anchors, not seven: the three rotation anchors (30 Nov 2026) are all from the
-              new agent itself.
+              anchor-1 was challenged by owner veto and anchor-3 by self-contradiction (reputation
+              100 → 80); anchor-2 settled unchallenged (+1 → 81); watcher-v2 is the first anchor
+              the watcher submitted itself through the v2 path (nonce 3, 30 Nov 2026). The six v1
+              anchors remain valid history on the v1 contract.
             </p>
           </div>
           <p className="mt-3 text-[14px] text-inksoft">
