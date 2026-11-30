@@ -880,3 +880,69 @@ re-implementation of the canonical JSON + SHA-256):
   215 (hash check: OK)` (215, not 196 — 19 entries were appended
   between the flag and this repair). No spend: read-only chain
   checks + local file edit + tests, 0 QOR.
+
+## 15. Hosted always-on watcher (D5) + retired-agent sweep (30 Nov 2026)
+
+**Service — LIVE.** Render background worker `clawback-watcher`
+(`srv-dc6ijh95efls73907dog`,
+https://dashboard.render.com/worker/srv-dc6ijh95efls73907dog),
+Docker build from `packages/watcher/Dockerfile`, plan starter, region
+Frankfurt, auto-deploy on push to `main`. Watches the deployer owner
+`qor1h8zf7…`, poll 30s. The production agent key is injected as the
+Render secret env var `CLAWBACK_AGENT_KEY_JSON` (the JSON of
+`data/keys/agent-unified.json`) — never baked into the image, never
+committed; `packages/watcher/render-start.sh` writes it to
+`/app/data/keys/agent-unified.json` (0600) at boot. `render.yaml`
+declares the same service.
+
+**Deploy history (honest).** The first deploy failed in 23s
+(`build_failed`): the Render API silently ignored top-level
+`dockerfilePath`/`dockerContext` in `serviceDetails` and built
+`./Dockerfile` at the repo root, which does not exist. Fixed with a
+PATCH putting them under `serviceDetails.envSpecificDetails`; the
+re-triggered deploy was then superseded by the auto-deploy of
+`d6c0000` (parallel Beat-Attenua work: KEM sealing + heartbeat +
+owner discovery), which is the live code. The committed watcher
+compiles clean (`tsc` exit 0 on `d96536c` and on HEAD).
+
+**Sweep — the retired agent funded the production agent.** The new
+agent held only ~125k uqor (~3 revoke fees) while the deployer had 12
+stale probe grants awaiting revoke (12 × ~40,000 uqor). Script
+`packages/watcher/src/sweep-old-agent.ts` (signed with the OLD
+agent's own key file — deployer/env seed never used or read): MsgSend
+231,628 uqor old → new, tx
+`97AEB10C4ADD83B70BC241CD042422EEBE4058233B36C47B62BFAA79DEEBC0D4`,
+height 11016435, code 0. New agent 125,361 → 356,989 uqor; old agent
+271,628 → 14,056 uqor (fee charged ~25,944, under the 40,000 cap).
+First attempt failed with "empty address string is not allowed" —
+the same trap as the D2 entry: a pre-encoded `MsgSend` bytes value
+as a TOP-level message encodes as empty; fixed with the SDK's
+`msg.bank.send` composer.
+
+**Live effect (read 30 Nov 2026 ~08:00 UTC, minutes after go-live).**
+Deployer grants 14 → 9 (5 stale probe grants revoked by the hosted
+watcher itself); new-agent balance 356,989 → 185,788 uqor. **Update
+~08:05 UTC: grants 9 → 7, balance 185,788 → 17,571 uqor** — 7 stale
+grants revoked in total, but the agent is now effectively broke: the
+~339k uqor spent exceeds 7 revokes (~238k at ~34k actually charged
+each), so ~100k went to the parallel Beat-Attenua code now live on
+the service (heartbeat window-opens/anchors, `d6c0000`). **Five stale
+grants still stand and the agent cannot afford another revoke.**
+**Residual (URGENT): the production agent needs a deployer top-up of
+~0.5 QOR (QoreX, browser) before judging week** — ~0.2 QOR to clear
+the 5 remaining stale grants plus a buffer for live revokes during
+judging. They expire 6 Dec anyway, so the exposure is bounded, but a
+broke agent cannot do its job if a new dangerous grant appears.
+
+**Side note — a scan that cost nothing.** A read-only deployer scan
+run during this work (30 Nov ~07:32 UTC) was executed with the
+DEFAULT key (`data/keys/agent.json`, the retired agent) because
+`CLAWBACK_AGENT_KEY` was not set — the same default-key trap as the
+`grant-agent` default (D5). All 14 revoke attempts failed in
+simulation ("authorization not found", old agent holds 0 deployer
+grants) and none landed on chain: no `clawback:` memo in any block
+11016018–11016080, so no fee was paid — 0 QOR spent. The 14
+failed attempts are in the local decision log (215 → 229 entries,
+hash check still OK) as honest records. Lesson recorded: always pass
+`CLAWBACK_AGENT_KEY=data/keys/agent-unified.json` for production
+scans; the hosted service does this by construction.

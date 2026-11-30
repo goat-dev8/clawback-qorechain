@@ -363,6 +363,21 @@ npx tsx src/cli.ts status --owner <qor1...>          # status + recent decisions
 npx tsx src/cli.ts pause --owner-key <owner key file> --owner <qor1...>  # owner revokes the agent's grant
 ```
 
+**Hosted watcher — always on (30 Nov 2026).** The production watcher also runs
+hosted, not only on the operator's machine: Render background worker
+[`clawback-watcher`](https://dashboard.render.com/worker/srv-dc6ijh95efls73907dog)
+(Docker build from `packages/watcher/Dockerfile`, plan starter, auto-deploy
+on push to `main`), watching the deployer owner every 30s with the rotated
+production agent (`qor10f54…`). The agent key is a Render secret env var
+(`CLAWBACK_AGENT_KEY_JSON`) — never in the image, never in git; see
+`render.yaml` + `packages/watcher/render-start.sh`. Live since 30 Nov 2026:
+it revoked 7 stale deployer probe grants within minutes of go-live
+(`docs/EVIDENCE.md` §15). **Funding watch:** the agent's balance is the
+revoke budget — it is nearly dry (17,571 uqor as of 30 Nov ~08:05 UTC)
+after the cleanup plus heartbeat spend from the parallel track work, with
+5 stale grants still standing. Top it up from the deployer (~0.5 QOR via
+QoreX) before judging week, or the watcher cannot revoke until funded.
+
 Full instructions: `packages/watcher/README.md`. Lab runbook: `docs/LAB.md`. Probe method: `docs/PROBES.md` and `packages/probes/PROBE_REPORT.md`. Agent identity, key custody and the live-lab runbook: `docs/AGENT.md`, `docs/LAB.md`.
 
 ```bash
