@@ -352,8 +352,8 @@ export default function Landing() {
       <RunItYourself />
 
       {/* 12 — Checklist & receipt */}
-      <section id="verify" className="cb-cv mx-auto grid max-w-[1200px] scroll-mt-6 gap-10 px-[var(--cb-gut)] pb-24 pt-24 md:grid-cols-2">
-        <div>
+      <section id="verify" className="cb-cv mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] scroll-mt-6 gap-10 px-[var(--cb-gut)] pb-24 pt-24 md:grid-cols-2">
+        <div className="min-w-0">
           <h2 className="text-balance font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">
             Verify it yourself.
           </h2>
@@ -369,7 +369,7 @@ export default function Landing() {
             ))}
           </div>
         </div>
-        <div className="rounded-[16px] bg-dark p-5 text-white" data-dark>
+        <div className="min-w-0 rounded-[16px] bg-dark p-5 text-white" data-dark>
           <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">CLI receipt · run these yourself</p>
           <pre className="cb-mono mt-4 overflow-x-auto whitespace-pre text-[13px] leading-relaxed text-white/90">{`# AI stats (chain-reported)
 curl -s https://api-testnet.qore.host/qorechain/ai/v1/stats

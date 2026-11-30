@@ -234,6 +234,39 @@ test.describe('mobile 390px', () => {
     expect(overflowApp).toBe(0);
   });
 
+  test('verify section fits the viewport at 390px (D-A4)', async ({ page }) => {
+    // Regression: #verify is a grid whose second column holds the CLI-receipt
+    // PRE (1440px longest line). With an implicit `auto` track the grid sized
+    // to max-content, the text column laid out 1480px wide, and body
+    // overflow-x:hidden clipped every paragraph mid-word at the viewport edge
+    // — while documentElement.scrollWidth stayed 0, so the page-level check
+    // above never caught it. Assert element-level: no text may extend past
+    // the viewport, and the PRE must scroll internally instead.
+    await page.goto('/?nolenis');
+    await page.evaluate(() => document.querySelector('#verify')?.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(800);
+    const m = await page.evaluate(() => {
+      const vw = window.innerWidth;
+      const sec = document.querySelector('#verify');
+      const h2 = sec?.querySelector('h2');
+      const ps = [...(sec?.querySelectorAll('p') ?? [])];
+      const pre = sec?.querySelector('pre');
+      return {
+        vw,
+        secW: Math.round(sec?.getBoundingClientRect().width ?? 0),
+        h2Right: Math.round(h2?.getBoundingClientRect().right ?? 0),
+        pRightMax: Math.round(Math.max(...ps.map((p) => p.getBoundingClientRect().right))),
+        preClientW: pre?.clientWidth ?? 0,
+        preScrollW: pre?.scrollWidth ?? 0,
+      };
+    });
+    expect(m.secW).toBeLessThanOrEqual(m.vw);
+    expect(m.h2Right).toBeLessThanOrEqual(m.vw);
+    expect(m.pRightMax).toBeLessThanOrEqual(m.vw);
+    expect(m.preClientW).toBeLessThanOrEqual(m.vw);
+    expect(m.preScrollW).toBeGreaterThan(m.preClientW);
+  });
+
   test('byte probe shows hex on hover/focus', async ({ page }) => {
     await page.goto('/?nolenis');
     // The ByteField lives in the dark log stage now: scroll it into view first.
