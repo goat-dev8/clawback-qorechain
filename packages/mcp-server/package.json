@@ -1,0 +1,37 @@
+{
+  "name": "@clawback/mcp-server",
+  "version": "0.1.0",
+  "description": "Clawback MCP server: the live revoke-only watcher agent as MCP tools (decisions, grants, anchors, revoke).",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "tsx src/server.ts",
+    "test": "vitest run",
+    "test:client": "node test/mcp-client-test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "clawback-mcp": "./dist/server.js"
+  },
+  "dependencies": {
+    "@clawback/watcher": "file:../watcher",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "viem": "^2.0.0",
+    "zod": "^3.23.8",
+    "@qorechain/sdk": "^0.14.0",
+    "cosmjs-types": "^0.11.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
