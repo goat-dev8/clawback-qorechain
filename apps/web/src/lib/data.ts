@@ -282,12 +282,19 @@ export const EXPLORER_ADDRESS = (address: string) => `https://explore.qore.netwo
  * 1000), and the agent's on-chain reputation (100 start, −10 per
  * upheld challenge, +1 per settle). The v1 contract (0xdd957eBb…,
  * permissionless) stays live as history; its six anchors are no
- * longer read here — the six v2 anchors below are.
+ * longer read here — the eleven v2 anchors below are.
  *
- * The six v2 anchors are read on every visit (see
+ * The eleven v2 anchors are read on every visit (see
  * fetchDecisionLogAnchors): anchored() + anchoredBy() (v1-compatible)
  * plus anchorStatus() + challengeDeadline() per anchor, and
- * reputation(agent) once.
+ * reputation(agent) once. The list is a RECORDED snapshot — the
+ * watcher anchors a heartbeat every ~1200 blocks, so the chain
+ * keeps moving past it. That drift is why fetchDecisionLogAnchors
+ * also reads the live tail: DecisionAnchored events from the most
+ * recent 9,000 blocks (the node rejects wider ranges) merged with
+ * this list, and agentNonce(agent) as the live on-chain total.
+ * The recorded rows are the labelled, curated core; the live tail
+ * keeps the page honest between re-recordings.
  */
 export const DECISION_LOG_ADDRESS = '0x53EBdEe08096D256ce37C62442fc35C976F68691';
 export const DECISION_LOG_DEPLOY_TX = '0x55b8acdcebf0255ba46b4100b92b842dd0ea1f941c0e07ebe8fc70a07fb775c8';
@@ -307,7 +314,8 @@ export const DECISION_LOG_V1_ADDRESS = '0xdd957eBb73FDE0697b1fAad938b777A3dab56b
 /** One decision hash ever anchored on DecisionLogV2. The recorded
     values come from contracts/deployment-v2.json — verified live
     30 Nov 2026 (eth_call: anchored() == true and anchoredBy() ==
-    the agent for all six; anchorStatus() 2/3/2/1/1/1; reputation 81).
+    the agent for all eleven; anchorStatus() 2/3/2/1/1/1/1/1/1/1/1;
+    reputation 81).
     anchor-1 was challenged by owner veto (rep 100→90), anchor-3 by
     self-contradiction (rep 90→80), anchor-2 settled unchallenged
     (rep 80→81), and watcher-v2 is the first anchor the watcher
@@ -315,7 +323,12 @@ export const DECISION_LOG_V1_ADDRESS = '0xdd957eBb73FDE0697b1fAad938b777A3dab56b
     tx 0xabc56f84…, block 11019584). heartbeat-4 and heartbeat-5 are
     the hosted watcher's v2 heartbeats (nonces 4–5, 30 Nov 2026,
     txs 0xea658a72… block 11020654 and 0xc7009eb0… block 11020998),
-    both LIVE with challenge deadlines 11021654 / 11021998. The v1 anchors (six, on
+    both LIVE with challenge deadlines 11021654 / 11021998.
+    heartbeat-6 to heartbeat-10 are the next hosted-watcher
+    heartbeats (nonces 6–10, 30 Nov 2026, blocks 11022209 / 11022379 /
+    11022580 / 11023797 / 11025010, txs 0x4a50c4ca… / 0xdf088bd4… /
+    0x18170486… / 0x5acba103… / 0x84fb8547…), all LIVE, deadlines
+    block + 1000, agentNonce 11 after nonce 10. The v1 anchors (six, on
     0xdd957eBb…) remain valid history on the v1 contract. */
 export interface KnownDecisionLogAnchor {
   /** Short label used on the pages. */
@@ -388,6 +401,51 @@ export const DECISION_LOG_ANCHORS: KnownDecisionLogAnchor[] = [
     anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
     anchorStatus: 1,
     challengeDeadline: 11021998,
+  },
+  {
+    label: 'heartbeat-6',
+    hash: '0x6e23603a8f11a591f287181d2867ff1edaaa734201ec2c95bb9dd1290db77891',
+    anchorTx: '0x4a50c4ca7d04ae0c5e4f717238fb46759508db3bf793c7728355506f4a653a17',
+    anchorBlock: 11022209,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 1,
+    challengeDeadline: 11023209,
+  },
+  {
+    label: 'heartbeat-7',
+    hash: '0x29bebc3a365387cc877065e10caea7abaae142add3cc88f42ab00aa30fdc6acc',
+    anchorTx: '0xdf088bd475aaab599e837db312a95989623218a1530f93ac5d508729cd77863e',
+    anchorBlock: 11022379,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 1,
+    challengeDeadline: 11023379,
+  },
+  {
+    label: 'heartbeat-8',
+    hash: '0x2c3b2428167e1d0e75c68e8cba7ec5d1a7738e4be435f6745fe44e8dcbbe77fc',
+    anchorTx: '0x18170486d9c13f0e7255d08c57ff714e3c0b67e3816a6cb21a68dd0ed7d254eb',
+    anchorBlock: 11022580,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 1,
+    challengeDeadline: 11023580,
+  },
+  {
+    label: 'heartbeat-9',
+    hash: '0x4b13ab6ac522a987f1dbef1535bf040a6f2bca213e200ad22353ebd8483bb68f',
+    anchorTx: '0x5acba103d334d64363693633e0d0848dcf34880e7766a119ea3018b232f0a90b',
+    anchorBlock: 11023797,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 1,
+    challengeDeadline: 11024797,
+  },
+  {
+    label: 'heartbeat-10',
+    hash: '0xd1d7301879a1f62102c23f09d42ee61951a40123bdc6a00fd5f4babbc24b7834',
+    anchorTx: '0x84fb854798155c2fc8f7ce555a3859b7649d82a849f8dbd1eb9f3ada1ef9a781',
+    anchorBlock: 11025010,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+    anchorStatus: 1,
+    challengeDeadline: 11026010,
   },
 ];
 
@@ -468,8 +526,13 @@ export const DECISION_LOG_V1_ANCHORS: KnownDecisionLogV1Anchor[] = [
  *  overrides it; 81 after anchor-2 settled). */
 export const DECISION_LOG_REPUTATION_RECORDED = 81;
 
+/** How many v2 anchors the recorded list holds (11 after the
+ *  heartbeat-6..10 re-recording, 30 Nov 2026). The live total is
+ *  agentNonce(agent) — see fetchDecisionLogAnchors. */
+export const DECISION_LOG_ANCHORS_RECORDED_COUNT = DECISION_LOG_ANCHORS.length;
+
 export interface DecisionLogAnchorStatus extends KnownDecisionLogAnchor {
-  /** Live anchored() read (true for all six recorded anchors). */
+  /** Live anchored() read (true for all eleven recorded anchors). */
   anchored: boolean;
   /** Live anchoredBy() read; the recorded checksummed spelling when it matches. */
   anchoredByLive: string;
@@ -481,13 +544,28 @@ export interface DecisionLogAnchorStatus extends KnownDecisionLogAnchor {
   /** Live challengeDeadline() read (block); the recorded deadline
    * when the read failed; 0 when never anchored. */
   challengeDeadlineLive: number;
-  /** Live reputation(agent) read, shared by all six rows; the
+  /** Live reputation(agent) read, shared by all eleven rows; the
    * recorded reputation when the read failed. */
   reputationLive: number;
   /** 'live' when the eth_calls landed on this visit; 'recorded'
       when the read failed and the page shows the recorded values. */
   source: 'live' | 'recorded';
+  /** True only for rows discovered live from DecisionAnchored
+   *  events on this visit (not in the recorded list): their label
+   *  is derived from the event nonce, not curated. */
+  liveDiscovered: boolean;
   fetchedAt: number | null;
+}
+
+/** What fetchDecisionLogAnchors returns: the rows to render, the
+ *  live on-chain anchor count, and how many rows came from live
+ *  events. `liveTotal` is null when the agentNonce read failed —
+ *  the page then shows the recorded count, labelled as recorded,
+ *  never a stale hardcode presented as live. */
+export interface DecisionLogAnchorsLive {
+  rows: DecisionLogAnchorStatus[];
+  liveTotal: number | null;
+  liveDiscovered: number;
 }
 
 /** Human label for a DecisionLogV2 anchor status (STATUS_*). */
@@ -498,37 +576,55 @@ export function anchorStatusLabel(status: number): string {
 // Selectors from the compiled artifact (contracts/out/DecisionLogV2.sol/DecisionLogV2.json):
 // anchored(bytes32) = dd649146, anchoredBy(bytes32) = 95b29602,
 // anchorStatus(bytes32) = d36ad825, challengeDeadline(bytes32) = c6a2397a,
-// reputation(address) = b9f79451.
+// reputation(address) = b9f79451, agentNonce(address) = c439fb3d.
 const ANCHORED_SELECTOR = 'dd649146';
 const ANCHORED_BY_SELECTOR = '95b29602';
 const ANCHOR_STATUS_SELECTOR = 'd36ad825';
 const CHALLENGE_DEADLINE_SELECTOR = 'c6a2397a';
 const REPUTATION_SELECTOR = 'b9f79451';
+const AGENT_NONCE_SELECTOR = 'c439fb3d';
+
+/** keccak256("DecisionAnchored(bytes32,address,address,address,string,uint8,uint256,uint256)")
+ *  — topic0 of the DecisionAnchored event (cast keccak). */
+const DECISION_ANCHORED_TOPIC0 = '0x0b593a30339db64c2e3004cc3effcbc7b53074ebefd9aa96ebf990623a2e293f';
+/** eth_getLogs window (blocks) for the live anchor tail. The Diana
+ *  node rejects [from, to] ranges wider than 10,000 blocks, and a
+ *  deploy→latest scan is already past that — so the tail is read
+ *  from the most recent 9,000 blocks only (~7 heartbeats at the
+ *  ~1200-block cadence). Anything older and unrecorded is still
+ *  counted in the live total (agentNonce); it just is not listed
+ *  until the next re-recording. */
+const LIVE_ANCHOR_LOG_WINDOW = 9000;
+/** Cap on live-discovered rows appended to the recorded list, so
+ *  one visit never renders (or live-reads) an unbounded tail. */
+const MAX_LIVE_DISCOVERED_ANCHORS = 6;
+
+/** One JSON-RPC call against the Diana EVM RPC. Returns the raw
+    `result`, or null on any failure (never throws — the caller
+    falls back to the recorded values instead). */
+async function evmRpc(method: string, params: unknown[], signal: AbortSignal): Promise<unknown | null> {
+  try {
+    const res = await fetch(EVM_RPC_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal,
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.result ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** One eth_call against the Diana EVM RPC. `data` is the full
     calldata hex (selector + ABI-encoded argument). Returns the raw
     32-byte result hex, or null on any failure (never throws — the
     caller falls back to the recorded values instead). */
 async function evmCallData(data: string, signal: AbortSignal): Promise<string | null> {
-  try {
-    const res = await fetch(EVM_RPC_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'eth_call',
-        params: [{ to: DECISION_LOG_ADDRESS, data }, 'latest'],
-      }),
-      signal,
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const result = typeof json?.result === 'string' ? json.result : null;
-    return result && /^0x[0-9a-fA-F]{64}$/.test(result) ? result : null;
-  } catch {
-    return null;
-  }
+  const result = await evmRpc('eth_call', [{ to: DECISION_LOG_ADDRESS, data }, 'latest'], signal);
+  return typeof result === 'string' && /^0x[0-9a-fA-F]{64}$/.test(result) ? result : null;
 }
 
 /** One eth_call for a bytes32 argument (anchored / anchoredBy /
@@ -550,59 +646,159 @@ function decodeUint(result: string | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** One DecisionAnchored event, decoded from an eth_getLogs row.
+ *  Indexed topics: [0] event signature, [1] decisionHash, [2] agent,
+ *  [3] owner. Non-indexed data words: [0] grantee, [1] msgTypeUrl
+ *  offset, [2] decision (uint8), [3] nonce, [4] anchoredBlock,
+ *  then the string bytes. */
+interface LiveAnchorEvent {
+  hash: string;
+  agent: string;
+  anchorTx: string;
+  anchorBlock: number;
+  nonce: number;
+  decision: number;
+}
+
+function decodeDecisionAnchoredLog(log: unknown): LiveAnchorEvent | null {
+  if (typeof log !== 'object' || log === null) return null;
+  const { topics, data, transactionHash, blockNumber } = log as {
+    topics?: unknown;
+    data?: unknown;
+    transactionHash?: unknown;
+    blockNumber?: unknown;
+  };
+  if (!Array.isArray(topics) || topics.length < 3) return null;
+  if (typeof data !== 'string' || typeof transactionHash !== 'string' || typeof blockNumber !== 'string') return null;
+  const hashTopic = topics[1];
+  const agentTopic = topics[2];
+  if (typeof hashTopic !== 'string' || typeof agentTopic !== 'string') return null;
+  if (!/^0x[0-9a-fA-F]{64}$/.test(hashTopic) || !/^0x[0-9a-fA-F]{64}$/.test(agentTopic)) return null;
+  // Five 32-byte words minimum (grantee, offset, decision, nonce, anchoredBlock).
+  if (!/^0x[0-9a-fA-F]{320,}$/.test(data)) return null;
+  const word = (i: number) => data.slice(2 + i * 64, 2 + (i + 1) * 64);
+  const decision = parseInt(word(2), 16);
+  const nonce = parseInt(word(3), 16);
+  const block = parseInt(blockNumber, 16);
+  if (!Number.isFinite(decision) || !Number.isFinite(nonce) || !Number.isFinite(block)) return null;
+  return {
+    hash: hashTopic.toLowerCase(),
+    agent: `0x${agentTopic.slice(-40)}`.toLowerCase(),
+    anchorTx: transactionHash,
+    anchorBlock: block,
+    nonce,
+    decision,
+  };
+}
+
+/** The live DecisionAnchored events in the most recent window, oldest
+ *  first. [] on any failure — the caller falls back to the recorded
+ *  list alone, never to a fabricated tail. */
+async function fetchLiveAnchorEvents(signal: AbortSignal): Promise<LiveAnchorEvent[]> {
+  const headRaw = await evmRpc('eth_blockNumber', [], signal);
+  if (typeof headRaw !== 'string') return [];
+  const head = parseInt(headRaw, 16);
+  if (!Number.isFinite(head)) return [];
+  const fromBlock = `0x${Math.max(0, head - LIVE_ANCHOR_LOG_WINDOW).toString(16)}`;
+  const logsRaw = await evmRpc('eth_getLogs', [
+    { address: DECISION_LOG_ADDRESS, topics: [DECISION_ANCHORED_TOPIC0], fromBlock, toBlock: 'latest' },
+  ], signal);
+  if (!Array.isArray(logsRaw)) return [];
+  const events: LiveAnchorEvent[] = [];
+  for (const log of logsRaw) {
+    const ev = decodeDecisionAnchoredLog(log);
+    if (ev) events.push(ev);
+  }
+  return events.sort((a, b) => a.anchorBlock - b.anchorBlock);
+}
+
 /**
  * Read DecisionLogV2 live: anchored(hash) + anchoredBy(hash) +
- * anchorStatus(hash) + challengeDeadline(hash) for the six known
+ * anchorStatus(hash) + challengeDeadline(hash) for the eleven known
  * hashes, plus reputation(agent) once, via eth_call to the Diana EVM
- * RPC. Per-entry fallback: when any call fails (or returns a
- * malformed result), that entry shows the recorded values from
+ * RPC — and the live tail: DecisionAnchored events from the most
+ * recent 9,000 blocks (eth_getLogs) that are not in the recorded
+ * list, newest-first capped at six, each live-read the same way.
+ * The live total is agentNonce(agent): every v2 anchor is signed by
+ * this agent, so the nonce IS the number of v2 anchors on chain.
+ * Per-entry fallback: when any call fails (or returns a malformed
+ * result), a recorded entry shows the recorded values from
  * contracts/deployment-v2.json with source 'recorded' — never a live
- * claim that never happened, never a blank. A live anchoredBy that
- * matches the recorded address (case-insensitive) keeps the recorded
- * checksummed spelling.
+ * claim that never happened, never a blank; a live-discovered entry
+ * with a failed read is dropped instead (there is nothing recorded
+ * to fall back to). A live anchoredBy that matches the recorded
+ * address (case-insensitive) keeps the recorded checksummed spelling.
  */
-export async function fetchDecisionLogAnchors(signal?: AbortSignal): Promise<DecisionLogAnchorStatus[]> {
+export async function fetchDecisionLogAnchors(signal?: AbortSignal): Promise<DecisionLogAnchorsLive> {
   const { signal: sig, clear } = withDefaultTimeout(signal);
   try {
     const reputationRaw = await evmCallAddress(REPUTATION_SELECTOR, DECISION_LOG_AGENT_EVM, sig);
     const reputationLive = decodeUint(reputationRaw) ?? DECISION_LOG_REPUTATION_RECORDED;
-    return await Promise.all(
-      DECISION_LOG_ANCHORS.map(async (known) => {
-        const fetchedAt = Date.now();
-        const [anchoredRaw, anchoredByRaw, statusRaw, deadlineRaw] = await Promise.all([
-          evmCall(ANCHORED_SELECTOR, known.hash, sig),
-          evmCall(ANCHORED_BY_SELECTOR, known.hash, sig),
-          evmCall(ANCHOR_STATUS_SELECTOR, known.hash, sig),
-          evmCall(CHALLENGE_DEADLINE_SELECTOR, known.hash, sig),
-        ]);
-        if (anchoredRaw !== null && anchoredByRaw !== null && statusRaw !== null && deadlineRaw !== null) {
-          const liveBy = `0x${anchoredByRaw.slice(-40)}`;
-          const status = decodeUint(statusRaw) ?? known.anchorStatus;
+    const nonceRaw = await evmCallAddress(AGENT_NONCE_SELECTOR, DECISION_LOG_AGENT_EVM, sig);
+    const liveTotal = decodeUint(nonceRaw);
+    const knownHashes = new Set(DECISION_LOG_ANCHORS.map((a) => a.hash.toLowerCase()));
+    const liveEvents = await fetchLiveAnchorEvents(sig);
+    const discovered: (KnownDecisionLogAnchor & { liveDiscovered: true })[] = liveEvents
+      .filter((e) => !knownHashes.has(e.hash))
+      .slice(-MAX_LIVE_DISCOVERED_ANCHORS)
+      .map((e) => ({
+        // Heartbeats carry decision 0; anything else is a live
+        // decision anchor. The label is derived, not curated —
+        // the row's liveDiscovered flag says so on the page.
+        label: e.decision === 0 ? `heartbeat-${e.nonce}` : `anchor-${e.nonce}`,
+        hash: e.hash,
+        anchorTx: e.anchorTx,
+        anchorBlock: e.anchorBlock,
+        anchoredBy: e.agent,
+        anchorStatus: 1,
+        challengeDeadline: e.anchorBlock + 1000,
+        liveDiscovered: true as const,
+      }));
+    const all: (KnownDecisionLogAnchor & { liveDiscovered: boolean })[] = [
+      ...DECISION_LOG_ANCHORS.map((a) => ({ ...a, liveDiscovered: false as const })),
+      ...discovered,
+    ];
+    const rows = (
+      await Promise.all(
+        all.map(async (known): Promise<DecisionLogAnchorStatus | null> => {
+          const fetchedAt = Date.now();
+          const [anchoredRaw, anchoredByRaw, statusRaw, deadlineRaw] = await Promise.all([
+            evmCall(ANCHORED_SELECTOR, known.hash, sig),
+            evmCall(ANCHORED_BY_SELECTOR, known.hash, sig),
+            evmCall(ANCHOR_STATUS_SELECTOR, known.hash, sig),
+            evmCall(CHALLENGE_DEADLINE_SELECTOR, known.hash, sig),
+          ]);
+          if (anchoredRaw !== null && anchoredByRaw !== null && statusRaw !== null && deadlineRaw !== null) {
+            const liveBy = `0x${anchoredByRaw.slice(-40)}`;
+            const status = decodeUint(statusRaw) ?? known.anchorStatus;
+            return {
+              ...known,
+              anchored: anchoredRaw.slice(-2) !== '00',
+              anchoredByLive: liveBy.toLowerCase() === known.anchoredBy.toLowerCase() ? known.anchoredBy : liveBy,
+              anchorStatusLive: status,
+              statusLabel: anchorStatusLabel(status),
+              challengeDeadlineLive: decodeUint(deadlineRaw) ?? known.challengeDeadline,
+              reputationLive,
+              source: 'live' as const,
+              fetchedAt,
+            };
+          }
+          if (known.liveDiscovered) return null;
           return {
             ...known,
-            anchored: anchoredRaw.slice(-2) !== '00',
-            anchoredByLive: liveBy.toLowerCase() === known.anchoredBy.toLowerCase() ? known.anchoredBy : liveBy,
-            anchorStatusLive: status,
-            statusLabel: anchorStatusLabel(status),
-            challengeDeadlineLive: decodeUint(deadlineRaw) ?? known.challengeDeadline,
+            anchored: true,
+            anchoredByLive: known.anchoredBy,
+            anchorStatusLive: known.anchorStatus,
+            statusLabel: anchorStatusLabel(known.anchorStatus),
+            challengeDeadlineLive: known.challengeDeadline,
             reputationLive,
-            source: 'live' as const,
-            fetchedAt,
+            source: 'recorded' as const,
+            fetchedAt: null,
           };
-        }
-        return {
-          ...known,
-          anchored: true,
-          anchoredByLive: known.anchoredBy,
-          anchorStatusLive: known.anchorStatus,
-          statusLabel: anchorStatusLabel(known.anchorStatus),
-          challengeDeadlineLive: known.challengeDeadline,
-          reputationLive,
-          source: 'recorded' as const,
-          fetchedAt: null,
-        };
-      }),
-    );
+        }),
+      )
+    ).filter((r): r is DecisionLogAnchorStatus => r !== null);
+    return { rows, liveTotal, liveDiscovered: discovered.length };
   } finally {
     clear();
   }

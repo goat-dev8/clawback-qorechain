@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { DECISION_LOG_ADDRESS, DECISION_LOG_DEPLOY_BLOCK, EXPLORER_ADDRESS, EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchDecisionLogAnchors, fetchLiveStats, formatCaptured, formatClockSeconds, getLiveFetchedAt, type AiStats, type DecisionLogAnchorStatus } from '../lib/data';
+import { DECISION_LOG_ADDRESS, DECISION_LOG_ANCHORS_RECORDED_COUNT, DECISION_LOG_DEPLOY_BLOCK, EXPLORER_ADDRESS, EXPLORER_TX, MSG_REVOKE_BYTES, SNAPSHOT, fetchDecisionLogAnchors, fetchLiveStats, formatCaptured, formatClockSeconds, getLiveFetchedAt, type AiStats, type DecisionLogAnchorStatus } from '../lib/data';
 import { Count, SvgCheck, Tag } from '../components/primitives';
 import { ByteField } from '../components/canvas';
 import { CutHero } from '../components/cut-hero';
@@ -123,15 +123,21 @@ export default function Landing() {
   // DecisionLogV2 anchors, read live on this visit (30 Nov 2026):
   // anchored(hash) + anchoredBy(hash) + anchorStatus(hash) +
   // challengeDeadline(hash) via eth_call to the Diana EVM
-  // contract, plus reputation(agent); recorded fallback
+  // contract, plus reputation(agent) and agentNonce(agent) as the
+  // live on-chain anchor count, plus the live tail from
+  // DecisionAnchored events (eth_getLogs); recorded fallback
   // (contracts/deployment-v2.json) when the read fails, tagged
   // RECORDED — same read as the dashboard.
   const [anchors, setAnchors] = useState<DecisionLogAnchorStatus[] | null>(null);
+  const [liveAnchorTotal, setLiveAnchorTotal] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
     fetchDecisionLogAnchors()
-      .then((rows) => {
-        if (alive) setAnchors(rows);
+      .then((res) => {
+        if (alive) {
+          setAnchors(res.rows);
+          setLiveAnchorTotal(res.liveTotal);
+        }
       })
       .catch(() => {});
     return () => {
@@ -218,7 +224,7 @@ export default function Landing() {
                   The exact command is in the CLI receipt below.
                 </p>
               </div>
-              {/* DecisionLogV2 contract — the six real anchors, read live. */}
+              {/* DecisionLogV2 contract — the recorded anchors + the live-discovered tail, read live. */}
               <div className="mt-6 border-t border-white/15 pt-4" data-testid="decision-log-contract">
                 <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">DecisionLog · on-chain anchors</p>
                 <p className="cb-mono mt-2 break-all text-[13px] leading-relaxed">
@@ -228,11 +234,12 @@ export default function Landing() {
                 </p>
                 <p className="mt-1 text-[13px] text-white/60">
                   Diana EVM · chain 9800 · deployed block {DECISION_LOG_DEPLOY_BLOCK} ·{' '}
+                  {liveAnchorTotal != null ? `${liveAnchorTotal} anchors on chain (agentNonce, live)` : `${DECISION_LOG_ANCHORS_RECORDED_COUNT} anchors recorded`} ·{' '}
                   <Tag
                     kind={anchors && anchors.every((a) => a.source === 'live') ? 'LIVE' : 'RECORDED'}
                     title={
                       anchors && anchors.every((a) => a.source === 'live')
-                        ? `anchored() + anchoredBy() + anchorStatus() + reputation() read live via eth_call on this visit${anchors[0]?.fetchedAt ? `, as of ${formatClockSeconds(anchors[0].fetchedAt)}` : ''}`
+                        ? `anchored() + anchoredBy() + anchorStatus() + reputation() + agentNonce() read live via eth_call on this visit, plus the live tail from DecisionAnchored events (eth_getLogs)${anchors[0]?.fetchedAt ? `, as of ${formatClockSeconds(anchors[0].fetchedAt)}` : ''}`
                         : 'Recorded 30 Nov 2026 (contracts/deployment-v2.json) — the live eth_call did not land on this visit'
                     }
                   />
@@ -248,7 +255,7 @@ export default function Landing() {
                       <a className="text-white underline" href={EXPLORER_TX(a.anchorTx)} target="_blank" rel="noreferrer" title={a.anchorTx}>
                         anchor tx · block {a.anchorBlock}
                       </a>{' '}
-                      <Tag kind={a.source === 'live' ? 'LIVE' : 'RECORDED'} title={a.source === 'live' ? `Read live on this visit${a.fetchedAt ? `, as of ${formatClockSeconds(a.fetchedAt)}` : ''}` : 'Recorded 29 Nov 2026 — the live eth_call did not land on this visit'} />
+                      <Tag kind={a.source === 'live' ? 'LIVE' : 'RECORDED'} title={a.source === 'live' ? (a.liveDiscovered ? `Discovered live from DecisionAnchored events on this visit (label derived from the event nonce)${a.fetchedAt ? `, as of ${formatClockSeconds(a.fetchedAt)}` : ''}` : `Read live on this visit${a.fetchedAt ? `, as of ${formatClockSeconds(a.fetchedAt)}` : ''}`) : 'Recorded 29 Nov 2026 — the live eth_call did not land on this visit'} />
                     </li>
                   ))}
                 </ul>
@@ -256,7 +263,10 @@ export default function Landing() {
                   anchor-1 was challenged by owner veto and anchor-3 by self-contradiction
                   (reputation 100 → 80); anchor-2 settled unchallenged (+1 → 81); watcher-v2 is
                   the first anchor the watcher submitted itself through the v2 path. The six v1
-                  anchors remain valid history on the v1 contract.
+                  anchors remain valid history on the v1 contract. The list shows the recorded
+                  anchors plus the most recent anchors discovered live from DecisionAnchored
+                  events; the watcher anchors a heartbeat every ~1200 blocks, so the live total
+                  above keeps growing past the recorded rows.
                 </p>
               </div>
             </div>

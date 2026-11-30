@@ -9,9 +9,9 @@
 //     (byte-identical to the compiled artifact with the owner immutable
 //     patched in — see contracts/deployment-v2.json)
 //   - deploy tx + watcher-v2 anchor tx receipts: status 1, expected blocks
-//   - the six v2 anchors: anchored()/anchoredBy()/anchorStatus()/
+//   - the eleven v2 anchors: anchored()/anchoredBy()/anchorStatus()/
 //     challengeDeadline() per hash, receipt (status 1, expected block,
-//     from the agent to DecisionLogV2), agentNonce >= 4 (live heartbeats
+//     from the agent to DecisionLogV2), agentNonce >= 11 (live heartbeats
 //     keep moving it — the recorded value is a floor, not an exact
 //     match), reputation = 81
 //   - both v2 challenges (owner veto, contradiction) + the settle tx:
@@ -107,6 +107,26 @@ const ANCHORS = [
   // dec-8a97fbb88a80, msg clawback.v1/Heartbeat, decision 0; submitted by
   // the agent itself. LIVE, challenge deadline 11021998.
   { hash: '0x8a97fbb88a805875ff466670690fec04c7894be0330fb0f418e2b7a1e09c3f75', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11021998, tx: '0xc7009eb0a809dec40cf21a944ee4a1f62573625ca491bfee7a1f28669b975843', block: 11020998 },
+  // heartbeat-6: hosted watcher heartbeat (nonce 6, 30 Nov 2026). Decision
+  // dec-6e23603a8f11, msg clawback.v1/Heartbeat, decision 0; submitted by
+  // the agent itself. LIVE, challenge deadline 11023209.
+  { hash: '0x6e23603a8f11a591f287181d2867ff1edaaa734201ec2c95bb9dd1290db77891', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11023209, tx: '0x4a50c4ca7d04ae0c5e4f717238fb46759508db3bf793c7728355506f4a653a17', block: 11022209 },
+  // heartbeat-7: hosted watcher heartbeat (nonce 7, 30 Nov 2026). Decision
+  // dec-29bebc3a3653, msg clawback.v1/Heartbeat, decision 0; submitted by
+  // the agent itself. LIVE, challenge deadline 11023379.
+  { hash: '0x29bebc3a365387cc877065e10caea7abaae142add3cc88f42ab00aa30fdc6acc', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11023379, tx: '0xdf088bd475aaab599e837db312a95989623218a1530f93ac5d508729cd77863e', block: 11022379 },
+  // heartbeat-8: hosted watcher heartbeat (nonce 8, 30 Nov 2026). Decision
+  // dec-2c3b2428167e, msg clawback.v1/Heartbeat, decision 0; submitted by
+  // the agent itself. LIVE, challenge deadline 11023580.
+  { hash: '0x2c3b2428167e1d0e75c68e8cba7ec5d1a7738e4be435f6745fe44e8dcbbe77fc', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11023580, tx: '0x18170486d9c13f0e7255d08c57ff714e3c0b67e3816a6cb21a68dd0ed7d254eb', block: 11022580 },
+  // heartbeat-9: hosted watcher heartbeat (nonce 9, 30 Nov 2026). Decision
+  // dec-4b13ab6ac522, msg clawback.v1/Heartbeat, decision 0; submitted by
+  // the agent itself. LIVE, challenge deadline 11024797.
+  { hash: '0x4b13ab6ac522a987f1dbef1535bf040a6f2bca213e200ad22353ebd8483bb68f', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11024797, tx: '0x5acba103d334d64363693633e0d0848dcf34880e7766a119ea3018b232f0a90b', block: 11023797 },
+  // heartbeat-10: hosted watcher heartbeat (nonce 10, 30 Nov 2026). Decision
+  // dec-d1d7301879a1, msg clawback.v1/Heartbeat, decision 0; submitted by
+  // the agent itself. LIVE, challenge deadline 11026010.
+  { hash: '0xd1d7301879a1f62102c23f09d42ee61951a40123bdc6a00fd5f4babbc24b7834', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11026010, tx: '0x84fb854798155c2fc8f7ce555a3859b7649d82a849f8dbd1eb9f3ada1ef9a781', block: 11025010 },
 ];
 // v2 challenges + settle + clean bad-signature proof (contracts/deployment-v2.json).
 const V2_CHALLENGES = [
@@ -116,10 +136,10 @@ const V2_CHALLENGES = [
 const V2_SETTLE = { label: 'settle (anchor-2)', tx: '0x39c7d1c2ee5fba28a65bcfb534001b4683b43903ec540eb476fd3886a320b978', block: 11019174 };
 const V2_BAD_FRESH = { label: 'bad-fresh (clean bad-signature test)', tx: '0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a', block: 11018262 };
 // Floor, not an exact value: the hosted watcher's heartbeats keep
-// anchoring (nonces 4-5 landed 30 Nov 2026), so live agentNonce only
+// anchoring (nonces 6-10 landed 30 Nov 2026), so live agentNonce only
 // ever moves up from here. Asserting >= keeps the check green across
-// heartbeats; the two heartbeat anchors above are recorded exactly.
-const V2_AGENT_NONCE = 4;
+// heartbeats; the five heartbeat anchors above are recorded exactly.
+const V2_AGENT_NONCE = 11;
 const V2_REPUTATION = 81;
 // v1 window the watcher opened for its own v2 anchor (DecisionLogV2-only).
 const V2_WATCHER_WINDOW_TX = 'B319DC6B881706B4668BDC1CB9A82240865100506C8983CE599C80F39A6FA0C9';

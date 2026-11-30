@@ -147,6 +147,71 @@
       "step": "heartbeat-5 (hosted watcher heartbeat)",
       "tx": "0xc7009eb0a809dec40cf21a944ee4a1f62573625ca491bfee7a1f28669b975843",
       "note": "msg clawback.v1/Heartbeat, decision 0. Submitted by the agent itself from its own account (from = anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d). Verified live by eth_call (anchored/anchoredBy/anchorStatus/challengeDeadline) + receipt + DecisionAnchored event log."
+    },
+    {
+      "block": 11022209,
+      "decision": 0,
+      "decisionHash": "0x6e23603a8f11a591f287181d2867ff1edaaa734201ec2c95bb9dd1290db77891",
+      "decisionId": "dec-6e23603a8f11",
+      "gasUsed": 569810,
+      "nonce": 6,
+      "result": "anchored=true status=1 (LIVE) reputation=81 challengeDeadline=11023209",
+      "status": 1,
+      "step": "heartbeat-6 (hosted watcher heartbeat)",
+      "tx": "0x4a50c4ca7d04ae0c5e4f717238fb46759508db3bf793c7728355506f4a653a17",
+      "note": "msg clawback.v1/Heartbeat, decision 0. Submitted by the agent itself from its own account (from = anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d). Verified live by eth_call (anchored/anchoredBy/anchorStatus/challengeDeadline) + receipt + DecisionAnchored event log."
+    },
+    {
+      "block": 11022379,
+      "decision": 0,
+      "decisionHash": "0x29bebc3a365387cc877065e10caea7abaae142add3cc88f42ab00aa30fdc6acc",
+      "decisionId": "dec-29bebc3a3653",
+      "gasUsed": 570064,
+      "nonce": 7,
+      "result": "anchored=true status=1 (LIVE) reputation=81 challengeDeadline=11023379",
+      "status": 1,
+      "step": "heartbeat-7 (hosted watcher heartbeat)",
+      "tx": "0xdf088bd475aaab599e837db312a95989623218a1530f93ac5d508729cd77863e",
+      "note": "msg clawback.v1/Heartbeat, decision 0. Submitted by the agent itself from its own account (from = anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d). Verified live by eth_call (anchored/anchoredBy/anchorStatus/challengeDeadline) + receipt + DecisionAnchored event log."
+    },
+    {
+      "block": 11022580,
+      "decision": 0,
+      "decisionHash": "0x2c3b2428167e1d0e75c68e8cba7ec5d1a7738e4be435f6745fe44e8dcbbe77fc",
+      "decisionId": "dec-2c3b2428167e",
+      "gasUsed": 570098,
+      "nonce": 8,
+      "result": "anchored=true status=1 (LIVE) reputation=81 challengeDeadline=11023580",
+      "status": 1,
+      "step": "heartbeat-8 (hosted watcher heartbeat)",
+      "tx": "0x18170486d9c13f0e7255d08c57ff714e3c0b67e3816a6cb21a68dd0ed7d254eb",
+      "note": "msg clawback.v1/Heartbeat, decision 0. Submitted by the agent itself from its own account (from = anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d). Verified live by eth_call (anchored/anchoredBy/anchorStatus/challengeDeadline) + receipt + DecisionAnchored event log."
+    },
+    {
+      "block": 11023797,
+      "decision": 0,
+      "decisionHash": "0x4b13ab6ac522a987f1dbef1535bf040a6f2bca213e200ad22353ebd8483bb68f",
+      "decisionId": "dec-4b13ab6ac522",
+      "gasUsed": 570064,
+      "nonce": 9,
+      "result": "anchored=true status=1 (LIVE) reputation=81 challengeDeadline=11024797",
+      "status": 1,
+      "step": "heartbeat-9 (hosted watcher heartbeat)",
+      "tx": "0x5acba103d334d64363693633e0d0848dcf34880e7766a119ea3018b232f0a90b",
+      "note": "msg clawback.v1/Heartbeat, decision 0. Submitted by the agent itself from its own account (from = anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d). Verified live by eth_call (anchored/anchoredBy/anchorStatus/challengeDeadline) + receipt + DecisionAnchored event log."
+    },
+    {
+      "block": 11025010,
+      "decision": 0,
+      "decisionHash": "0xd1d7301879a1f62102c23f09d42ee61951a40123bdc6a00fd5f4babbc24b7834",
+      "decisionId": "dec-d1d7301879a1",
+      "gasUsed": 571248,
+      "nonce": 10,
+      "result": "anchored=true status=1 (LIVE) reputation=81 challengeDeadline=11026010",
+      "status": 1,
+      "step": "heartbeat-10 (hosted watcher heartbeat)",
+      "tx": "0x84fb854798155c2fc8f7ce555a3859b7649d82a849f8dbd1eb9f3ada1ef9a781",
+      "note": "msg clawback.v1/Heartbeat, decision 0. Submitted by the agent itself from its own account (from = anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d). Verified live by eth_call (anchored/anchoredBy/anchorStatus/challengeDeadline) + receipt + DecisionAnchored event log."
     }
   ],
   "previousDeployment": {
@@ -180,14 +245,19 @@
     "note": "Window VALUE consumed (quota, not spend): window-1 957,773/1,200,000; window-2 390,252/1,200,000 at last check. Watcher-v2 run (30 Nov 2026): window-open fee 80,000 uqor (tx B319DC6B..., height 11019581) + anchor fee 66,516 uqor (591,250 gas x 112.5 gwei) = 146,516 uqor from the agent's balance. Agent balance 1,871,814 -> 1,597,085 uqor across the run window; the remaining ~128,213 uqor moved concurrently (the hosted watcher on main/v1 opened a fresh v1 window at height 11019589 after the v2 anchor) and is not attributable to this run's two txs \u2014 the LCD tx-search endpoint returns code 13, so the concurrent txs could not be enumerated."
   },
   "stateAtLastCheck": {
-    "agentNonce": 6,
+    "agentNonce": 11,
     "anchor1Status": 2,
     "anchor2Status": 3,
     "anchor3Status": 2,
     "watcherAnchorStatus": 1,
     "heartbeat4Status": 1,
     "heartbeat5Status": 1,
-    "head": 11021703,
+    "heartbeat6Status": 1,
+    "heartbeat7Status": 1,
+    "heartbeat8Status": 1,
+    "heartbeat9Status": 1,
+    "heartbeat10Status": 1,
+    "head": 11027356,
     "reputation": 81
   },
   "stillOpen": [

@@ -155,8 +155,8 @@ export default function AttackLab() {
       })
       .catch(() => {});
     fetchDecisionLogAnchors()
-      .then((rows) => {
-        if (alive) setAnchors(rows);
+      .then((res) => {
+        if (alive) setAnchors(res.rows);
       })
       .catch(() => {});
     return () => {
