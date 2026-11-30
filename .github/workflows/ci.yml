@@ -13,6 +13,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: foundry-rs/foundry-toolchain@v1
+      # The v2 suite shells out (--ffi) to packages/watcher/test/helpers/pqc.mjs,
+      # which imports @qorechain/pqc from packages/watcher/node_modules —
+      # install them first or the v2 tests fail with ERR_MODULE_NOT_FOUND.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: packages/watcher/package-lock.json
+      - name: Install (for the --ffi node helper)
+        working-directory: packages/watcher
+        run: npm ci
       - name: Forge tests
         run: forge test
 

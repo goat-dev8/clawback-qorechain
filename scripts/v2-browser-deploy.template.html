@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clawback — DecisionLogV2 deploy + live tests (MetaMask)</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  code { background: #eee; padding: 0 .3em; }
+  button { font-size: 1rem; padding: .6em 1.2em; margin: .4em .4em .4em 0; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  textarea { width: 100%; height: 7em; font-family: monospace; font-size: .8rem; }
+  #log { white-space: pre-wrap; background: #111; color: #d6ffd6; padding: 1em; margin-top: 1em; min-height: 8em; }
+  .warn { background: #fff3cd; padding: .8em; border: 1px solid #d8b400; }
+  .ok { color: #0a7a0a; font-weight: bold; }
+  .phase { border-top: 2px solid #888; margin-top: 1.5em; padding-top: .5em; }
+</style>
+</head>
+<body>
+<h1>Clawback — DecisionLogV2 deploy + live tests</h1>
+<p class="warn"><b>Owner step — run in Muse's VM Chrome, MetaMask :9227 unlocked, Diana testnet (chain 9800).</b>
+The deployer/owner is <code>0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48</code>. Every transaction below is
+sent from that account and paid by it (testnet QOR only). The agent never signs an EVM transaction here:
+its ML-DSA-87 signatures come from <code>scripts/v2-signatures.json</code> (generated on the build machine
+with the agent's own test-wallet key — <code>node scripts/v2-sign.mjs &lt;contract&gt;</code> AFTER deploy).
+Nothing in this page holds a private key or a seed.</p>
+<p>Connected: <code id="who">(not connected)</code> · chain: <code id="chain">(?)</code> · deployer window: <code id="window">(?)</code></p>
+<button id="connect">0. Connect MetaMask (Diana)</button>
+<button id="checkwindow">Check deployer EVM window</button>
+
+<div class="phase"><h2>Phase A — deploy</h2>
+<p>Deploys DecisionLogV2 (agent <code>0x7a69502382A0288041e1C1584fAefb4CE2a1Cc3D</code>, owner = deployer).
+Expected runtime code: <code id="expected-bytes"></code> bytes, sha256 <code id="expected-sha"></code>.</p>
+<button id="deploy" disabled>1. Deploy DecisionLogV2</button>
+<p>Deployed contract: <code id="contract">(not deployed yet)</code></p>
+</div>
+
+<div class="phase"><h2>Phase B — signatures</h2>
+<p>After deploy, on the build machine run <code>node scripts/v2-sign.mjs &lt;contract&gt;</code>, then paste the
+whole <code>scripts/v2-signatures.json</code> file here:</p>
+<textarea id="sigs" placeholder='{"contract": "0x...", "signatures": {...}}'></textarea><br>
+<button id="load-sigs" disabled>2. Load signatures + pre-check verifyAnchor (eth_call, no gas)</button>
+<p id="sigs-status">(waiting for deploy)</p>
+</div>
+
+<div class="phase"><h2>Phase C — live anchors + challenges</h2>
+<p>Each step sends one transaction from the deployer (approve in MetaMask) and reads the state back.</p>
+<button id="anchor1" disabled>3. Anchor #1 — good agent signature</button>
+<button id="anchor-bad" disabled>4. Anchor #1 — WRONG signature (must revert on chain)</button>
+<button id="challenge-owner" disabled>5. Challenge #1 by owner (reputation 100 → 90)</button>
+<button id="anchor2" disabled>6. Anchor #2 — good agent signature</button>
+<button id="anchor3" disabled>7. Anchor #3 — good agent signature</button>
+<button id="challenge-contra" disabled>8. Challenge #3 by contradiction (reputation 90 → 80)</button>
+<button id="settle2" disabled>9. Settle #2 — only after its 1000-block window closes</button>
+<button id="refresh" disabled>Refresh state (block / reputation / statuses)</button>
+<p id="settle-note"></p>
+</div>
+
+<div class="phase"><h2>Summary (copy into the report)</h2>
+<button id="copy-summary">Copy summary JSON</button>
+<pre id="log">Log appears here. Approve each transaction in the MetaMask popup when it appears.</pre>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+<script>
+const AGENT = '0x7a69502382A0288041e1C1584fAefb4CE2a1Cc3D';
+const OWNER = '0xb9c49f02fbcfad4390a255f5647410e2e38d0d48';
+const OWNER_BECH32 = 'qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz';
+const REST = 'https://api-testnet.qore.host';
+const RPC = 'https://evm-testnet.qore.host';
+const ABI = __ABI_JSON__;
+const INIT_BYTECODE = '__INIT_BYTECODE__';
+const EXPECTED_RUNTIME_SHA256 = '__RUNTIME_SHA256__';
+const EXPECTED_RUNTIME_BYTES = __RUNTIME_BYTES__;
+
+const logEl = document.getElementById('log');
+const log = (...a) => { logEl.textContent += a.join(' ') + '\n'; };
+const summary = { contract: null, deploy: null, steps: {}, finalState: null };
+let provider = null, signer = null, contract = null, sigs = null;
+let anchor2Block = null;
+
+document.getElementById('expected-bytes').textContent = EXPECTED_RUNTIME_BYTES;
+document.getElementById('expected-sha').textContent = EXPECTED_RUNTIME_SHA256.slice(0, 16) + '…';
+
+function sha256hex(bytes) {
+  return crypto.subtle.digest('SHA-256', bytes).then(b =>
+    [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''));
+}
+async function sendTx(label, txReq) {
+  log(`Sending ${label} ... (approve in MetaMask)`);
+  let gasLimit;
+  try {
+    const est = await provider.estimateGas({ ...txReq, from: await signer.getAddress() });
+    gasLimit = (est * 120n) / 100n;
+    log(`  estimateGas: ${est} -> limit ${gasLimit}`);
+  } catch (e) {
+    gasLimit = 1500000n; // deliberate-revert txs fail estimation; send with a manual limit
+    log(`  estimateGas failed (${String(e).slice(0, 120)}) — using manual limit ${gasLimit}`);
+  }
+  const tx = await signer.sendTransaction({ ...txReq, gasLimit });
+  log(`  tx sent: ${tx.hash}`);
+  const receipt = await tx.wait();
+  log(`  receipt: block ${receipt.blockNumber} status ${receipt.status} gasUsed ${receipt.gasUsed}`);
+  return { hash: tx.hash, blockNumber: Number(receipt.blockNumber), status: Number(receipt.status), gasUsed: receipt.gasUsed.toString() };
+}
+async function readState() {
+  if (!contract) return;
+  const block = await provider.getBlockNumber();
+  const rep = await contract.reputation(AGENT);
+  const st = {};
+  for (const name of ['anchor1', 'anchor2', 'anchor3']) {
+    const h = sigs.signatures[name].decisionHash;
+    st[name] = { anchored: await contract.anchored(h), status: Number(await contract.anchorStatus(h)) };
+  }
+  summary.finalState = { block, reputation: rep.toString(), ...st };
+  document.getElementById('settle-note').textContent =
+    `head=${block} reputation=${rep}` +
+    (anchor2Block ? ` anchor2Block=${anchor2Block} settle-eligible at block ${anchor2Block + 1000} (${Math.max(0, anchor2Block + 1000 - block)} blocks to go)` : '');
+  return { block, rep: rep.toString(), ...st };
+}
+
+document.getElementById('connect').onclick = async () => {
+  try {
+    if (typeof window.ethereum === 'undefined') { log('NO window.ethereum — MetaMask is not in this browser.'); return; }
+    if (typeof ethers === 'undefined') { log('ethers CDN failed to load — check network and reload.'); return; }
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send('eth_requestAccounts', []);
+    signer = await provider.getSigner();
+    const addr = (await signer.getAddress()).toLowerCase();
+    const net = await provider.getNetwork();
+    document.getElementById('who').textContent = addr;
+    document.getElementById('chain').textContent = String(net.chainId);
+    if (addr !== OWNER) { log('MISMATCH: connected', addr, 'but the owner must be', OWNER); return; }
+    if (net.chainId !== 9800n) { log('MISMATCH: chain', String(net.chainId), '— switch MetaMask to Diana (9800).'); return; }
+    log('Connected as owner', addr, 'chain 9800');
+    document.getElementById('deploy').disabled = false;
+  } catch (e) { log('Connect failed:', e.message || e); }
+};
+
+document.getElementById('checkwindow').onclick = async () => {
+  try {
+    const w = await fetch(`${REST}/qorechain/pqc/v1/evm_window/${OWNER_BECH32}`).then(r => r.json());
+    document.getElementById('window').textContent = JSON.stringify({ live: w.live, remaining_blocks: w.remaining_blocks, remaining_txs: w.remaining_txs });
+    log('Deployer window:', JSON.stringify({ live: w.live, remaining_blocks: w.remaining_blocks, remaining_txs: w.remaining_txs, remaining_value: w.remaining_value }));
+    if (!w.live) log('WARNING: no live deployer window — a deploy/anchor tx will fail. Open one first (QoreX step4 screen), then retry.');
+  } catch (e) { log('Window check failed:', e.message || e); }
+};
+
+document.getElementById('deploy').onclick = async () => {
+  try {
+    const factory = new ethers.ContractFactory(ABI, INIT_BYTECODE, signer);
+    const deployTx = await factory.getDeployTransaction(AGENT, OWNER);
+    const r = await sendTx('deploy DecisionLogV2', deployTx);
+    const receipt = await provider.getTransactionReceipt(r.hash);
+    const address = receipt.contractAddress;
+    contract = new ethers.Contract(address, ABI, provider);
+    document.getElementById('contract').textContent = address;
+    summary.contract = address;
+    summary.deploy = { tx: r.hash, block: r.blockNumber, gasUsed: r.gasUsed, deployer: OWNER };
+    const code = await provider.getCode(address);
+    const codeBytes = (code.length - 2) / 2;
+    const hash = await sha256hex(ethers.getBytes(code));
+    log(`  code: ${codeBytes} bytes sha256 ${hash}`);
+    log(`  byte-identical: ${codeBytes === EXPECTED_RUNTIME_BYTES && hash === EXPECTED_RUNTIME_SHA256 ? 'YES' : 'NO — STOP, do not continue'}`);
+    log(`  agent: ${await contract.agent()} owner: ${await contract.owner()} reputation(agent): ${await contract.reputation(AGENT)}`);
+    document.getElementById('load-sigs').disabled = false;
+    document.getElementById('refresh').disabled = false;
+  } catch (e) { log('Deploy failed:', e.message || e); }
+};
+
+document.getElementById('load-sigs').onclick = async () => {
+  try {
+    sigs = JSON.parse(document.getElementById('sigs').value);
+    if (sigs.contract.toLowerCase() !== summary.contract.toLowerCase()) {
+      log('MISMATCH: signatures are for', sigs.contract, 'but the deployed contract is', summary.contract, '— re-run v2-sign.mjs with the deployed address.');
+      return;
+    }
+    document.getElementById('sigs-status').textContent = 'signatures loaded for ' + sigs.contract;
+    for (const name of ['anchor1', 'anchor2', 'anchor3']) {
+      const s = sigs.signatures[name];
+      const [reg, pop, valid] = await contract.verifyAnchor.staticCall(AGENT, s.decisionHash, OWNER, sigs.grantee, '/cosmos.authz.v1beta1.MsgRevoke', s.decision, s.nonce, s.signature);
+      log(`  verifyAnchor ${name}: registered=${reg} possessionProven=${pop} valid=${valid}`);
+      if (!valid) log('  WARNING: ' + name + ' does NOT verify — do not send it.');
+    }
+    const bad = sigs.signatures['bad-anchor-sig'];
+    const [, , badValid] = await contract.verifyAnchor.staticCall(AGENT, bad.decisionHash, OWNER, sigs.grantee, '/cosmos.authz.v1beta1.MsgRevoke', bad.decision, bad.nonce, bad.signature);
+    log(`  verifyAnchor bad-anchor-sig: valid=${badValid} (expect false)`);
+    for (const id of ['anchor1', 'anchor-bad', 'challenge-owner', 'anchor2', 'anchor3', 'challenge-contra', 'settle2']) {
+      document.getElementById(id).disabled = false;
+    }
+  } catch (e) { log('Load signatures failed:', e.message || e); }
+};
+
+async function anchorStep(name, sigName) {
+  const s = sigs.signatures[sigName];
+  const data = contract.interface.encodeFunctionData('anchor', [AGENT, s.decisionHash, OWNER, sigs.grantee, '/cosmos.authz.v1beta1.MsgRevoke', s.decision, s.nonce, s.signature]);
+  const r = await sendTx(name, { to: summary.contract, data, value: 0 });
+  summary.steps[name] = r;
+  const st = await readState();
+  log(`  after ${name}: anchored=${st[sigName].anchored} status=${st[sigName].status} reputation=${st.rep}`);
+  return r;
+}
+document.getElementById('anchor1').onclick = async () => { try { await anchorStep('anchor1', 'anchor1'); } catch (e) { log('anchor1 failed:', e.message || e); } };
+document.getElementById('anchor2').onclick = async () => { try { const r = await anchorStep('anchor2', 'anchor2'); anchor2Block = r.blockNumber; await readState(); } catch (e) { log('anchor2 failed:', e.message || e); } };
+document.getElementById('anchor3').onclick = async () => { try { await anchorStep('anchor3', 'anchor3'); } catch (e) { log('anchor3 failed:', e.message || e); } };
+
+document.getElementById('anchor-bad').onclick = async () => {
+  try {
+    const bad = sigs.signatures['bad-anchor-sig'];
+    // 1. eth_call first: expect a revert with BadAgentSignature.
+    try {
+      await contract.anchor.staticCall(AGENT, bad.decisionHash, OWNER, sigs.grantee, '/cosmos.authz.v1beta1.MsgRevoke', bad.decision, bad.nonce, bad.signature);
+      log('  eth_call did NOT revert — unexpected, do not send.');
+      return;
+    } catch (e) {
+      log('  eth_call reverted as expected:', String(e).slice(0, 200));
+    }
+    // 2. Send it anyway: the on-chain revert receipt is the proof.
+    const data = contract.interface.encodeFunctionData('anchor', [AGENT, bad.decisionHash, OWNER, sigs.grantee, '/cosmos.authz.v1beta1.MsgRevoke', bad.decision, bad.nonce, bad.signature]);
+    const r = await sendTx('anchor-bad (expect status 0)', { to: summary.contract, data, value: 0 });
+    summary.steps['anchor-bad'] = r;
+    log(`  on-chain revert receipt: status=${r.status} (expect 0) — bad signature refused by the chain.`);
+    const st = await readState();
+    log(`  anchor1 still anchored=${st.anchor1.anchored} status=${st.anchor1.status} (the bad tx did not touch it)`);
+  } catch (e) { log('anchor-bad step failed:', e.message || e); }
+};
+
+document.getElementById('challenge-owner').onclick = async () => {
+  try {
+    const h = sigs.signatures.anchor1.decisionHash;
+    const data = contract.interface.encodeFunctionData('challengeByOwner', [h]);
+    const r = await sendTx('challengeByOwner(anchor1)', { to: summary.contract, data, value: 0 });
+    summary.steps['challenge-owner'] = r;
+    const st = await readState();
+    log(`  after owner challenge: anchor1 status=${st.anchor1.status} (expect 2=CHALLENGED) reputation=${st.rep} (expect 90)`);
+  } catch (e) { log('challenge-owner failed:', e.message || e); }
+};
+
+document.getElementById('challenge-contra').onclick = async () => {
+  try {
+    const c = sigs.signatures['contradiction-for-anchor3'];
+    const h = sigs.signatures.anchor3.decisionHash;
+    const data = contract.interface.encodeFunctionData('challengeContradiction', [h, c.decisionHash, OWNER, sigs.grantee, '/cosmos.authz.v1beta1.MsgRevoke', c.decision, c.nonce, c.signature]);
+    const r = await sendTx('challengeContradiction(anchor3)', { to: summary.contract, data, value: 0 });
+    summary.steps['challenge-contra'] = r;
+    const st = await readState();
+    log(`  after contradiction challenge: anchor3 status=${st.anchor3.status} (expect 2=CHALLENGED) reputation=${st.rep} (expect 80)`);
+  } catch (e) { log('challenge-contra failed:', e.message || e); }
+};
+
+document.getElementById('settle2').onclick = async () => {
+  try {
+    const h = sigs.signatures.anchor2.decisionHash;
+    const deadline = (await contract.challengeDeadline(h)).toString();
+    const block = await provider.getBlockNumber();
+    log(`  anchor2 challenge deadline block ${deadline}, head ${block}`);
+    if (block <= Number(deadline)) { log('  Window still open — wait, then press Refresh + Settle again.'); return; }
+    const data = contract.interface.encodeFunctionData('settle', [h]);
+    const r = await sendTx('settle(anchor2)', { to: summary.contract, data, value: 0 });
+    summary.steps['settle2'] = r;
+    const st = await readState();
+    log(`  after settle: anchor2 status=${st.anchor2.status} (expect 3=SETTLED) reputation=${st.rep} (expect 81)`);
+  } catch (e) { log('settle failed:', e.message || e); }
+};
+
+document.getElementById('refresh').onclick = async () => { try { await readState(); log('state refreshed — see settle note above.'); } catch (e) { log('refresh failed:', e.message || e); } };
+document.getElementById('copy-summary').onclick = async () => {
+  try { await readState(); } catch (e) {}
+  const text = JSON.stringify(summary, null, 2);
+  await navigator.clipboard.writeText(text);
+  log('Summary JSON copied to clipboard.');
+};
+</script>
+</body>
+</html>
