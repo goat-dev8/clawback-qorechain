@@ -293,8 +293,7 @@ export const DECISION_LOG_DEPLOY_BLOCK = 10952634;
  * directly, and that direct fetch fails intermittently with
  * net::ERR_TUNNEL_CONNECTION_FAILED in sandboxed browsers (see
  * vite.config.ts). The proxy forwards to evm-testnet.qore.host
- * (vercel.json rewrite in production, vite middleware locally). */
-export const EVM_RPC_URL = '/api/qore-evm';
+ * (vercel.json rewrite in production, vite middleware locally). */export const EVM_RPC_URL = '/api/qore-evm';
 
 /** One decision hash ever anchored on DecisionLog. The recorded
     values come from contracts/anchor-p01.json, anchor-p02.json and
@@ -303,7 +302,12 @@ export const EVM_RPC_URL = '/api/qore-evm';
     for all three). The second live cycle's revoke (A153118C…, height
     10982398) is deliberately NOT in this list: it was never anchored
     — the new owner had no EVM twin in use — and the pages say so
-    instead of hiding it. */
+    instead of hiding it. The three rotation anchors (30 Nov 2026,
+    docs/EVIDENCE.md §13) were verified live the same way
+    (anchored() == true, anchoredBy() = the new agent
+    0x7a69502382a0288041e1c1584faefb4ce2a1cc3d for all three): the
+    rotation anchor itself, the anchor-test decision, and the live
+    revoke by the new agent (61DD9C24…, height 11014795). */
 export interface KnownDecisionLogAnchor {
   /** Short label used on the pages. */
   label: string;
@@ -337,6 +341,27 @@ export const DECISION_LOG_ANCHORS: KnownDecisionLogAnchor[] = [
     anchorTx: '0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0',
     anchorBlock: 10978331,
     anchoredBy: '0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0',
+  },
+  {
+    label: 'rotation',
+    hash: '0x1618c0ad25cdb32dc535f300fefa9e2b2d8f6f276fc04c5dc8180ea208d9a693',
+    anchorTx: '0x11ec9311d64dbecb5906a85a71878184ad83ab85068575742a5631fd7e482109',
+    anchorBlock: 11009742,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+  },
+  {
+    label: 'rotation anchor-test',
+    hash: '0xc3c7f0e1f8691a98344ef6570ef65a3afd055c77e3126df306b8c566c9bef581',
+    anchorTx: '0x2a11382adad844d2d4228f56f9d585471ab91733ae81c27c40074d60147591d1',
+    anchorBlock: 11014653,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
+  },
+  {
+    label: 'rotation revoke',
+    hash: '0x7720bd174a8cf89d998ace0d09dfcfaf86d94679b55d00f1b41ba92c4d2305c8',
+    anchorTx: '0xcfdfd0e8a7f25d75582e89aa48d95a4ce46850c667f0939cced9de6d6e3c5f25',
+    anchorBlock: 11014798,
+    anchoredBy: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d',
   },
 ];
 

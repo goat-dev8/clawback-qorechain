@@ -57,7 +57,7 @@ test.describe('routing', () => {
     const preview = page.getByTestId('hero-preview');
     await preview.scrollIntoViewIfNeeded();
     await expect(preview).toBeVisible();
-    await expect(preview.getByText('The agent, at work — live on the page')).toBeVisible();
+    await expect(preview.getByText('The agent, at work — a recorded run')).toBeVisible();
     // Real revoke transactions, linked to the explorer — not a mock.
     await expect(preview.locator('a[href*="ED4B77B7F454607BB8C2C9E256F85CCE8A115A239A874165C49E9C44F4B016BE"]')).toHaveCount(1);
     await expect(preview.locator('a[href*="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4"]')).toHaveCount(1);

@@ -40,7 +40,7 @@ No hand-waving. The moving parts, each with its evidence:
 
 | Piece | How it works | Evidence |
 |---|---|---|
-| **Agent identity** | The agent is a QoreChain PQC account: ML-DSA-87 key, possession proven (PoP), 2,592-byte public key. | `LIVE` — `GET /qorechain/pqc/v1/account/qor12gcm3…` returns `found: true`, `algorithmId: 1`, `possessionProven: true`, pubkey 2,592 bytes (re-read 29 Nov 2026). |
+| **Agent identity** | The agent is a QoreChain PQC account: ML-DSA-87 key, possession proven (PoP), 2,592-byte public key. | `LIVE` — `GET /qorechain/pqc/v1/account/qor10f54…` (production agent since the 30 Nov 2026 rotation) returns `found: true`, `algorithmId: 1`, `possessionProven: true`, pubkey 2,592 bytes (re-read 30 Nov 2026). The retired agent `qor12gcm3…` is also still PQC-registered, but holds 0 deployer grants. |
 | **Least authority** | The owner grants the agent exactly `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)` (and, in the live runs, `GenericAuthorization(/cosmos.feegrant.v1beta1.MsgRevokeAllowance)`), 7-day expiry. Nothing else. | `LIVE` — the owner grants lists below show exactly those grants and nothing else. |
 | **Hybrid-signed revoke** | The watcher submits `MsgExec` wrapping a protobuf-encoded `MsgRevoke` (granter, grantee, `/cosmos.bank.v1beta1.MsgSend`), signed with the agent's hybrid key. | `LIVE` — both revoke txs decode on chain to exactly that payload (verified from `/cosmos/tx/v1beta1/txs/{hash}`). |
 | **Decision log** | Every decision is appended to a JSONL log. The entry's SHA-256 (over canonical JSON, without the hash field itself) is the commitment; the first 16 hex chars ride in the revoke tx memo as `clawback:<hash16>`. | `RECORDED` — `packages/watcher/src/store.ts` (`createHash("sha256")`); `LIVE` — both revoke memos match their pre-tx decision hashes (see §8b note in `docs/EVIDENCE.md`). |
@@ -66,11 +66,17 @@ No hand-waving. The moving parts, each with its evidence:
   `0x11ec9311…`, block 11009742, sent **from the agent's own EVM
   address**, `anchoredBy` = the agent. Full evidence:
   `docs/EVIDENCE.md` §13 and [Agent rotation](#agent-rotation--unified-coin-60-key-30-nov-2026)
-  below. **Still open — owner re-grant (needs QoreX, browser only):**
-  the new agent holds no revoke authority yet (the owner's grants still
-  name the OLD agent `qor12gcm3…`); until the owner re-grants, production
-  keeps running on the OLD agent key and the new key must NOT be made the
-  production `AGENT_ADDRESS` / Render key.
+  below. **LANDED — owner re-grant (30 Nov 2026 ~06:52 UTC):** QoreX
+  `signAndBroadcast` of `MsgGrant` from the re-grant page; txs
+  `BD109362…` (h11014366, `MsgRevoke`) and `8CB63E40…` (h11014373,
+  `MsgRevokeAllowance`), both code 0, expiry 2026-12-07T06:49:08Z. The
+  deployer grants list holds exactly these 2 grants to the new agent
+  and 0 to the old agent. Production switched to the new agent
+  (`AGENT_ADDRESS` → `qor10f54…`), which then revoked live
+  (`61DD9C24…`, h11014795) with the spend afterwards refused (code 2).
+  **Operational note:** the new agent's deployer grants expire
+  2026-12-07T06:49:08Z, during judging week (6–15 Dec) — re-grant
+  before 7 Dec (see `docs/EVIDENCE.md` §13).
 - **Spending rules — owner-side, ready but unexecuted.** The agent
   cannot set spending rules (the chain refuses
   `MsgUpdateSpendingRules` inside authz), so the owner signs them for
@@ -215,15 +221,24 @@ Spend: 0.428 QOR from the old agent (0.4 funded + 0.028 fee) and 0.148213
 QOR from the new agent's own balance (0.06 + 0.08 + 0.008213 EVM gas); new
 agent balance after all steps 251,787 uqor. No deployer funds used.
 
-**Still open — owner re-grant (needs QoreX, browser only).** The new agent
-holds NO revoke authority yet: the owner's `GenericAuthorization(MsgRevoke)`
-(+ `MsgRevokeAllowance`) still names the OLD agent `qor12gcm3…`. Until the
-owner re-grants to `qor10f54…` (QoreX `signAndBroadcast` of `MsgGrant`,
-7-day expiry — same shape as the install flow), the production watcher must
-keep running on the OLD agent key. The re-grant page is ready
-(`~/workspace/qorechain-friend/p0-closeout-qorex/clawback-regrant.html`,
-outside this repo). The anchor half is now MET; the rotation
-completes when the re-grant lands and production switches over.
+**LANDED — owner re-grant (30 Nov 2026 ~06:52 UTC).** The new agent
+now holds revoke authority from the deployer: `GenericAuthorization(MsgRevoke)`
+tx `BD109362A4A58C393C85EF7A7F7482DC845618BA1FA3C42A492BFF374E212A5E`
+(h11014366) and `GenericAuthorization(MsgRevokeAllowance)` tx
+`8CB63E40C424D29F1AC0CFFE7DB998D55359BB203389B560E7D2AD9541C511CC`
+(h11014373), both code 0, expiry 2026-12-07T06:49:08Z. The deployer
+grants list holds exactly these 2 grants to `qor10f54…` and 0 to the old
+agent `qor12gcm3…`. Production switched to the new agent
+(`AGENT_ADDRESS` → `qor10f54…` in `packages/watcher/src/config.ts` and
+`apps/web/src/lib/agent.ts`); the new agent then revoked live under the
+§8b test owner — plant `12FD6827…` (h11014786), spend-before `A343E659…`
+(h11014790), revoke `61DD9C24…` (h11014795, `MsgExec{MsgRevoke}`, memo
+`clawback:dcacf789768fda9c`), anchor `0xcfdfd0e8…` (block 11014798,
+`anchoredBy` = the agent), spend-after `8758C7D2…` (h11014800, code 2,
+"authorization not found"). The rotation is complete. **Operational
+note (D6): the deployer grants expire 2026-12-07T06:49:08Z, during
+judging week (6–15 Dec) — re-grant before 7 Dec; do not let the
+authority lapse mid-judging.** Full evidence: `docs/EVIDENCE.md` §13.
 
 Records: `contracts/anchor-p01.json`, `contracts/anchor-p02.json`, `contracts/anchor-live-unblock.json` — each holds the canonical JSON, so anyone can recompute `keccak256(canonical JSON)` and check it. The decision HASH is the commitment in both cases; the owner/grantee fields are informational and the contract does not bind them to the hash — the watcher must check that an anchor came from the known watcher/agent address before trusting it.
 
@@ -242,16 +257,16 @@ Re-run by hand on 30 Nov 2026 for this README. Commands are the ones to repeat.
 | Foundry (`DecisionLog`) | **17/17 pass** | `forge test` (repo root) | 30 Nov 2026 |
 | Watcher vitest | **70/70 pass** (8 files: rules, explainer, indexer, store, signer, evmAnchor, spending-rules, watch) | `npm test` in `packages/watcher` | 30 Nov 2026 |
 | Frontend vitest | **124/124 pass** (11 files) | `npx vitest run` in `apps/web` | 30 Nov 2026 |
-| Playwright (desktop + mobile) | **84 passed, 4 failed** (88 total) — see note below | `npx playwright test` in `apps/web` | 30 Nov 2026 |
+| Playwright (desktop + mobile) | **84 passed, 4 failed** (88 total) — all 4 are the known flaky load gate, see note below | `npx playwright test` in `apps/web` | 30 Nov 2026 |
 
 Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5) to 114/114, then to 124/124 in this round; the watcher from 42/42 to 45/45, then to 69/69 (unified-key rotation support + `test/evmAnchor.test.ts`), then to 70/70 (failed-revoke hash regression test, `docs/EVIDENCE.md` §14) — fix work since then added tests; the numbers above are the ones this README round actually produced (re-run 30 Nov 2026). The Foundry suite covers anchor event + marked, double-anchor revert, bad/keep/review decisions, same-hash/different-grantee and same-hash/different-decision reverts, different hashes both anchor, permissionless anchor by design, zero addresses, empty and long `msgTypeUrl`, fuzz over hash × decision (256 runs), plus the 2 `anchoredBy` attribution tests. The signer test is the regression test for the live-unblock encoding bug (§8 above).
 
-**Playwright triage — read this, the number alone misleads.** The full run (84/4, 88 total — the suite grew from 72 with the dashboard-tab and judge-B specs) ran on this VM against the local preview build. Triage of the 4 failures, each re-run in isolation:
+**Playwright triage — read this, the number alone misleads.** The full run (84/4, 88 total — the suite grew from 72 with the dashboard-tab and judge-B specs) ran on this VM against the local preview build, after the copy-drift fix below. All 4 remaining failures are the known flaky load gate:
 
-- **2 are one REAL copy-drift defect — hero preview heading (desktop + mobile).** `tests/e2e.spec.ts:55` expects the hero preview to say "The agent, at work — live on the page", but the component (`src/components/cut-hero.tsx:158`) now says "The agent, at work — a recorded run" — the W-2 copy fix (commit `37b3882`) changed the wording and the test was never updated. The failure reproduces on every re-run on both viewports; the preview itself renders and both explorer links in it are present. **Open defect for the fix track (web code — not fixed in this README round): update the test to the honest "a recorded run" wording.** The old 29 Nov triage (3 harness failures, 2 false failures) no longer applies — those tests pass now.
-- **2 are the known flaky load gate** — the 4x-CPU-throttled scroll (`tests/e2e.spec.ts:366`, desktop) and the Judge B 4x-throttle check (`tests/judge-b-qa.spec.ts:62`): long-frame budget misses under VM load. The scroll test **passed** on targeted re-run; the Judge B check failed on both viewports in the targeted re-run while the box was loaded. `docs/EVIDENCE.md` §5 records the same gate failing and then passing twice in a row on re-runs.
+- **FIXED 30 Nov 2026 — the hero copy drift (was 2 real failures, desktop + mobile).** `tests/e2e.spec.ts:55` expected the hero preview to say "The agent, at work — live on the page", but the component (`src/components/cut-hero.tsx:158`) says "The agent, at work — a recorded run" — the W-2 copy fix (commit `37b3882`) changed the wording and the test was never updated. Fixed by updating the test to the honest "a recorded run" wording; the re-run after the fix is 84/88 with only the flaky load gate failing (see below). The proof band now reads "4 revokes · 6 anchors" — the rotation revoke (`61DD9C24…`, h11014795) and the three rotation anchors from the new agent are in `DECISION_LOG_ANCHORS` (`apps/web/src/lib/data.ts`).
+- **4 are the known flaky load gate** — the 4x-CPU-throttled scroll (`tests/e2e.spec.ts:366`) and the Judge B 4x-throttle check (`tests/judge-b-qa.spec.ts:62`), each failing on desktop + mobile: long-frame budget misses under VM load. The scroll test **passed** on targeted re-run; the Judge B check failed on both viewports in the targeted re-run while the box was loaded. `docs/EVIDENCE.md` §5 records the same gate failing and then passing twice in a row on re-runs.
 
-The unit suites (17/69/124) are green. The Playwright figure is a snapshot of a loaded VM, not a verdict on the product — the coordinator's final verification round re-runs the suite on a quiet rig.
+The unit suites (17/70/124) are green. The Playwright figure is a snapshot of a loaded VM, not a verdict on the product — the coordinator's final verification round re-runs the suite on a quiet rig.
 
 ---
 
@@ -365,7 +380,7 @@ npx playwright test  # desktop + mobile
 
 ## Verification
 
-**Last verified: 30 Nov 2026** — `node scripts/verify-readme.mjs`: **75/75 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, AI stats, test suites — see the tables above for the per-item date and method).
+**Last verified: 30 Nov 2026** — `node scripts/verify-readme.mjs`: **100/100 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, re-grant to the new agent + live rotation revoke + agent anchors, AI stats, links — see the tables above for the per-item date and method).
 
 ```bash
 node scripts/verify-readme.mjs
@@ -391,7 +406,7 @@ Re-checks every on-chain claim and every live link in this README and fails if a
 | QCAI 85/100 MEDIUM, 0C/0H/1M/1L/1Info | `RECORDED` 29 Nov 2026 — score + findings in `docs/audit/stage-1-2026-11-29.json` (`overallScore 85`); verdicts (0 real findings) in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795976969192-422C4A55) |
 | QCAI Stage 2 85/100 MEDIUM, 0 real findings | `RECORDED` 29 Nov 2026 — same unchanged source; score + findings in `docs/audit/stage-2-2026-11-29.json`; verdicts in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795980109070-75945E83) |
 | Harsh QA defects, 29 Nov 2026 (VM) | `FIXED — 17/18, LIVE` | 17 of 18 defects fixed in the round and live on Vercel (fix commits `eca7df9`, `bd911e8`, `ed1760e`, `205cbbb`, `39aedf4`, `6a3599e`, `e238f27`). D6 is still open: the MetaMask warning text was never captured — that needs a healthy rig, not a code fix. Suites re-run 29 Nov 2026: forge 17/17, watcher 45/45, frontend 114/114. Full report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29-clawback.md` (outside this repo). |
-| Test counts (17 / 69 / 124 / Playwright) | `RECORDED` from runs on 30 Nov 2026 | Commands in § Tests |
+| Test counts (17 / 70 / 124 / Playwright) | `RECORDED` from runs on 30 Nov 2026 | Commands in § Tests |
 | Live site screenshots | `LIVE` capture 30 Nov 2026 ~01:37 UTC | `docs/screenshots/`, no wallet |
 | Agent balances / funding state | `RECORDED` at end of round 2 | `docs/EVIDENCE.md` §8b |
 

@@ -1,16 +1,23 @@
-# Demo watcher instance only (read-only unless an operator provisions an agent key).
-# This service never holds owner keys. The owner runs the agent on their own machine.
+# Clawback production watcher (Render worker, live since 30 Nov 2026).
+# Always-on: polls the deployer owner every 30s and revokes grants that
+# break the rules with the rotated production agent (qor10f54…).
+# The agent key is NEVER in this file: it is a Render secret env var
+# CLAWBACK_AGENT_KEY_JSON (the JSON of data/keys/agent-unified.json),
+# set via the Render dashboard/API. The launcher (render-start.sh)
+# writes it to /app/data/keys/agent-unified.json at boot with 0600.
+# The watcher never holds owner keys. Decisions are logged locally
+# (ephemeral on Render) and anchored on DecisionLog on chain.
 services:
   - type: worker
-    name: clawback-watcher-demo
+    name: clawback-watcher
     env: docker
     dockerfilePath: ./packages/watcher/Dockerfile
     dockerContext: ./packages/watcher
-    plan: free
+    plan: starter
     envVars:
       - key: CLAWBACK_REST
         value: https://api-testnet.qore.host
       - key: CLAWBACK_OWNER
-        value: ""
+        value: qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz
       - key: CLAWBACK_POLL_SECONDS
         value: "30"

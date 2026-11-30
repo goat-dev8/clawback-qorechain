@@ -7,7 +7,7 @@ describe('computeFlowSteps', () => {
     const steps = computeFlowSteps({ connected: false, installed: false, labRevoked: false });
     expect(steps.map((s) => s.state)).toEqual(['current', 'next', 'next', 'done']);
     expect(steps[0].href).toBe('#install-agent');
-    expect(steps[3].sub).toContain('3 revokes');
+    expect(steps[3].sub).toContain('4 revokes');
   });
 
   it('connected but not installed: install is current', () => {

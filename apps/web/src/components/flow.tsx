@@ -60,7 +60,7 @@ export function computeFlowSteps({ connected, installed, labRevoked }: FlowInput
     {
       id: 'proof',
       title: 'Proof on chain',
-      sub: '3 revokes · 3 anchors',
+      sub: '4 revokes · 6 anchors',
       state: 'done',
       href: '#overview',
     },

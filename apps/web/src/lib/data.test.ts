@@ -13,10 +13,12 @@ function mockEvmCall(overrides?: { anchored?: string; anchoredBy?: string }) {
     const body = JSON.parse(String(init?.body ?? '{}'));
     const data = String(body?.params?.[0]?.data ?? '');
     const hash = data.slice(-64);
-    // anchoredBy differs per hash, as on chain (P0.1/P0.2: deployer, live-unblock: owner EVM).
+    // anchoredBy differs per hash, as on chain (P0.1/P0.2: deployer, live-unblock: owner EVM, rotation: the new agent itself).
     const by = hash.startsWith('dd2dcd79')
       ? '36326f7c7e66f03cadac25e873bde506fe0c8fd0'
-      : 'b9c49f02fbcfad4390a255f5647410e2e38d0d48';
+      : hash.startsWith('1618c0ad') || hash.startsWith('c3c7f0e1') || hash.startsWith('7720bd17')
+        ? '7a69502382a0288041e1c1584faefb4ce2a1cc3d'
+        : 'b9c49f02fbcfad4390a255f5647410e2e38d0d48';
     const result = data.startsWith('0xdd649146')
       ? anchored
       : data.startsWith('0x95b29602')
@@ -27,25 +29,38 @@ function mockEvmCall(overrides?: { anchored?: string; anchoredBy?: string }) {
 }
 
 describe('fetchDecisionLogAnchors — live DecisionLog reads (T-2)', () => {
-  it('lists the three known anchors with their full hashes and anchor txs', () => {
-    expect(DECISION_LOG_ANCHORS).toHaveLength(3);
-    expect(DECISION_LOG_ANCHORS.map((a) => a.label)).toEqual(['P0.1', 'P0.2', 'live-unblock']);
+  it('lists the six known anchors with their full hashes and anchor txs', () => {
+    expect(DECISION_LOG_ANCHORS).toHaveLength(6);
+    expect(DECISION_LOG_ANCHORS.map((a) => a.label)).toEqual(['P0.1', 'P0.2', 'live-unblock', 'rotation', 'rotation anchor-test', 'rotation revoke']);
     expect(DECISION_LOG_ANCHORS[0].hash).toBe('0xe181e81fa535cc7fda87b4e0493f595c9f9904c5e2e90e3a8d6bfd6449ceb061');
     expect(DECISION_LOG_ANCHORS[1].hash).toBe('0xbb8203a6f5e1b2d85b62cc355ebc8fafb7f88b627fd889e308024b12ad22d375');
     expect(DECISION_LOG_ANCHORS[2].hash).toBe('0xdd2dcd791d43abf412531d772127b7948ad6c139a79456ef7f4560a42ca7f1cc');
+    expect(DECISION_LOG_ANCHORS[3].hash).toBe('0x1618c0ad25cdb32dc535f300fefa9e2b2d8f6f276fc04c5dc8180ea208d9a693');
+    expect(DECISION_LOG_ANCHORS[4].hash).toBe('0xc3c7f0e1f8691a98344ef6570ef65a3afd055c77e3126df306b8c566c9bef581');
+    expect(DECISION_LOG_ANCHORS[5].hash).toBe('0x7720bd174a8cf89d998ace0d09dfcfaf86d94679b55d00f1b41ba92c4d2305c8');
     expect(DECISION_LOG_ANCHORS[0].anchorTx).toBe('0x1ec35d6ab1ff079957faa47742dc5b9c478b735c2edd4a6905ed2b1ed0b922b8');
     expect(DECISION_LOG_ANCHORS[1].anchorTx).toBe('0x7e6cf5878f300bb614e4dae42139c2e9bb6f4bc95aac9cb36d7c1eca99149407');
     expect(DECISION_LOG_ANCHORS[2].anchorTx).toBe('0x4d5c66f00d87a92bd9ec67f4102088db65431380b845d41664861245dd5a92a0');
+    expect(DECISION_LOG_ANCHORS[3].anchorTx).toBe('0x11ec9311d64dbecb5906a85a71878184ad83ab85068575742a5631fd7e482109');
+    expect(DECISION_LOG_ANCHORS[4].anchorTx).toBe('0x2a11382adad844d2d4228f56f9d585471ab91733ae81c27c40074d60147591d1');
+    expect(DECISION_LOG_ANCHORS[5].anchorTx).toBe('0xcfdfd0e8a7f25d75582e89aa48d95a4ce46850c667f0939cced9de6d6e3c5f25');
     expect(DECISION_LOG_ANCHORS[0].anchorBlock).toBe(10952800);
     expect(DECISION_LOG_ANCHORS[1].anchorBlock).toBe(10952802);
     expect(DECISION_LOG_ANCHORS[2].anchorBlock).toBe(10978331);
+    expect(DECISION_LOG_ANCHORS[3].anchorBlock).toBe(11009742);
+    expect(DECISION_LOG_ANCHORS[4].anchorBlock).toBe(11014653);
+    expect(DECISION_LOG_ANCHORS[5].anchorBlock).toBe(11014798);
+    // The three rotation anchors are all anchored by the new agent itself.
+    for (const row of DECISION_LOG_ANCHORS.slice(3)) {
+      expect(row.anchoredBy).toBe('0x7a69502382a0288041e1c1584faefb4ce2a1cc3d');
+    }
   });
 
   it('reads anchored()==true live via eth_call to the DecisionLog address', async () => {
     const fetchFn = mockEvmCall();
     vi.stubGlobal('fetch', fetchFn);
     const rows = await fetchDecisionLogAnchors();
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(6);
     for (const row of rows) {
       expect(row.source).toBe('live');
       expect(row.anchored).toBe(true);
@@ -53,9 +68,13 @@ describe('fetchDecisionLogAnchors — live DecisionLog reads (T-2)', () => {
     }
     expect(rows[0].anchoredByLive).toBe('0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48');
     expect(rows[2].anchoredByLive).toBe('0x36326F7c7E66f03caDAc25e873BdE506FE0c8fD0');
+    // The rotation anchors read back the new agent as the anchorer.
+    for (const row of rows.slice(3)) {
+      expect(row.anchoredByLive).toBe('0x7a69502382a0288041e1c1584faefb4ce2a1cc3d');
+    }
     // Both selectors went to the contract, with the hash as the argument.
     const calls = fetchFn.mock.calls.map((c) => JSON.parse(String((c[1] as { body?: string })?.body ?? '{}')));
-    expect(calls.length).toBe(6);
+    expect(calls.length).toBe(12);
     for (const call of calls) {
       expect(call.method).toBe('eth_call');
       expect(call.params[0].to).toBe(DECISION_LOG_ADDRESS);
@@ -73,7 +92,7 @@ describe('fetchDecisionLogAnchors — live DecisionLog reads (T-2)', () => {
   it('falls back to the recorded values, tagged recorded, when the RPC fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     const rows = await fetchDecisionLogAnchors();
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(6);
     for (const [i, row] of rows.entries()) {
       expect(row.source).toBe('recorded');
       expect(row.anchored).toBe(true);

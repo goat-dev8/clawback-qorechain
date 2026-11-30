@@ -802,6 +802,18 @@ Live proof on the production config (deployer owner):
   protects those test owners; the new agent is now additionally
   granted by the §8b owner.
 
+**ACTION — re-grant before expiry (D6, scheduled, NOT done yet).**
+The new agent's deployer grants expire **2026-12-07T06:49:08Z** and the
+§8b-owner grant expires 2026-12-07T07:01:16Z; judging runs 6–15 Dec, so
+the live authority lapses during judging week unless re-granted. **Do
+before 7 Dec 2026** (ideally ~5–6 Dec so the fresh 7-day grant covers
+judging through 15 Dec): re-run the QoreX re-grant flow for the NEW
+agent `qor10f54…` (same `MsgGrant` pair, same re-grant page), then
+re-verify with `node scripts/verify-readme.mjs` (it now asserts the
+deployer grants list). This is an operational calendar action, not a
+code change — recorded here 30 Nov 2026, deliberately NOT executed
+yet because a grant made now would expire ~7 Dec, mid-judging.
+
 ## 14. Decision-log hash check: one BAD entry, root-caused and repaired (30 Nov 2026)
 
 `clawback status` reported `Decisions logged: 196 (hash check: BAD:
