@@ -97,11 +97,57 @@ revokes with; mnemonic/secret never printed or stored):
   asserts the JS builder's output equals `decisionMessage()` exactly.
 - Full proof file: `scripts/v2-precompile-proof.json`.
 
-### Still to run (browser deploy, see below)
+### Deployed + proven live on Diana (30 Nov 2026, ~10:10–10:40 EET)
 
-Deploy + anchor-good + anchor-bad (on-chain revert receipt) +
-owner-veto challenge (rep 100→90) + contradiction challenge
-(rep 90→80) + settle after the window (rep 80→81). All from the
+**DecisionLogV2 `0x53EBdEe08096D256ce37C62442fc35C976F68691`** — deploy tx
+`0x55b8acdcebf0255ba46b4100b92b842dd0ea1f941c0e07ebe8fc70a07fb775c8`,
+block 11017665, status 1, gas 3,683,487 (fee 0.414 QOR), 16,492 bytes.
+Byte-identical to the compiled artifact (see the note in
+`contracts/deployment-v2.json`: the deploy page's raw-hash check is a
+false alarm — `owner` is the only immutable, and patching it in
+reproduces the on-chain sha256 exactly). Agent
+`0x7a695023…`, owner `0xB9c49f02…`, reputation starts at 100.
+
+Full tx-by-tx record: `contracts/deployment-v2.json`. What landed:
+
+- **anchor #1** (nonce 0) — tx `0xcceed30c…`, block 11017761, status 1:
+  anchored, LIVE, rep 100. First pqcVerify-gated anchor on chain.
+- **anchor-bad, first attempt** — tx `0xddebeec6…`, block 11017780,
+  status 0: refused on chain, but the revert was `AlreadyAnchored`
+  (it reused anchor #1's hash), so the reason is confounded — it
+  proves refusal, not the bad-signature gate.
+- **owner-veto challenge #1** — tx `0x15078443…`, block 11018146:
+  anchor #1 CHALLENGED, rep 100 → 90.
+- **anchor #2** (nonce 1) — tx `0xde929c89…`, block 11018155, status 1:
+  anchored, LIVE, rep 90. **Settle pending** (Phase C): callable after
+  block 11019155 (~10:55 EET 30 Nov), expected rep 80 → 81.
+- **anchor #3** (nonce 2) — tx `0x50a67f0b…`, block 11018174, status 1:
+  anchored, LIVE, rep 90.
+- **contradiction challenge #3** — tx `0xeb272275…`, block 11018183:
+  anchor #3 CHALLENGED, rep 90 → 80. (The challenge verifies the
+  agent's later signature but does not consume `agentNonce` — it stays
+  3; the contradiction signature could still anchor its own hash, a
+  different agent-signed decision, which is authorized, not a replay.)
+- **bad-fresh (CLEAN bad-signature test)** — tx `0xf49e55dd…`, block
+  11018262, status 0: a fresh hash + a signature made for a different
+  message, nonce 3. `eth_call` reverted `BadAgentSignature`
+  (`0x8ab00260`); the on-chain receipt is status 0; the fresh hash
+  stays unanchored and `agentNonce` stays 3. This is the isolated
+  proof the first anchor-bad test could not give (proof file:
+  `scripts/v2-bad-fresh.json`).
+
+`verifyAnchor` note: it requires `nonce == agentNonce` (current), so an
+anchor reports `(false, false, false)` before its turn — the page's
+"WARNING: does NOT verify" lines for anchor #2/#3 before anchor #1
+lands are expected, not defects; each anchor verifies exactly when its
+nonce comes due. Deployer spend for the whole v2 sequence: 0.879 QOR
+(878,767 uqor); window-2 (tx `0x2D714A21…`, height 11018023, expiry
+11035303) still live with ~810k uqor of quota left.
+
+### Still to run
+
+Settle anchor #2 after block 11019155, then the production switch
+(`docs/MIGRATION_V2.md`) and the merge into main. All from the
 deployer via MetaMask; all gas paid by the deployer.
 
 ## 4. Deploy + live tests (browser handoff)
