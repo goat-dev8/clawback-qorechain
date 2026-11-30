@@ -1,9 +1,9 @@
 # Clawback — KEM sealing + heartbeat + Public Attack Lab
 
-**Status: IN PROGRESS (30 Nov 2026).** Code is written, tested, committed and
-pushed (`d6c0000` watcher, `346c01b` web). The live chain proofs in §4–§6 are
-filled in as they land; anything marked **TBD** has not happened yet and is
-not claimed.
+**Status: KEM + heartbeat LIVE (30 Nov 2026 ~08:41 UTC).** Code is written,
+tested, committed and pushed (`d6c0000` watcher, `346c01b` web, `c052bd8`
+docs). The Attack Lab live test in §6 is the remaining proof; anything
+marked **TBD** has not happened yet and is not claimed.
 
 No competitor is named anywhere in this document, in the code, or in any
 commit. The work answers a track gap: the field's strongest entries show an
@@ -59,12 +59,10 @@ not), so a failed anchor never retries every pass. Rule `HB-1`, message type
 `d6c0000` code, live since 30 Nov 2026 ~08:00 UTC) runs this heartbeat code.
 Its first heartbeat attempt apparently predates the EVM window-open that the
 revoke anchors needed (inference — the hosted watcher's own log is not
-visible from here), so **no heartbeat anchor exists on chain yet** (verified via
-`eth_getLogs` for `DecisionAnchored` — 11 events since block 11017000, all
-revoke decisions, all by the agent `0x7a695023…`, none with msg
-`clawback.v1/Heartbeat`). The next hosted heartbeat is due ~1,200 blocks
-after its start. The first heartbeat anchor in §5 is whichever lands first —
-hosted or local — and is labelled as such.
+visible from here), so no hosted heartbeat anchor existed on chain before
+the local scan landed the first one (§5). The hosted watcher's own next
+heartbeat is due ~1,200 blocks after its start; the local state is separate,
+so the two schedules will each anchor until a hosted restart unifies them.
 
 ## 3. Public Attack Lab — design
 
@@ -105,18 +103,59 @@ CometBFT RPC (production already rewrites it); without this the lab's
 
 ## 4. Live proofs — KEM sealing
 
-**TBD — not live yet.** To fill in: agent KEM registration tx + height +
-fee; `fetchKemKey` `found:true` + algorithm `mlkem1024`; first sealed
-decision (decision id, sealed envelope ciphertext prefix, `seal-verify`
-output showing field-for-field round-trip).
+**LIVE (30 Nov 2026, ~08:40 UTC).**
+
+- **Agent KEM registration:** tx
+  `3E0CD1044004CAE3FEBBC57E1CCD82A801FF44581C13EBF5A56956726D491C67`,
+  height 11018742, code 0, gas 269,157, fee 40,000 uqor.
+  Registry check (REST, independent of the CLI):
+  `found:true`, `algorithm_id: 2`, `algorithm_name: mlkem1024`,
+  `registered_height: 11018742`, pubkey 1,568 bytes, sha256
+  `6a8c7d687692c3942dc5e99dfdce9b5f4ae4fe1d6d6c8529bc0d8e182c6e518a`.
+- **Granter KEM: still `found:false`** (re-confirmed by the same
+  `seal-status` run). Sealing to the granter remains impossible until the
+  granter registers; the recipient stays the agent (see §1).
+- **First sealed decisions** (scan 30 Nov 2026 ~08:41 UTC, `clawback scan`,
+  sealing ON: recipient agent, mlkem1024, registered height 11018742):
+  4 sealed entries in the local decision log — the heartbeat
+  `dec-e6ec8a687f80` plus 3 keep decisions (2 deployer install grants,
+  1 §8b-owner install grant). Heartbeat sealed envelope: 2,996 chars,
+  prefix `UVNFTAECAgEBAENw8wvodfD7q0fG4UzcajIAAZ/7vOxFzDopJhQBMQn8IIQuzwUjWrNdw1cvAzT4lCFpfI7eC6pmASRENKjJJRHfuzN1QyPy6AhgVQ6x9riS…`,
+  envelopeSha256 `a8c27fa1fbd8bf0f65907ca16ccc9fbae60e446849eefaa0b0442361b347b5a2`,
+  plaintextSha256 `fdbff04a01097ae259f50350a1b36624efdafa5c0672f425d2df1babcb822948`,
+  recipient `qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l`.
+- **`clawback seal-verify`: 4/4 sealed envelopes opened and field-matched**
+  ("All sealed envelopes open to exactly the stored decision content").
 
 ## 5. Live proofs — heartbeat
 
-**TBD — no heartbeat anchor on chain yet** (verified 30 Nov 2026 08:15 UTC:
-0 heartbeat anchors in `DecisionAnchored` events since block 11017000).
-To fill in: first heartbeat anchor tx hash + block + decision hash, verified
-via `anchored()` / `anchoredBy()` eth_call, and whether it came from the
-hosted or the local watcher; second anchor showing the 1,200-block spacing.
+**LIVE — first anchor (30 Nov 2026, ~08:41 UTC).**
+
+- Decision `dec-e6ec8a687f80`, hash
+  `0xe6ec8a687f806047a7d8e5477ded94851902e35848babe0921e1ded73768332e`,
+  msg `clawback.v1/Heartbeat`, rule `HB-1`, owner deployer, sealed (see §4).
+- Anchor tx `0xb313674fe652a14b20cdcd44b4ac38b60a436ef56bda360f8d9d6dfa632f0f40`,
+  block **11018779**, status 1, gas 72,914 @ 112.5 gwei (~8,203 uqor).
+- Window-open tx
+  `2EE15D48799DBBA994993BF4FC4AA691BA2D570EB4483CC46924B9B8A87B798C`,
+  height 11018776, code 0, fee 80,000 uqor, memo "clawback: open agent
+  scoped EVM window (DecisionLog only)".
+- Verified live, independent of the CLI: `anchored()` = true,
+  `anchoredBy()` = `0x7a69502382a0288041e1c1584faefb4ce2a1cc3d` (the agent),
+  and the `DecisionAnchored` event at block 11018779 (owner
+  `0xb9c49f02…`, grantee `0x7a695023…`, msg `clawback.v1/Heartbeat`,
+  decision 0, by the agent).
+- **Interval N = 1,200 blocks (~29 min), fixed.** This anchor is from the
+  LOCAL one-shot scan (first pass after restart, `lastHeartbeatHeight == 0`)
+  — labelled local until the hosted watcher takes over the schedule. The
+  hosted watcher's own next heartbeat is due ~1,200 blocks after its start
+  height; the local state (`lastHeartbeatHeight = 11018772`) is separate
+  from the hosted service's state, so the two schedules will each anchor
+  until the hosted restart unifies them (see §8). Next local due:
+  ~block 11019972.
+- The anchor is also appended to `DECISION_LOG_ANCHORS` in
+  `apps/web/src/lib/data.ts` (label `heartbeat-1`), so the Attack Lab's
+  watcher-alive strip shows it live.
 
 ## 6. Live proofs — Attack Lab
 
@@ -136,15 +175,17 @@ Funding is free (deployer ~4,213 QOR); every spend is recorded here.
 | 30 Nov ~07:58 | Top up agent 230,000 uqor (pass2-stranger) | `BC2AE9D5E8176141F8860242CF84AB2A10B4AC5796714F1B16E6237732DF19C9` h11017287 | 230,000 uqor |
 | 30 Nov ~07:59 | Top up agent 170,000 uqor (verify2-stranger) | `E149A5CEC936872C56868CFC4AA5001497F0723C9D09BD1A0EC410B0C2600487` h11017290 | 170,000 uqor |
 | 30 Nov ~07:58 | Hosted watcher sweep: 7 stale deployer grants revoked + window-open + 5 anchors (burst h11017297–11017314) | e.g. revoke `40783C34…` h11017314, window-open `4CB5C7DE…` h11017307 | ~409,352 uqor total agent-side burn at the peak (revoke ~40k + anchor ~22.3k each, window-open 80k) |
-| **TBD** | Deployer → agent top-up 2 QOR via QoreX (browser) | TBD | 2,000,000 uqor |
-| **TBD** | Agent KEM registration (MsgRegisterKEMKey) | TBD | ~40,000 uqor |
-| **TBD** | Heartbeat window-open + anchor | TBD | ~80,000 + ~22,400 uqor |
+| 30 Nov ~08:32 | **Deployer → agent top-up 2 QOR via QoreX (v5 coordinator, browser)** — the funding this task was waiting on | `77E08FAD22AD5ACCC552E2F8A9B24E61387939910488361A3DC3F4D37BF15717` h11018499, code 0 | 2,000,000 uqor (agent 8,219 → 2,008,219) |
+| 30 Nov ~08:40 | Agent KEM registration (MsgRegisterKEMKey, `clawback seal-status`) | `3E0CD1044004CAE3FEBBC57E1CCD82A801FF44581C13EBF5A56956726D491C67` h11018742, code 0, gas 269,157 | 40,000 uqor |
+| 30 Nov ~08:41 | Heartbeat: window-open (MsgOpenEVMWindow) + anchor (EVM `anchor()`) | window `2EE15D48799DBBA994993BF4FC4AA691BA2D570EB4483CC46924B9B8A87B798C` h11018776, code 0; anchor `0xb313674fe652a14b20cdcd44b4ac38b60a436ef56bda360f8d9d6dfa632f0f40` block 11018779, status 1 | 80,000 + ~8,203 uqor |
 | **TBD** | Lab revoke + anchor (hosted watcher) | TBD | ~40,000 + ~22,400 uqor |
 
 Agent balance timeline 30 Nov 2026: 356,989 uqor (~07:47 UTC) → 8,219 uqor
-(08:05 UTC, unchanged since). The deployer's stale probe grants are ALL
-cleared now (grants-by-deployer query returns only the 2 grants to the
-agent itself); the §8b owner has no dangerous grants standing either.
+(08:05 UTC) → **2,008,219** (08:37 UTC, after the coordinator's 2 QOR
+top-up) → **1,880,016** (08:42 UTC, after KEM 40,000 + heartbeat 88,203).
+The deployer's stale probe grants are ALL cleared now (grants-by-deployer
+query returns only the 2 grants to the agent itself); the §8b owner has no
+dangerous grants standing either.
 
 ## 8. Coordination notes
 
@@ -156,9 +197,13 @@ agent itself); the §8b owner has no dangerous grants standing either.
   (sequence race with its own sweep) and `watch` never retries it — the
   hosted instance is currently running unsealed. Restarting the Render
   service after the agent is funded should re-resolve the sealer (and
-  register the KEM key); that restart is the gap agent's / parent's call,
-  not this task's.
-- The gap-filling agent holds the rig-lock for a v2 deploy
-  (`v5-coordinator-clawback-v2-deploy`, since 08:00:32Z). Browser phases
-  (funding, lab test) wait for the lock. The lab page is pushed to `main`
-  and rides their redeploy — no separate deploy from this task.
+  register the KEM key — already registered now, so the restart only needs
+  to re-resolve); that restart is the gap agent's / parent's call, not
+  this task's. Until then, sealed decisions come from local one-shot scans
+  and the heartbeat schedule is split between the local state and the
+  hosted state (see §5).
+- The v5 coordinator funded the agent (2 QOR, tx `77E08FAD…` h11018499)
+  under the lock `v5-coordinator-clawback-fund-agent` (since 08:29:48Z);
+  this task's own funding script
+  (`~/workspace/chrome-machine/scripts/clawback-fund-agent.mjs`) was
+  therefore not used. Browser phases (lab test) wait for the lock.
