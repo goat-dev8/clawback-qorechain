@@ -93,6 +93,12 @@ export const AGENT_PROOF_HEIGHT = 10978102;
 export const AGENT_PROOF_TX_2 = 'A153118C9F291B86348E8C2283EE3A99D0DCD076781A2EA9A69FD1F3D66630F5';
 export const AGENT_PROOF_HEIGHT_2 = 10982398;
 
+/** Rotation revoke by the NEW agent, 30 Nov 2026 (docs/EVIDENCE.md §13):
+ * the first live revoke after the agent rotation — plant, spend-before,
+ * revoke, anchor from the agent itself, spend-after refused (code 2). */
+export const AGENT_PROOF_TX_ROTATION = '61DD9C240BD89C92507C4D0BF0A35928765A2500DEF59E3F9BFE2CD1A5996907';
+export const AGENT_PROOF_HEIGHT_ROTATION = 11014795;
+
 /**
  * Probe D — feegrant grant + revoke from QoreX in the browser, PASSED
  * 29 Nov 2026 morning. Both txs code 0, read live from the chain:

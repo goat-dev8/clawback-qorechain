@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DECISION_LOG_ADDRESS, DECISION_LOG_DEPLOY_BLOCK, DECISION_LOG_DEPLOY_TX, EXPLORER_ADDRESS, EXPLORER_TX, SNAPSHOT, fetchConnectedGrants, fetchDecisionLogAnchors, fetchGrants, fetchLiveStats, fetchTxByHash, findAgentRevokeTx, formatUqor, formatCaptured, formatClockSeconds, getLiveFetchedAt, grantRowToInput, verifySpendRefusal, type AiStats, type AuthzGrantRow, type ConnectedGrants, type DecisionLogAnchorStatus, type FeegrantRow } from '../lib/data';
 import { decideGrant, explainDecision, DEFAULT_POLICY, type GrantInput, type OwnerPolicy, type RuleOutcome } from '../lib/rules';
-import { AGENT_ADDRESS, AGENT_ALLOWANCE_GRANT_EXPIRY, AGENT_GRANT_EXPIRY, AGENT_GRANT_GRANTER, AGENT_GRANT_MSG, AGENT_PROOF_HEIGHT, AGENT_PROOF_HEIGHT_2, AGENT_PROOF_TX, AGENT_PROOF_TX_2, INSTALL_EXPIRY_DAYS, LAB_GRANT_LIMIT_UQOR, LAB_STRANGER_ADDRESS, PROBE_D_GRANT_TX, PROBE_D_REVOKE_TX } from '../lib/agent';
+import { AGENT_ADDRESS, AGENT_ALLOWANCE_GRANT_EXPIRY, AGENT_GRANT_EXPIRY, AGENT_GRANT_GRANTER, AGENT_GRANT_MSG, AGENT_PROOF_HEIGHT, AGENT_PROOF_HEIGHT_2, AGENT_PROOF_HEIGHT_ROTATION, AGENT_PROOF_TX, AGENT_PROOF_TX_2, AGENT_PROOF_TX_ROTATION, INSTALL_EXPIRY_DAYS, LAB_GRANT_LIMIT_UQOR, LAB_STRANGER_ADDRESS, PROBE_D_GRANT_TX, PROBE_D_REVOKE_TX } from '../lib/agent';
 import { InstallError, requestInstallInQorex, requestLabGrantInQorex, verifyAgentGrantLive } from '../lib/install';
 import { clearReconnectPreference, collectEip6963Providers, connectWallet, getNativeLane, pickWalletSource, refreshNativeAddress, silentReconnect, WalletError, type QorexWindow, type WalletConnection, type WalletSource } from '../lib/wallet';
 import { PauseError, requestPauseInQorex } from '../lib/pause';
@@ -941,18 +941,19 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
-          <h3 className="mt-6 text-[17px] font-bold">Three revokes the watcher did itself</h3>
+          <h3 className="mt-6 text-[17px] font-bold">Four revokes the watcher did itself</h3>
           <div className="mt-3 space-y-2">
             <TxChip label="Watcher revoke · 10-QOR allowance" hash="C184A33EA70867B828DCD3856261FF56D6EF2D74AF25E8F92599F06DF24130CB" height={10986637} />
             <TxChip label="Watcher revoke · run 1" hash={AGENT_PROOF_TX} height={AGENT_PROOF_HEIGHT} />
             <TxChip label="Watcher revoke · run 2" hash={AGENT_PROOF_TX_2} height={AGENT_PROOF_HEIGHT_2} />
+            <TxChip label="Watcher revoke · rotation (new agent)" hash={AGENT_PROOF_TX_ROTATION} height={AGENT_PROOF_HEIGHT_ROTATION} />
           </div>
           <p className="mt-4 text-[14px] text-white/70">
             Every decision is hashed and anchored in{' '}
             <a className="cb-mono text-white underline" href={EXPLORER_ADDRESS(DECISION_LOG_ADDRESS)} target="_blank" rel="noreferrer" title={DECISION_LOG_ADDRESS}>
               DecisionLog
             </a>{' '}
-            (block {DECISION_LOG_DEPLOY_BLOCK}) — the three anchors are listed in the Proof log tab, read live on this visit.
+            (block {DECISION_LOG_DEPLOY_BLOCK}) — the six anchors are listed in the Proof log tab, read live on this visit.
           </p>
         </section>
           </div>
@@ -1747,7 +1748,8 @@ sha256:    79aeaae323e7e488732979986ac2a14500f511269f6818a4ef2fd7d7b5505935`}</p
             <p className="mt-3 text-[14px] text-inksoft">
               The second live cycle’s revoke (<span className="cb-mono">A153118C…</span>, height 10982398) was
               not anchored on DecisionLog — the new owner had no EVM twin in use — so the log shows
-              three anchors, not four.
+              six anchors, not seven: the three rotation anchors (30 Nov 2026) are all from the
+              new agent itself.
             </p>
           </div>
           <p className="mt-3 text-[14px] text-inksoft">
