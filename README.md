@@ -267,14 +267,17 @@ Do not claim same-block spends are always stopped or always succeed. The demo sa
 
 ## Screenshots
 
-Real screenshots of the live site, taken 29 Nov 2026 with Playwright from the live build — no wallet connected, no transaction approved. The dashboard without a wallet shows the connect state, not live grants; that is what a first visitor sees.
+Real screenshots of the live site, taken 30 Nov 2026 ~01:37 UTC with Playwright from the live build (tabs build `0a6da4d`; the mobile tab-visibility fix `66352ea` was not live yet) — no wallet connected, no transaction approved. The dashboard without a wallet shows the connect state, not live grants; that is what a first visitor sees. The live Chain AI stats in the tiles (101,565 routed, 883 flagged, 0 rejected) are the values the chain reported at capture time; they move, the README does not pin them.
 
-![Landing — desktop 1920](docs/screenshots/landing-desktop-1920.png)
-![Landing — mobile 390](docs/screenshots/landing-mobile-390.png)
-![Dashboard — desktop 1920, no wallet](docs/screenshots/app-desktop-1920.png)
-![Dashboard — mobile 390, no wallet](docs/screenshots/app-mobile-390.png)
+| screenshot | what it proves |
+|---|---|
+| ![Landing hero](docs/screenshots/tile-hero.webp) | Take a permission back — the revoke-only agent, with live Chain AI stats underneath. |
+| ![Proof on chain](docs/screenshots/tile-proof.webp) | Proof on chain, not a promise — the watcher revoked a real 10-QOR grant twice: `8EB60B65…` block 10978102 and `A153118C…` block 10982398, both code 0. |
+| ![Install the agent](docs/screenshots/tile-install.webp) | Install flow: exactly one authorisation — revoke. The agent can never spend. |
+| ![Live lab](docs/screenshots/tile-livelab.webp) | Live lab: make a risky grant, watch the watcher revoke it — proven twice end to end. |
+| ![Proof log](docs/screenshots/tile-prooflog.webp) | Decision log: every decision hashed and anchored in DecisionLog, read live from the chain. |
 
-Re-take them any time: `node apps/web/shot-live.mjs` (Playwright, live site, no wallet).
+Re-take them any time: `node apps/web/shot-live.mjs` (Playwright, live site, no wallet), then convert to WebP — see the comment at the top of that script.
 
 ---
 
@@ -338,7 +341,7 @@ Re-checks every on-chain claim and every live link in this README and fails if a
 | QCAI Stage 2 85/100 MEDIUM, 0 real findings | `RECORDED` 29 Nov 2026 — same unchanged source; score + findings in `docs/audit/stage-2-2026-11-29.json`; verdicts in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795980109070-75945E83) |
 | Harsh QA defects, 29 Nov 2026 (VM) | `FIXED — 17/18, LIVE` | 17 of 18 defects fixed in the round and live on Vercel (fix commits `eca7df9`, `bd911e8`, `ed1760e`, `205cbbb`, `39aedf4`, `6a3599e`, `e238f27`). D6 is still open: the MetaMask warning text was never captured — that needs a healthy rig, not a code fix. Suites re-run 29 Nov 2026: forge 17/17, watcher 45/45, frontend 114/114. Full report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29-clawback.md` (outside this repo). |
 | Test counts (17 / 45 / 114 / Playwright) | `RECORDED` from runs on 29 Nov 2026 | Commands in § Tests |
-| Live site screenshots | `LIVE` capture 29 Nov 2026 | `docs/screenshots/`, no wallet |
+| Live site screenshots | `LIVE` capture 30 Nov 2026 ~01:37 UTC | `docs/screenshots/`, no wallet |
 | Agent balances / funding state | `RECORDED` at end of round 2 | `docs/EVIDENCE.md` §8b |
 
 Full evidence file: [`docs/EVIDENCE.md`](docs/EVIDENCE.md) (LIVE/RECORDED/ILLUSTRATION tags throughout). Identity brief (colours, type, what Clawback is not): `apps/web/design/IDENTITY_BRIEF.md`.
