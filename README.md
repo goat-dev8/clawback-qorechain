@@ -5,7 +5,7 @@
 
 ![Clawback hero](docs/hero-diagram.svg)
 
-**Live site:** <https://clawback-v4.vercel.app> · **Track:** Post-Quantum AI Agents · **Chain:** QoreChain Diana testnet (EVM chain id 9800) — testnet only, no mainnet claim anywhere.
+**Live site:** <https://clawback-qorechain.vercel.app> · **Track:** Post-Quantum AI Agents · **Chain:** QoreChain Diana testnet (EVM chain id 9800) — testnet only, no mainnet claim anywhere.
  **Featured image (project page):** [`docs/cover.webp`](docs/cover.webp) — 2048×1152, the cover uploaded to build.qorechain.io.
 
 **Last verified: 30 Nov 2026** — every number below was re-checked against the live chain, the live site, or a test run on that date (see [Verification](#verification)). If a deploy or a fix lands, this README is updated in the same commit — that is the rule, not a wish.
@@ -142,9 +142,11 @@ The v1 anchor was permissionless and first-write-wins (see the table in [How it 
 | anchor-1 (nonce 0) | `0x758bb2b0…` | [`0xcceed30c…`](https://explore.qore.network/tx/0xcceed30cc9914907bfdfc970bd0cb79437d956a1a999efceb6a4e16f9d7cf22f) | 11017761 | CHALLENGED | Owner veto [`0x15078443…`](https://explore.qore.network/tx/0x1507844312830f1c8b9567c5a39cb27aabc3febe0f8bfbea7f0643c583d09745) (11018146), rep 100 → 90 |
 | anchor-2 (nonce 1) | `0x0360ad29…` | [`0xde929c89…`](https://explore.qore.network/tx/0xde929c891d3db15575cb7ba54fe7564ddcbd9b91f1e3e9dc5e8267131d0aac23) | 11018155 | SETTLED | Settled [`0x39c7d1c2…`](https://explore.qore.network/tx/0x39c7d1c2ee5fba28a65bcfb534001b4683b43903ec540eb476fd3886a320b978) (11019174), rep 80 → 81 |
 | anchor-3 (nonce 2) | `0x7ccfbd00…` | [`0x50a67f0b…`](https://explore.qore.network/tx/0x50a67f0b5fe07cf7c5afdcb4ffe22023ec75ceee1295cf9a75fada1f89022568) | 11018174 | CHALLENGED | Contradiction [`0xeb272275…`](https://explore.qore.network/tx/0xeb272275ff58c78a1f1dbc3d06025b0efb9365a51c59908260074aac2b7e34e8) (11018183), rep 90 → 80 |
-| watcher-v2 (nonce 3) | `0x78364db8…` | [`0xabc56f84…`](https://explore.qore.network/tx/0xabc56f848bcca0508d84b927d108068edd3bc558f00e9b558b873cf003ae9cd9) | 11019584 | LIVE | First anchor the watcher submitted itself (local PQ sign + `verifyAnchor` pre-check, agent's own DecisionLogV2-only window [`B319DC6B…`](https://explore.qore.network/tx/B319DC6B881706B4668BDC1CB9A82240865100506C8983CE599C80F39A6FA0C9) height 11019581); `anchoredBy` = agent, challenge deadline block 11020584, `agentNonce` now 4, reputation 81 |
+| watcher-v2 (nonce 3) | `0x78364db8…` | [`0xabc56f84…`](https://explore.qore.network/tx/0xabc56f848bcca0508d84b927d108068edd3bc558f00e9b558b873cf003ae9cd9) | 11019584 | LIVE | First anchor the watcher submitted itself (local PQ sign + `verifyAnchor` pre-check, agent's own DecisionLogV2-only window [`B319DC6B…`](https://explore.qore.network/tx/B319DC6B881706B4668BDC1CB9A82240865100506C8983CE599C80F39A6FA0C9) height 11019581); `anchoredBy` = agent, challenge deadline block 11020584, `agentNonce` now 6 after heartbeats 4–5 (below), reputation 81 |
+| heartbeat-4 (nonce 4) | `0x0d1ee938…` | [`0xea658a72…`](https://explore.qore.network/tx/0xea658a722f58aa3d150f88070ce5974aaaa5950a3db392789293b246997f3f00) | 11020654 | LIVE | Hosted watcher heartbeat, decision `dec-0d1ee938d7b7` (`clawback.v1/Heartbeat`); submitted by the agent itself, `anchoredBy` = agent, challenge deadline block 11021654, `agentNonce` now 5, reputation 81 — first v2 heartbeat from the hosted watcher (v1 stream silent after 11020417) |
+| heartbeat-5 (nonce 5) | `0x8a97fbb8…` | [`0xc7009eb0…`](https://explore.qore.network/tx/0xc7009eb0a809dec40cf21a944ee4a1f62573625ca491bfee7a1f28669b975843) | 11020998 | LIVE | Hosted watcher heartbeat, decision `dec-8a97fbb88a80` (`clawback.v1/Heartbeat`); submitted by the agent itself, `anchoredBy` = agent, challenge deadline block 11021998, `agentNonce` now 6, reputation 81 |
 
-The clean bad-signature proof also landed on chain: a fresh hash + a signature made for a different message, nonce 3 — [`0xf49e55dd…`](https://explore.qore.network/tx/0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a) (11018262), receipt `status 0`, `eth_call` reverted `BadAgentSignature`. Re-run everything with `node scripts/verify-readme.mjs` (126 checks, all live).
+The clean bad-signature proof also landed on chain: a fresh hash + a signature made for a different message, nonce 3 — [`0xf49e55dd…`](https://explore.qore.network/tx/0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a) (11018262), receipt `status 0`, `eth_call` reverted `BadAgentSignature`. Re-run everything with `node scripts/verify-readme.mjs` (156 checks, all live).
 
 ### Live revokes
 
@@ -417,7 +419,7 @@ npx playwright test  # desktop + mobile
 
 ## Verification
 
-**Last verified: 30 Nov 2026** — `node scripts/verify-readme.mjs`: **101/101 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, re-grant to the new agent + live rotation revoke + agent anchors, AI stats, links — see the tables above for the per-item date and method).
+**Last verified: 30 Nov 2026** — `node scripts/verify-readme.mjs`: **156/156 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, re-grant to the new agent + live rotation revoke + agent anchors, AI stats, links — see the tables above for the per-item date and method).
 
 ```bash
 node scripts/verify-readme.mjs

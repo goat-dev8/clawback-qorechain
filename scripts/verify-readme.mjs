@@ -9,9 +9,11 @@
 //     (byte-identical to the compiled artifact with the owner immutable
 //     patched in — see contracts/deployment-v2.json)
 //   - deploy tx + watcher-v2 anchor tx receipts: status 1, expected blocks
-//   - the four v2 anchors: anchored()/anchoredBy()/anchorStatus()/
+//   - the six v2 anchors: anchored()/anchoredBy()/anchorStatus()/
 //     challengeDeadline() per hash, receipt (status 1, expected block,
-//     from the agent to DecisionLogV2), agentNonce = 4, reputation = 81
+//     from the agent to DecisionLogV2), agentNonce >= 4 (live heartbeats
+//     keep moving it — the recorded value is a floor, not an exact
+//     match), reputation = 81
 //   - both v2 challenges (owner veto, contradiction) + the settle tx:
 //     status 1, expected blocks; the clean bad-signature test: status 0
 //   - the watcher's own v2 window-open tx: code 0, MsgOpenEVMWindow
@@ -96,6 +98,15 @@ const ANCHORS = [
   { hash: '0x7ccfbd002d0764dc2e017cee7306c689db100f9e885ffcb12885bd2852c076b8', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0xB9c49f02fBcFaD4390A255F5647410e2E38d0D48', status: 2, deadline: 11019174, tx: '0x50a67f0b5fe07cf7c5afdcb4ffe22023ec75ceee1295cf9a75fada1f89022568', block: 11018174 },
   // watcher-v2: first anchor from the watcher itself via the v2 path (nonce 3, LIVE, rep 81).
   { hash: '0x78364db8456cff90c2a6c148ace055866209c1d96c05d1b5ce785dd880bff342', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11020584, tx: '0xabc56f848bcca0508d84b927d108068edd3bc558f00e9b558b873cf003ae9cd9', block: 11019584 },
+  // heartbeat-4: hosted watcher heartbeat (nonce 4, 30 Nov 2026). Decision
+  // dec-0d1ee938d7b7, msg clawback.v1/Heartbeat, decision 0; submitted by
+  // the agent itself. LIVE, challenge deadline 11021654. First v2 heartbeat
+  // from the hosted watcher — the v1 stream went silent after 11020417.
+  { hash: '0x0d1ee938d7b7d9c9658bf8ef021a849c0fbd02f7068a0537eade1a9ba819cfdc', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11021654, tx: '0xea658a722f58aa3d150f88070ce5974aaaa5950a3db392789293b246997f3f00', block: 11020654 },
+  // heartbeat-5: hosted watcher heartbeat (nonce 5, 30 Nov 2026). Decision
+  // dec-8a97fbb88a80, msg clawback.v1/Heartbeat, decision 0; submitted by
+  // the agent itself. LIVE, challenge deadline 11021998.
+  { hash: '0x8a97fbb88a805875ff466670690fec04c7894be0330fb0f418e2b7a1e09c3f75', by: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', from: '0x7a69502382a0288041e1c1584faefb4ce2a1cc3d', status: 1, deadline: 11021998, tx: '0xc7009eb0a809dec40cf21a944ee4a1f62573625ca491bfee7a1f28669b975843', block: 11020998 },
 ];
 // v2 challenges + settle + clean bad-signature proof (contracts/deployment-v2.json).
 const V2_CHALLENGES = [
@@ -104,6 +115,10 @@ const V2_CHALLENGES = [
 ];
 const V2_SETTLE = { label: 'settle (anchor-2)', tx: '0x39c7d1c2ee5fba28a65bcfb534001b4683b43903ec540eb476fd3886a320b978', block: 11019174 };
 const V2_BAD_FRESH = { label: 'bad-fresh (clean bad-signature test)', tx: '0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a', block: 11018262 };
+// Floor, not an exact value: the hosted watcher's heartbeats keep
+// anchoring (nonces 4-5 landed 30 Nov 2026), so live agentNonce only
+// ever moves up from here. Asserting >= keeps the check green across
+// heartbeats; the two heartbeat anchors above are recorded exactly.
 const V2_AGENT_NONCE = 4;
 const V2_REPUTATION = 81;
 // v1 window the watcher opened for its own v2 anchor (DecisionLogV2-only).
@@ -174,7 +189,7 @@ for (const a of ANCHORS) {
 }
 try {
   const nonce = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xc439fb3d' + '000000000000000000000000' + NEW_AGENT_EVM.slice(2).toLowerCase() }, 'latest']);
-  parseInt(nonce, 16) === V2_AGENT_NONCE ? ok(`agentNonce = ${V2_AGENT_NONCE}`) : bad('agentNonce', `${parseInt(nonce, 16)} != ${V2_AGENT_NONCE}`);
+  parseInt(nonce, 16) >= V2_AGENT_NONCE ? ok(`agentNonce >= ${V2_AGENT_NONCE} (live ${parseInt(nonce, 16)})`) : bad('agentNonce', `${parseInt(nonce, 16)} < ${V2_AGENT_NONCE}`);
   const rep = await rpc('eth_call', [{ to: DECISION_LOG, data: '0xb9f79451' + '000000000000000000000000' + NEW_AGENT_EVM.slice(2).toLowerCase() }, 'latest']);
   parseInt(rep, 16) === V2_REPUTATION ? ok(`reputation(agent) = ${V2_REPUTATION}`) : bad('reputation(agent)', `${parseInt(rep, 16)} != ${V2_REPUTATION}`);
 } catch (e) { bad('agentNonce/reputation', String(e)); }

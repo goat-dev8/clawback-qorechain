@@ -7,7 +7,11 @@ describe('computeFlowSteps', () => {
     const steps = computeFlowSteps({ connected: false, installed: false, labRevoked: false });
     expect(steps.map((s) => s.state)).toEqual(['current', 'next', 'next', 'done']);
     expect(steps[0].href).toBe('#install-agent');
-    expect(steps[3].sub).toContain('4 revokes');
+    // The proof step carries no hardcoded counts: live revokes/anchors
+    // keep growing (the '4 revokes · 6 anchors' band went stale twice),
+    // so it points at the proof log instead of freezing a number.
+    expect(steps[3].sub).toContain('proof log');
+    expect(steps[3].sub).not.toMatch(/\d+ revokes|\d+ anchors/);
   });
 
   it('connected but not installed: install is current', () => {

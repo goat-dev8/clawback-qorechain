@@ -121,6 +121,32 @@
       "windowOpenFeeUqor": 80000,
       "anchorFeeUqor": 66516,
       "note": "Synthetic test decision (documented as such): the watcher signed locally with the agent's canonical PQC key, pre-checked verifyAnchor (true,true,true), and submitted from the agent's own DecisionLogV2-only window. anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d. Verified independently by eth_call + receipt."
+    },
+    {
+      "block": 11020654,
+      "decision": 0,
+      "decisionHash": "0x0d1ee938d7b7d9c9658bf8ef021a849c0fbd02f7068a0537eade1a9ba819cfdc",
+      "decisionId": "dec-0d1ee938d7b7",
+      "gasUsed": 569940,
+      "nonce": 4,
+      "result": "anchored=true status=1 (LIVE) reputation=81 challengeDeadline=11021654",
+      "status": 1,
+      "step": "heartbeat-4 (hosted watcher heartbeat, first v2 heartbeat from the hosted watcher)",
+      "tx": "0xea658a722f58aa3d150f88070ce5974aaaa5950a3db392789293b246997f3f00",
+      "note": "msg clawback.v1/Heartbeat, decision 0. Submitted by the agent itself from its own account (from = anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d). The v1 stream went silent after block 11020417 (last v1 anchor 0x703289d3\u2026); this is the behavioural proof the hosted watcher switched to v2. Verified live by eth_call (anchored/anchoredBy/anchorStatus/challengeDeadline) + receipt + DecisionAnchored event log."
+    },
+    {
+      "block": 11020998,
+      "decision": 0,
+      "decisionHash": "0x8a97fbb88a805875ff466670690fec04c7894be0330fb0f418e2b7a1e09c3f75",
+      "decisionId": "dec-8a97fbb88a80",
+      "gasUsed": 569870,
+      "nonce": 5,
+      "result": "anchored=true status=1 (LIVE) reputation=81 challengeDeadline=11021998",
+      "status": 1,
+      "step": "heartbeat-5 (hosted watcher heartbeat)",
+      "tx": "0xc7009eb0a809dec40cf21a944ee4a1f62573625ca491bfee7a1f28669b975843",
+      "note": "msg clawback.v1/Heartbeat, decision 0. Submitted by the agent itself from its own account (from = anchoredBy = agent 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d). Verified live by eth_call (anchored/anchoredBy/anchorStatus/challengeDeadline) + receipt + DecisionAnchored event log."
     }
   ],
   "previousDeployment": {
@@ -154,17 +180,19 @@
     "note": "Window VALUE consumed (quota, not spend): window-1 957,773/1,200,000; window-2 390,252/1,200,000 at last check. Watcher-v2 run (30 Nov 2026): window-open fee 80,000 uqor (tx B319DC6B..., height 11019581) + anchor fee 66,516 uqor (591,250 gas x 112.5 gwei) = 146,516 uqor from the agent's balance. Agent balance 1,871,814 -> 1,597,085 uqor across the run window; the remaining ~128,213 uqor moved concurrently (the hosted watcher on main/v1 opened a fresh v1 window at height 11019589 after the v2 anchor) and is not attributable to this run's two txs \u2014 the LCD tx-search endpoint returns code 13, so the concurrent txs could not be enumerated."
   },
   "stateAtLastCheck": {
-    "agentNonce": 4,
+    "agentNonce": 6,
     "anchor1Status": 2,
     "anchor2Status": 3,
     "anchor3Status": 2,
     "watcherAnchorStatus": 1,
-    "head": 11019600,
+    "heartbeat4Status": 1,
+    "heartbeat5Status": 1,
+    "head": 11021703,
     "reputation": 81
   },
   "stillOpen": [
     "Merge decisionlog-v2 into main after a fresh independent re-judge of the v2 story. The production switch itself is DONE on this branch (watcher + config + frontend + verify-readme + live watcher anchor, 30 Nov 2026).",
-    "Hosted watcher (Render, D5): redeploy with the merged code after the merge \u2014 it still runs main/v1 and opened a fresh v1-scoped window at height 11019589 after the v2 anchor landed, so until redeployed it keeps anchoring heartbeats to v1."
+    "Hosted watcher (Render, D5): CLOSED 30 Nov 2026 \u2014 the hosted watcher IS serving v2 (behavioural proof, no dashboard check): the v1 stream went silent after block 11020417 (last v1 anchor 0x703289d3\u2026) while two v2 heartbeat anchors landed from the agent itself (nonces 4\u20135, blocks 11020654/11020998, see liveTests heartbeat-4/heartbeat-5). It had still been on main/v1 at the merge, opening a fresh v1-scoped window at height 11019589."
   ],
   "verifyAnchorNote": "verifyAnchor() requires nonce == agentNonce (current), so before its turn an anchor reports (false,false,false) \u2014 anchor2/anchor3 'WARNING: does NOT verify' in the page log before anchor1 lands is EXPECTED, not a defect. After each anchor lands, the next nonce verifies. The page log shows exactly this sequence.",
   "windows": [

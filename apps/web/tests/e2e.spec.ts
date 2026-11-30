@@ -500,7 +500,7 @@ test.describe('wallet connect', () => {
 });
 
 test.describe('install (Protect me) + live lab', () => {
-  const AGENT = 'qor12gcm3w8dj0cz8xkped9w4qhjgmalrqurcv9rc9';
+  const AGENT = 'qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l';
   const OWNER = 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m';
   const STRANGER = 'qor1lwde06upms3923ldzcurtt5ex2xujg6kcpl55l';
 
@@ -659,6 +659,12 @@ test.describe('install (Protect me) + live lab', () => {
   test('stubbed QoreX installs the agent and verifies the grant live; downgraded shield warns', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // The §8b test owner granted the ROTATED agent both halves (re-grant
+    // 30 Nov 2026, MsgRevoke exp 2026-12-07T07:01:16Z). The Round-1 owner
+    // granted only the retired agent, never the new one — so 'already
+    // installed' correctly never shows for them; the fixture must be
+    // the owner who actually granted the current agent.
+    const CURRENT_OWNER = 'qor178777csnlyrx9cxy4qp37dp75jynpn20x2dls6';
     await page.addInitScript(() => {
       const provider = {
         request: async ({ method }: { method: string }) => {
@@ -671,7 +677,7 @@ test.describe('install (Protect me) + live lab', () => {
         evm: provider,
         native: {
           enable: async () => undefined,
-          getKey: async () => ({ bech32Address: 'qor1f5yzt3au8nkgmswey6cszhfyre573duqy60x2m', algo: 'secp256k1' }),
+          getKey: async () => ({ bech32Address: 'qor178777csnlyrx9cxy4qp37dp75jynpn20x2dls6', algo: 'secp256k1' }),
           signAndBroadcast: async () => ({ txHash: 'INSTALLHASH1234', code: 0, height: 10950000, shield: 'downgraded' }),
         },
       };
@@ -689,10 +695,10 @@ test.describe('install (Protect me) + live lab', () => {
         json: {
           grants: [
             {
-              granter: OWNER,
+              granter: CURRENT_OWNER,
               grantee: AGENT,
               authorization: { '@type': '/cosmos.authz.v1beta1.GenericAuthorization', msg: '/cosmos.authz.v1beta1.MsgRevoke' },
-              expiration: '2026-12-06T03:03:36Z',
+              expiration: '2026-12-07T07:01:16Z',
             },
           ],
         },
@@ -808,7 +814,7 @@ test.describe('auto-reconnect', () => {
 });
 
 test.describe('dashboard tabs', () => {
-  test('five tabs; Overview is default with the proof band and 3 tx chips, install hidden', async ({ page }) => {
+  test('five tabs; Overview is default with the proof band and at least 4 tx chips, install hidden', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/app?nolenis');
@@ -817,7 +823,10 @@ test.describe('dashboard tabs', () => {
     await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tab', { name: 'Install the agent' })).toHaveAttribute('aria-selected', 'false');
     await expect(page.getByTestId('proof-band')).toBeVisible();
-    await expect(page.getByTestId('tx-chip')).toHaveCount(3);
+    // The proof band grows as the watcher revokes: 4 chips at last count
+    // (a hardcoded 3 went stale when the rotation revoke chip landed).
+    // A floor, not an exact count — a 5th revoke must not redden the gate.
+    expect(await page.getByTestId('tx-chip').count()).toBeGreaterThanOrEqual(4);
     await expect(page.getByTestId('install-agent')).toHaveCount(0);
     await expect(page.getByTestId('live-lab')).toHaveCount(0);
     expect(errors).toEqual([]);
