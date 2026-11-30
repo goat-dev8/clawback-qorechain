@@ -160,7 +160,9 @@ export function Shatter() {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'center center'] });
   const scatter = useTransform(scrollYProgress, [0, 1], [0, 1]);
-  const words = 'SendAuthorization · 0.1 QOR · unknown grantee · still live'.split(' ');
+  // Split on the " · " separators, not on every space: the old split(' ')
+  // made lone "·" separators render as their own chips (round-3 live check).
+  const words = 'SendAuthorization · 0.1 QOR · unknown grantee · still live'.split(' · ');
   return (
     <section ref={ref} className="mx-auto max-w-[1200px] scroll-mt-6 px-[var(--cb-gut)] py-24">
       <h2 className="text-balance font-display text-[clamp(32px,4.5vw,52px)] font-black leading-[1.05] tracking-tight">

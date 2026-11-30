@@ -968,12 +968,17 @@ export default function Dashboard() {
           <section className="min-w-0 rounded-[16px] border border-hairline bg-surface p-5" aria-label="Wallet" data-testid="wallet-section">
             <h2 className="text-[24px] font-black">Connect wallet</h2>
             <div className="mt-3 rounded-[12px] border border-hairline bg-paper p-4" data-testid="judge-fast-path">
-              <h3 className="text-[17px] font-bold">One minute, start to finish</h3>
+              <h3 className="text-[17px] font-bold">About a minute to connect and install</h3>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-inksoft">
                 <li>Connect QoreX — or create a read-only browser identity below.</li>
                 <li>Your live grants load from the chain (authz grants and feegrants).</li>
                 <li>Read the keep / revoke verdicts, computed by the rules engine (feegrants included — the watcher revokes rule-breaking allowances live).</li>
               </ol>
+              <p className="mt-2 text-[14px] text-inksoft">
+                Protect me itself takes seconds once you are connected. The live lab is separate — it
+                waits up to 2 minutes for the agent to revoke, and running the watcher is your own
+                step (see the lab runbook in the repo, docs/LAB.md).
+              </p>
               <p className="mt-2 text-[14px] text-inksoft">
                 No wallet is needed for the product itself: the watcher and the signed log (Proof log tab)
                 work without one. Connecting only reads your own live grants.

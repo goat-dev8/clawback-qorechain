@@ -87,7 +87,10 @@ export function CutHero({ stats }: { stats: { data: AiStats; source: 'live' | 's
             animate={{ y: -8, rotate: -1.2 }}
             transition={{ delay: 0.5, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           >
-            <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-inksoft">Grant · SendAuthorization</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-inksoft">Grant · SendAuthorization</p>
+              <Tag kind="RECORDED" title="Recorded probe run, 29 Nov 2026 — a sample grant, not your live grants" />
+            </div>
             <p className="cb-mono mt-3 whitespace-pre-wrap text-[15px] leading-relaxed">{`granter:  you
 grantee:  qore1unknown…`}</p>
             <p className="cb-mono mt-1 text-[15px] leading-relaxed">
@@ -152,7 +155,7 @@ expires: 2026-12-06`}</p>
             same shared state. */}
         <div className="relative mx-auto mt-8 max-w-[760px] rounded-[20px] bg-dark p-5 text-left text-white sm:p-6" data-testid="hero-preview" data-dark>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">The agent, at work — live on the page</p>
+            <p className="cb-mono text-[12px] font-bold uppercase tracking-wide text-white/60">The agent, at work — a recorded run</p>
             <Tag kind="RECORDED" title="Real revoke transactions on qorechain-diana testnet, 29 Nov 2026" />
           </div>
           <ul className="mt-4 space-y-3">
