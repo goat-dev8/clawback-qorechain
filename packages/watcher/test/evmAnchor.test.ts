@@ -136,6 +136,29 @@ describe("canSignForAccount (legacy-key guard)", () => {
   });
 });
 
+describe("unified agent identity (rotation, 30 Nov 2026)", () => {
+  it("a coin-60 key's address IS its EVM address, so it can sign for its own account", async () => {
+    const { deriveUnifiedAccount, generateMnemonic, qorToEvm } = await import("@qorechain/sdk");
+    const { canSignForAccount } = await import("../src/evmAnchor.js");
+    const { privateKeyToAccount } = await import("viem/accounts");
+    const u = await deriveUnifiedAccount(generateMnemonic());
+    const keyBytes = new Uint8Array(Buffer.from(u.privateKey.slice(2), "hex"));
+    expect(qorToEvm(u.cosmos).toLowerCase()).toBe(u.evm.toLowerCase());
+    expect(privateKeyToAccount(u.privateKey).address.toLowerCase()).toBe(u.evm.toLowerCase());
+    expect(canSignForAccount(keyBytes, u.evm)).toBe(true);
+  });
+
+  it("the unified PQC key equals the canonical PQC key, so connectKey's hybrid path is shared", async () => {
+    const { derivePqcCanonical, deriveUnifiedAccount, generateMnemonic } = await import("@qorechain/sdk");
+    const mnemonic = generateMnemonic();
+    const u = await deriveUnifiedAccount(mnemonic);
+    const canon = derivePqcCanonical(u.cosmos, mnemonic);
+    expect(Buffer.from(u.pqc.publicKey).toString("hex")).toBe(
+      Buffer.from(canon.publicKey).toString("hex"),
+    );
+  });
+});
+
 describe("legacy agent identity (found live 30 Nov 2026)", () => {
   it("the agent EVM address is its account id, not its key address", async () => {
     const { qorToEvm } = await import("@qorechain/sdk");

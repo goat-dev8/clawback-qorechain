@@ -635,3 +635,85 @@ Notes on the run (honest parts):
   "1. Create the risky test grant", "2. The agent revokes it",
   "3. The stranger tries…" with single numbering; the earlier
   duplication was a crawler artifact.
+
+## 13. Agent rotation to a unified (coin-60) account — anchor LANDED from the agent itself (30 Nov 2026)
+
+Compliance audit v4 (30 Nov 2026) left proposal A PARTIAL: the
+scoped window opened live (tx `573D13F0…`, §11) but the anchor never
+landed — the legacy coin-118 agent key cannot sign EVM txs for its
+own account. This section closes that half: the agent was rotated to
+a fresh unified account and anchored a decision hash through its OWN
+scoped window, with `anchoredBy` equal to the agent's own EVM
+address. **The deployer seed was never used or read** — the new
+identity is a fresh random mnemonic; funding came from the OLD
+agent's own balance.
+
+**New agent identity (unified, coin-60).** Created with
+`clawback init --unified --key data/keys/agent-unified.json`
+(`packages/watcher/src/keys.ts`, `derivation: "unified"`; key file
+chmod 600, gitignored under `data/keys/`):
+`qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l`, EVM
+`0x7a69502382a0288041e1c1584faefb4ce2a1cc3d`. Verified before any
+funding: `qorToEvm(cos) == evm`, key-recovery address == evm
+(`canSignForAccount` true), and the unified PQC key equals the
+canonical PQC key (`derivePqcCanonical`), so the hybrid path is
+shared. New unit tests: `test/evmAnchor.test.ts` (+2, suite now
+69/69).
+
+**Watcher support for unified keys** (`packages/watcher/src/signer.ts`):
+`connectKey` branches on `key.derivation`. The naive branch
+(`directSignerFromPrivateKey`) FAILED live first: it derives the
+legacy ripemd160 address (`qor14cdd…`, does not exist on chain) —
+"Account ... does not exist on chain". The working path is the SDK's
+`EthNativeSigner` (eth_secp256k1 pubkey type, chain attributes the tx
+to the unified qor1 address), with a REST sync-broadcast + poll
+transport and a fixed fee table mirroring the proven Tillmark
+scripts (registration 600k gas / 60k uqor, window-open 400k / 80k,
+default 400k / 40k). Sign mode is classical while the account has no
+PQ key (bootstrap registration, like Tillmark step5), hybrid
+afterwards — decided per call from `fetchPqcStatus`.
+
+**Live tx chain (all code 0), 30 Nov 2026 ~07:00 UTC:**
+- Fund: old agent `qor12gcm3…` → new agent, 400,000 uqor. Tx
+  `A660ED6247470A9C4268BD16D9D714882AF36118F72CBEF374BBECA3EF0A9715`,
+  height 11009607. Old balance 699,628 → 271,628 uqor (fee 28,000);
+  new balance 0 → 400,000.
+- PQ registration: `MsgRegisterPQCKeyV2` (classical bootstrap). Tx
+  `F3EB019FE8AEBB345D7301709AB91FEB3CBFDDA5FC10FF3AD3BF79B3A7B8FF2C`,
+  height 11009738. Read-back: PQC status `found=true`; on-chain
+  pubkey type `/cosmos.evm.crypto.v1.ethsecp256k1.PubKey`.
+- Scoped window: `MsgOpenEVMWindow`, DecisionLog only, 1,200 blocks,
+  5 txs, 1,000,000 uqor. Tx
+  `8E481968396FEED0E6487CB52BF4D48466EA99200C849ABF65CF6633AA4C376C`,
+  height 11009740, fee 80,000 uqor. Read-back: `found=true live=true`,
+  opened 11009740, expiry 11010940, `used_txs=1`,
+  `allowed_targets: ["0xdd957ebb73fde0697b1faad938b777a3dab56b90"]`.
+- Anchor: `clawback anchor-test` (test decision
+  `dec-1618c0ad25cd`, hash
+  `1618c0ad25cdb32dc535f300fefa9e2b2d8f6f276fc04c5dc8180ea208d9a693`).
+  EVM tx `0x11ec9311d64dbecb5906a85a71878184ad83ab85068575742a5631fd7e482109`,
+  block 11009742, gas 72,998, status 0x1, from the agent's own EVM
+  address; Cosmos-side `MsgEthereumTx`
+  `FC6C6F1005DA1EDA4790DFBCFDC6C664F5C25C71E4782F1089682DA09FF8A54C`,
+  height 11009742, code 0. Independent EVM read-back:
+  `anchored(hash) = true`,
+  `anchoredBy(hash) = 0x7a69502382a0288041e1c1584faefb4ce2a1cc3d` — the
+  agent itself, NOT the operator. New agent balance after all steps:
+  251,787 uqor (400,000 − 60,000 − 80,000 − 8,213 EVM gas); new
+  account sequence 3 (registration + window-open + EVM anchor share
+  one nonce counter on the unified account).
+
+**Spend for this rotation:** 0.428 QOR from the old agent (0.4 funded
++ 0.028 fee) and 0.148213 QOR from the new agent's own balance
+(0.06 + 0.08 + 0.008213). No deployer funds used.
+
+**What is still open — owner re-grant (needs QoreX, not done here).**
+The new agent holds NO revoke authority yet: the owner's
+`GenericAuthorization(MsgRevoke)` (+ `MsgRevokeAllowance`) still
+names the OLD agent `qor12gcm3…`. Until the owner re-grants to
+`qor10f54…` (QoreX signAndBroadcast of `MsgGrant`, 7-day expiry —
+same shape as the install flow in `apps/web/src/lib/agent.ts`), the
+production watcher must keep running on the OLD agent key, and the
+new key must NOT be made the production `AGENT_ADDRESS` / Render
+key. The anchor half of proposal A is now MET; the rotation
+completes when the re-grant lands and production switches over.

@@ -14,15 +14,22 @@
 import {
   createClient,
   derivePqcCanonical,
+  deriveUnifiedAccount,
   directSignerFromPrivateKey,
   deriveNativeAccount,
   ensurePqcRegistered,
+  EthNativeSigner,
+  fetchPqcStatus,
   msg,
   qorToEvm,
   type BroadcastResult,
   type QoreChainClient,
   type TxClient,
+  type UnifiedAccount,
 } from "@qorechain/sdk";
+import type { EncodeObject } from "@cosmjs/proto-signing";
+import type { StdFee } from "@cosmjs/amino";
+import { getJson } from "./indexer.js";
 import { GenericAuthorization } from "cosmjs-types/cosmos/authz/v1beta1/authz";
 import { MsgRevoke } from "cosmjs-types/cosmos/authz/v1beta1/tx";
 import { SendAuthorization } from "cosmjs-types/cosmos/bank/v1beta1/authz";
@@ -30,7 +37,7 @@ import { BasicAllowance } from "cosmjs-types/cosmos/feegrant/v1beta1/feegrant";
 import { MsgRevokeAllowance } from "cosmjs-types/cosmos/feegrant/v1beta1/tx";
 import { Timestamp } from "cosmjs-types/google/protobuf/timestamp";
 import type { WatcherConfig } from "./config.js";
-import { MSG_REVOKE, MSG_REVOKE_ALLOWANCE } from "./config.js";
+import { CHAIN_ID, MSG_REVOKE, MSG_REVOKE_ALLOWANCE } from "./config.js";
 import type { KeyFile } from "./keys.js";
 
 export interface AgentConnection {
@@ -53,11 +60,37 @@ export function expiryTimestamp(daysFromNow: number): Timestamp {
   };
 }
 
-/** Connect a key file as a hybrid-signed TxClient (registers its PQC key once). */
+/** Connect a key file as a hybrid-signed TxClient (registers its PQC key once).
+ * Branches on `key.derivation`: "unified" (coin-60) derives via
+ * deriveUnifiedAccount and signs via the SDK's EthNativeSigner — the key
+ * address IS the EVM address, so the agent can sign EVM txs for its own
+ * account; "native" (coin-118, default) derives via deriveNativeAccount
+ * as before. The canonical PQC key (derivePqcCanonical, address +
+ * mnemonic) is identical for both derivations (verified 30 Nov 2026:
+ * unified pqc == canonical), so the hybrid path is shared. */
 export async function connectKey(
   cfg: WatcherConfig,
   key: KeyFile,
 ): Promise<AgentConnection> {
+  if (key.derivation === "unified") {
+    const unified = await deriveUnifiedAccount(key.mnemonic);
+    if (unified.cosmos !== key.address) {
+      throw new Error(`Key file address mismatch for ${key.label}.`);
+    }
+    const address = unified.cosmos;
+    const privateKeyBytes = new Uint8Array(Buffer.from(unified.privateKey.slice(2), "hex"));
+    const pqcKeypair = derivePqcCanonical(address, key.mnemonic);
+    const client = createClient();
+    const tx = connectUnifiedTx(cfg, unified);
+    await ensurePqcRegistered(tx, { pqcKeypair, rest: cfg.rest });
+    return {
+      client,
+      tx,
+      agentAddress: address,
+      evmAddress: qorToEvm(address),
+      evmPrivateKey: privateKeyBytes,
+    };
+  }
   const account = await deriveNativeAccount(key.mnemonic);
   if (account.address !== key.address) {
     throw new Error(`Key file address mismatch for ${key.label}.`);
@@ -74,6 +107,157 @@ export async function connectKey(
     evmAddress: qorToEvm(account.address),
     evmPrivateKey: account.privateKey,
   };
+}
+
+/**
+ * TxClient-compatible adapter for a unified (coin-60) account, built on
+ * the SDK's EthNativeSigner — the SDK's documented path for signing
+ * native txs from a unified eth-native account.
+ *
+ * Why not directSignerFromPrivateKey (the native path)? It builds a
+ * cosmjs DirectSecp256k1Wallet, which derives the LEGACY ripemd160
+ * address from the key. For a unified key that address
+ * (qor14cdd… for the rotated agent) does not exist on chain — the
+ * TxClient then fails with "Account ... does not exist on chain"
+ * before signing anything (found live 30 Nov 2026). EthNativeSigner
+ * signs with the eth_secp256k1 pubkey type, so the chain attributes
+ * the tx to the unified qor1 address.
+ *
+ * Fee: fixed per-message table mirroring the proven Tillmark scripts
+ * (step2/step4/step5: MsgSend 400k gas / 40k uqor, window-open 400k /
+ * 80k, PQC registration 600k / 60k). The watcher always passes "auto";
+ * the adapter ignores it and uses the table.
+ *
+ * Sign mode: classical while the account has no PQ key yet (the
+ * bootstrap registration must be classical-only, like Tillmark step5),
+ * hybrid afterwards — decided per call from fetchPqcStatus.
+ *
+ * Broadcast: REST sync-broadcast, then poll until the tx is indexed,
+ * so the returned code/height are the DeliverTx result, like the
+ * TxClient's commit mode.
+ */
+function connectUnifiedTx(cfg: WatcherConfig, unified: UnifiedAccount): TxClient {
+  const rest = cfg.rest;
+  const hybridSigner = new EthNativeSigner(unified, { rest });
+  const classicalSigner = new EthNativeSigner(unified, { rest, signMode: "classical" });
+  const transport = {
+    async broadcastTx(txBytes: Uint8Array): Promise<{
+      code: number;
+      transactionHash: string;
+      height?: number;
+      gasUsed?: bigint;
+      gasWanted?: bigint;
+      rawLog?: string;
+    }> {
+      return broadcastAndWaitTx(rest, txBytes);
+    },
+  };
+  return {
+    senderAddress: unified.cosmos,
+    async signAndBroadcast(
+      messages: readonly EncodeObject[],
+      _fee: unknown,
+      memo?: string,
+    ): Promise<BroadcastResult> {
+      const status = await fetchPqcStatus({ rest, address: unified.cosmos });
+      const signer = status?.registered ? hybridSigner : classicalSigner;
+      const { accountNumber, sequence } = await fetchAccountSequence(rest, unified.cosmos);
+      const res = await signer.signAndBroadcast(transport, {
+        chainId: CHAIN_ID,
+        messages,
+        fee: unifiedFee(messages),
+        memo: memo ?? "",
+        accountNumber,
+        sequence,
+      });
+      return {
+        transactionHash: res.transactionHash,
+        code: res.code,
+        height: res.height,
+        gasUsed: res.gasUsed,
+        gasWanted: res.gasWanted,
+        rawLog: res.rawLog,
+      };
+    },
+  } as unknown as TxClient;
+}
+
+/** Fixed fee table for unified txs (see connectUnifiedTx). */
+function unifiedFee(messages: readonly EncodeObject[]): StdFee {
+  const types = messages.map((m) => m.typeUrl);
+  if (types.some((t) => t.includes("MsgRegisterPQCKey"))) {
+    return { amount: [{ denom: "uqor", amount: "60000" }], gas: "600000" };
+  }
+  if (types.includes("/qorechain.pqc.v1.MsgOpenEVMWindow")) {
+    return { amount: [{ denom: "uqor", amount: "80000" }], gas: "400000" };
+  }
+  return { amount: [{ denom: "uqor", amount: "40000" }], gas: "400000" };
+}
+
+async function fetchAccountSequence(
+  rest: string,
+  address: string,
+): Promise<{ accountNumber: bigint; sequence: bigint }> {
+  const j = await getJson<{
+    account: { account_number: string; sequence: string };
+  }>(`${rest}/cosmos/auth/v1beta1/accounts/${address}`);
+  return {
+    accountNumber: BigInt(j.account.account_number),
+    sequence: BigInt(j.account.sequence),
+  };
+}
+
+async function broadcastAndWaitTx(
+  rest: string,
+  txBytes: Uint8Array,
+): Promise<{
+  code: number;
+  transactionHash: string;
+  height?: number;
+  gasUsed?: bigint;
+  gasWanted?: bigint;
+  rawLog?: string;
+}> {
+  const b64 = Buffer.from(txBytes).toString("base64");
+  const res = await fetch(`${rest}/cosmos/tx/v1beta1/txs`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ tx_bytes: b64, mode: "BROADCAST_MODE_SYNC" }),
+  });
+  const j = (await res.json()) as {
+    tx_response?: { txhash: string; code: number; raw_log?: string };
+  };
+  const txr = j.tx_response;
+  if (!txr?.txhash) throw new Error("broadcast returned no tx hash");
+  const hash = txr.txhash.toUpperCase();
+  if (Number(txr.code) !== 0) {
+    return { code: Number(txr.code), transactionHash: hash, rawLog: txr.raw_log };
+  }
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const r = await fetch(`${rest}/cosmos/tx/v1beta1/txs/${hash}`);
+    if (r.ok) {
+      const jj = (await r.json()) as {
+        tx_response: {
+          code: number;
+          height: string;
+          gas_used: string;
+          gas_wanted: string;
+          raw_log?: string;
+        };
+      };
+      const t = jj.tx_response;
+      return {
+        code: Number(t.code),
+        transactionHash: hash,
+        height: Number(t.height),
+        gasUsed: BigInt(t.gas_used),
+        gasWanted: BigInt(t.gas_wanted),
+        rawLog: t.raw_log,
+      };
+    }
+  }
+  throw new Error(`tx ${hash} not indexed after 60s`);
 }
 
 /** Owner grants the agent ONLY GenericAuthorization(MsgRevoke), expiring.

@@ -27,7 +27,7 @@ import path from "node:path";
 import { fetchEvmWindow } from "@qorechain/sdk";
 import { getAiStats, getJson, listAuthzGrants } from "./indexer.js";
 import { loadConfig } from "./config.js";
-import { describeKey, loadKeyFile, loadOrGenerateKeyFile } from "./keys.js";
+import { describeKey, loadKeyFile, loadOrGenerateKeyFile, loadOrGenerateUnifiedKeyFile } from "./keys.js";
 import { connectKey, grantAgentRevokeOnly, ownerRevokeAgent } from "./signer.js";
 import { anchorDecision } from "./evmAnchor.js";
 import {
@@ -50,7 +50,9 @@ function usage(): void {
   console.log(`clawback — revoke-only watcher agent (qorechain-diana testnet)
 
 Usage:
-  clawback init [--key <path>]             Create the agent key file (chmod 600)
+  clawback init [--key <path>] [--unified] Create the agent key file (chmod 600)
+                                           --unified: coin-60 unified key (key
+                                           address == EVM address, can anchor)
   clawback scan --owner <addr>             One scan pass (decisions printed; revokes only with an agent key)
   clawback watch --owner <addr>            Continuous watch loop
   clawback status [--owner <addr>]         Show grants, recent decisions, resume height
@@ -83,10 +85,13 @@ async function main(): Promise<void> {
 
   if (cmd === "init") {
     const keyPath = arg("--key") ?? cfg.agentKeyPath;
-    const { key, created } = await loadOrGenerateKeyFile(keyPath, "agent");
+    const unified = process.argv.includes("--unified");
+    const { key, created } = unified
+      ? await loadOrGenerateUnifiedKeyFile(keyPath, "agent")
+      : await loadOrGenerateKeyFile(keyPath, "agent");
     console.log(
       created
-        ? `Agent key created at ${keyPath} (chmod 600). Address: ${key.address}`
+        ? `Agent key created at ${keyPath} (chmod 600, ${unified ? "unified coin-60" : "native coin-118"}). Address: ${key.address}`
         : `Agent key already exists at ${keyPath}. Address: ${key.address}`,
     );
     console.log(
