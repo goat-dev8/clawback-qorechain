@@ -6,7 +6,7 @@
 # set via the Render dashboard/API. The launcher (render-start.sh)
 # writes it to /app/data/keys/agent-unified.json at boot with 0600.
 # The watcher never holds owner keys. Decisions are logged locally
-# (ephemeral on Render) and anchored on DecisionLog on chain.
+# and anchored on DecisionLog on chain.
 services:
   - type: worker
     name: clawback-watcher
@@ -14,6 +14,19 @@ services:
     dockerfilePath: ./packages/watcher/Dockerfile
     dockerContext: ./packages/watcher
     plan: starter
+    # Persistent disk (1 Dec 2026, F17 — same failure mode as the
+    # invoice server): the watcher keeps file-backed state under
+    # data/ (CLAWBACK_DATA_DIR, default "data"; Docker WORKDIR /app):
+    # state.json (lastHeight, lastHeartbeatHeight, seenGrants dedupe)
+    # + decisions.jsonl. Without a disk a restart resets lastHeight
+    # to 0 (full re-scan, dedupe lost) and wipes the local decision
+    # log; the on-chain DecisionLog anchors survive, the local state
+    # does not. The agent key (render-start.sh, /app/data/keys/) is
+    # re-written from the secret env var at every boot regardless.
+    disk:
+      name: clawback-watcher-data
+      mountPath: /app/data
+      sizeGB: 1
     envVars:
       - key: CLAWBACK_REST
         value: https://api-testnet.qore.host
