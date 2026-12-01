@@ -9,7 +9,10 @@
  *   clawback grant-agent --owner-key <file> owner grants the agent its revoke authority:
  *                                         BOTH GenericAuthorization(MsgRevoke) and
  *                                         GenericAuthorization(MsgRevokeAllowance), 7 days
- *                                         (--revoke-only / --allowance-only grant one half)
+ *                                         by default (--days <n> for longer, e.g.
+ *                                         --days 45 for ~6 weeks of cover through
+ *                                         judging week; --revoke-only / --allowance-only
+ *                                         grant one half)
  *   clawback pause --owner-key <file>       owner revokes the agent's own grant
  *   clawback e2e                            live end-to-end run on Diana testnet
  *   clawback anchor-test --owner <addr>     live: agent opens its own scoped
@@ -78,8 +81,9 @@ Usage:
   clawback status [--owner <addr>]         Show grants, recent decisions, resume height
   clawback grant-agent --owner-key <file>  Owner grants the agent its revoke authority — BOTH
                                            GenericAuthorization(MsgRevoke) and GenericAuthorization
-                                           (MsgRevokeAllowance) (7 days). --revoke-only /
-                                           --allowance-only grant a single half.
+                                           (MsgRevokeAllowance) (7 days by default;
+                                           --days <n> for longer, e.g. --days 45).
+                                           --revoke-only / --allowance-only grant a single half.
   clawback pause --owner-key <file>        Owner revokes the agent's own grant
   clawback e2e                             Live grant -> detect -> revoke -> verify run on testnet
   clawback anchor-test --owner <addr>      Live: agent opens its own scoped EVM window and anchors
@@ -241,7 +245,18 @@ async function main(): Promise<void> {
   if (cmd === "grant-agent") {
     const ownerKeyPath = arg("--owner-key");
     if (!ownerKeyPath || !owner) {
-      console.error("Usage: clawback grant-agent --owner-key <file> --owner <qor1...> [--revoke-only | --allowance-only]");
+      console.error("Usage: clawback grant-agent --owner-key <file> --owner <qor1...> [--revoke-only | --allowance-only] [--days <n>]");
+      process.exitCode = 2;
+      return;
+    }
+    // Expiry: 7 days by default; --days <n> extends it (e.g. --days 45 for
+    // ~6 weeks of cover through judging week). Funding audit 1 Dec 2026:
+    // the live grants expire 2026-12-07, mid-judging — re-grant with
+    // --days 45 so the watcher cannot lapse during judging (6–15 Dec).
+    const daysRaw = arg("--days");
+    const days = daysRaw === undefined ? 7 : Number(daysRaw);
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      console.error(`Invalid --days ${JSON.stringify(daysRaw)}: expected an integer 1..365.`);
       process.exitCode = 2;
       return;
     }
@@ -256,13 +271,13 @@ async function main(): Promise<void> {
     const conn = await connectKey({ ...cfg, owner }, ownerKey);
     const halves = resolveGrantHalves(process.argv);
     if (halves !== "allowance-only") {
-      const res = await grantAgentRevokeOnly(conn.tx, owner, agentKey.address, 7);
-      console.log(`Owner granted agent ${agentKey.address} GenericAuthorization(MsgRevoke).`);
+      const res = await grantAgentRevokeOnly(conn.tx, owner, agentKey.address, days);
+      console.log(`Owner granted agent ${agentKey.address} GenericAuthorization(MsgRevoke) for ${days} days.`);
       console.log(`Tx: ${res.transactionHash} (height ${res.height})`);
     }
     if (halves !== "revoke-only") {
-      const res = await grantAgentRevokeAllowance(conn.tx, owner, agentKey.address, 7);
-      console.log(`Owner granted agent ${agentKey.address} GenericAuthorization(MsgRevokeAllowance).`);
+      const res = await grantAgentRevokeAllowance(conn.tx, owner, agentKey.address, days);
+      console.log(`Owner granted agent ${agentKey.address} GenericAuthorization(MsgRevokeAllowance) for ${days} days.`);
       console.log(`Tx: ${res.transactionHash} (height ${res.height})`);
     }
     return;
