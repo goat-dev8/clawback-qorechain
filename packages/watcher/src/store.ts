@@ -1,11 +1,39 @@
 /** Local store: resume height, known grants, and the decision log.
- * Plain JSON/JSONL files under the data dir. No secrets are ever stored here. */
+ * Plain JSON/JSONL files under the data dir — OR Postgres when
+ * DATABASE_URL is set (paid Render DB, 1 Dec 2026).
+ *
+ * Postgres holds ONLY the decision log (decisions.jsonl is the only
+ * full local copy of the audit trail; the on-chain DecisionLog anchors
+ * preserve hashes only). state.json stays on disk: it is a resume
+ * cursor fully re-derivable by re-scanning grants from height 0.
+ *
+ * DATABASE_URL set → decisions go to Postgres; unset → the existing
+ * JSONL file, behaviour unchanged. A set-but-unreachable DATABASE_URL
+ * throws loudly instead of silently falling back to disk: a silent
+ * fallback would split the log (disk writes Postgres never sees) and
+ * the revoke-dedupe guard in watch.ts would read a stale log.
+ *
+ * No secrets are ever stored here — never the agent key, never a seed.
+ * Those stay Render secret env vars (CLAWBACK_AGENT_KEY_JSON).
+ *
+ * Disk durability (audit §4 flaw, fixed 1 Dec 2026): state.json is
+ * written via temp file + fsync + rename, so a crash mid-write can
+ * never tear it. A corrupt state.json is quarantined aside
+ * (state.json.corrupt-<timestamp>) and loadState REFUSES to return a
+ * fresh zero state: silently resetting lastHeight to 0 used to trigger
+ * a full re-scan and duplicate revokes. decisions.jsonl loads with
+ * per-line fault tolerance: one torn line is skipped + logged instead
+ * of throwing the whole load (a crash mid-append used to abort the
+ * scan pass's dedupe guard). */
 
-import { createHash } from "node:crypto";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import { appendFile, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import pg from "pg";
 import type { SealedDecision } from "./seal.js";
+
+const { Pool } = pg;
 
 export interface WatcherState {
   lastHeight: number;
@@ -54,6 +82,25 @@ export interface DecisionEntry {
   /** SHA-256 of the canonical JSON of this entry without `hash` itself. */
   hash: string;
 }
+
+/** Keep in sync with scripts/migrate-decisions-to-postgres.mjs. */
+export const DECISIONS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS decisions (
+  id TEXT PRIMARY KEY,
+  ts TIMESTAMPTZ NOT NULL,
+  owner TEXT NOT NULL,
+  grantee TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  msg_type_url TEXT NOT NULL,
+  decision TEXT NOT NULL,
+  rules_hit JSONB NOT NULL,
+  explanation TEXT NOT NULL,
+  tx_hash TEXT,
+  anchor_tx_hash TEXT,
+  grant_expiration TIMESTAMPTZ,
+  sealed JSONB,
+  entry_hash TEXT UNIQUE NOT NULL,
+  raw JSONB NOT NULL
+)`;
 
 export function grantKey(kind: string, grantee: string, msgTypeUrl: string): string {
   return `${kind}:${grantee}:${msgTypeUrl}`;
@@ -109,8 +156,45 @@ export function buildDecisionEntry(
   return { ...withoutHash, id, hash };
 }
 
+function corruptSuffix(): string {
+  return new Date().toISOString().replace(/[:.]/g, "-");
+}
+
+/** Write `content` to `file` atomically: temp file + fsync + rename. */
+async function atomicWriteFile(file: string, content: string, mode: number): Promise<void> {
+  const tmp = `${file}.tmp-${process.pid}-${randomBytes(6).toString("hex")}`;
+  try {
+    await writeFile(tmp, content, { mode });
+    const handle = await open(tmp, "r+");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(tmp, file);
+  } catch (e) {
+    try {
+      await rm(tmp, { force: true });
+    } catch {
+      // best effort cleanup only
+    }
+    throw e;
+  }
+}
+
 export class Store {
-  constructor(private dataDir: string) {}
+  private pool: pg.Pool | null = null;
+  private dbReady: Promise<void> | null = null;
+  private readonly usePg: boolean;
+
+  constructor(private dataDir: string) {
+    this.usePg = Boolean((process.env.DATABASE_URL ?? "").trim());
+  }
+
+  /** "postgres" when DATABASE_URL is set, "disk" otherwise. */
+  get backend(): "postgres" | "disk" {
+    return this.usePg ? "postgres" : "disk";
+  }
 
   get statePath(): string {
     return path.join(this.dataDir, "state.json");
@@ -120,25 +204,140 @@ export class Store {
     return path.join(this.dataDir, "decisions.jsonl");
   }
 
+  /** Lazily create the pool + the decisions table (idempotent). The
+   * first decisions call pays for it; state.json never touches the DB. */
+  private ensureDb(): Promise<void> {
+    if (!this.usePg) return Promise.resolve();
+    if (!this.dbReady) {
+      const databaseUrl = (process.env.DATABASE_URL ?? "").trim();
+      // Render Postgres requires SSL for external connections; its
+      // DATABASE_URL carries ?sslmode=require. Local/test URLs do not.
+      const needsSsl = /[?&]sslmode=require/i.test(databaseUrl);
+      const pool = new Pool({
+        connectionString: databaseUrl,
+        max: 5,
+        ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+      });
+      pool.on("error", (err) => {
+        console.error(
+          `[clawback-store] Postgres pool error: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      });
+      this.pool = pool;
+      this.dbReady = (async () => {
+        try {
+          await pool.query(DECISIONS_TABLE_SQL);
+          console.log("[clawback-store] backend: postgres (DATABASE_URL)");
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          console.error(
+            `[clawback-store] FATAL: DATABASE_URL is set but Postgres is unreachable or the decisions table could not be created: ${message}. ` +
+              `Refusing to fall back to the JSONL file (that would split the decision log and break the revoke-dedupe guard). ` +
+              `Fix DATABASE_URL / the database and restart.`,
+          );
+          await pool.end().catch(() => undefined);
+          this.pool = null;
+          throw e;
+        }
+      })();
+    }
+    return this.dbReady;
+  }
+
+  /** Release resources (ends the Postgres pool; no-op on disk). */
+  async close(): Promise<void> {
+    if (this.pool) {
+      await this.pool.end();
+      this.pool = null;
+      this.dbReady = null;
+    }
+  }
+
   async loadState(): Promise<WatcherState> {
     try {
       const raw = await readFile(this.statePath, "utf8");
-      return JSON.parse(raw) as WatcherState;
-    } catch {
-      return { lastHeight: 0, lastHeartbeatHeight: 0, seenGrants: {}, updatedAt: new Date().toISOString() };
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (e) {
+        return this.quarantineCorruptState(e);
+      }
+      if (
+        parsed === null ||
+        typeof parsed !== "object" ||
+        Array.isArray(parsed) ||
+        typeof (parsed as WatcherState).lastHeight !== "number" ||
+        typeof (parsed as WatcherState).seenGrants !== "object" ||
+        (parsed as WatcherState).seenGrants === null
+      ) {
+        return this.quarantineCorruptState(new Error("state.json has the wrong shape"));
+      }
+      return parsed as WatcherState;
+    } catch (e) {
+      // Missing file = first boot: fresh state. Anything else (e.g. a
+      // quarantine refusal) propagates loudly — never a silent reset.
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+        return { lastHeight: 0, lastHeartbeatHeight: 0, seenGrants: {}, updatedAt: new Date().toISOString() };
+      }
+      throw e;
     }
+  }
+
+  private async quarantineCorruptState(cause: unknown): Promise<never> {
+    const quarantine = `${this.statePath}.corrupt-${corruptSuffix()}`;
+    try {
+      await rename(this.statePath, quarantine);
+    } catch {
+      // If even the quarantine rename fails, still refuse to start empty.
+    }
+    const message = cause instanceof Error ? cause.message : String(cause);
+    console.error(
+      `[clawback-store] FATAL: ${this.statePath} is corrupt (${message}). ` +
+        `Quarantined as ${quarantine}. Refusing to return a fresh zero state — ` +
+        `a silent reset would re-scan from height 0 and re-revoke grants. ` +
+        `Restore the file (or delete the quarantine to re-scan deliberately) and restart.`,
+    );
+    throw new Error(`corrupt watcher state ${this.statePath} quarantined as ${quarantine}: ${message}`);
   }
 
   async saveState(state: WatcherState): Promise<void> {
     await mkdir(this.dataDir, { recursive: true });
-    await writeFile(
+    await atomicWriteFile(
       this.statePath,
       JSON.stringify({ ...state, updatedAt: new Date().toISOString() }, null, 2),
-      { mode: 0o600 },
+      0o600,
     );
   }
 
   async appendDecision(entry: DecisionEntry): Promise<void> {
+    if (this.usePg) {
+      await this.ensureDb();
+      await this.pool!.query(
+        `INSERT INTO decisions
+           (id, ts, owner, grantee, kind, msg_type_url, decision, rules_hit, explanation,
+            tx_hash, anchor_tx_hash, grant_expiration, sealed, entry_hash, raw)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13::jsonb, $14, $15::jsonb)
+         ON CONFLICT (entry_hash) DO NOTHING`,
+        [
+          entry.id,
+          entry.ts,
+          entry.owner,
+          entry.grantee,
+          entry.kind,
+          entry.msgTypeUrl,
+          entry.decision,
+          JSON.stringify(entry.rulesHit),
+          entry.explanation,
+          entry.txHash,
+          entry.anchorTxHash,
+          entry.grantExpiration ?? null,
+          entry.sealed ? JSON.stringify(entry.sealed) : null,
+          entry.hash,
+          JSON.stringify(entry),
+        ],
+      );
+      return;
+    }
     await mkdir(this.dataDir, { recursive: true });
     await appendFile(this.decisionsPath, JSON.stringify(entry) + "\n", { mode: 0o600 });
   }
@@ -153,12 +352,41 @@ export class Store {
   }
 
   async loadDecisions(): Promise<DecisionEntry[]> {
+    if (this.usePg) {
+      await this.ensureDb();
+      const { rows } = await this.pool!.query(
+        "SELECT raw FROM decisions ORDER BY ts ASC, id ASC",
+      );
+      return rows.map((r) => r.raw as DecisionEntry);
+    }
     if (!existsSync(this.decisionsPath)) return [];
     const raw = await readFile(this.decisionsPath, "utf8");
-    return raw
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as DecisionEntry);
+    const entries: DecisionEntry[] = [];
+    const lines = raw.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (!line) continue;
+      try {
+        const parsed: unknown = JSON.parse(line);
+        if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("line is not a JSON object");
+        }
+        const e = parsed as DecisionEntry;
+        if (typeof e.id !== "string" || typeof e.hash !== "string") {
+          throw new Error("line is missing id/hash");
+        }
+        entries.push(e);
+      } catch (err) {
+        // One torn line (crash mid-append) must not throw the whole
+        // load and abort the scan pass's dedupe guard: skip + log.
+        console.error(
+          `[clawback-store] skipping torn decisions.jsonl line ${i + 1}: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
+    }
+    return entries;
   }
 
   /** Verify the hash chain of the decision log (each entry's hash recomputes). */

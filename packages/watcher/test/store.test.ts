@@ -1,10 +1,19 @@
-import { describe, expect, it } from "vitest";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { buildDecisionEntry, hashEntry, Store } from "../src/store.js";
+import { buildDecisionEntry, hashEntry, Store, type WatcherState } from "../src/store.js";
 
 describe("decision log hashing", () => {
+  // Disk/JSONL tests must see DATABASE_URL unset even when the suite
+  // runs with it set (the PG describe below needs it set).
+  const savedDatabaseUrl = process.env.DATABASE_URL;
+  beforeEach(() => {
+    delete process.env.DATABASE_URL;
+  });
+  afterEach(() => {
+    if (savedDatabaseUrl !== undefined) process.env.DATABASE_URL = savedDatabaseUrl;
+  });
   it("hashes deterministically and changes when any field changes", () => {
     const base = {
       owner: "qor1owner",
@@ -123,6 +132,66 @@ describe("decision log hashing", () => {
     expect(failed.id).toBe(fresh.id);
   });
 
+  it("a corrupt state.json is quarantined and loadState refuses a silent reset", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "clawback-state-corrupt-"));
+    try {
+      const store = new Store(dir);
+      await store.saveState({ lastHeight: 10939717, lastHeartbeatHeight: 0, seenGrants: {}, updatedAt: "" });
+      await writeFile(store.statePath, "{ torn json,,,");
+      await expect(new Store(dir).loadState()).rejects.toThrow(/corrupt watcher state/);
+      const files = await readdir(dir);
+      expect(files).not.toContain("state.json");
+      expect(files.filter((f) => f.startsWith("state.json.corrupt-"))).toHaveLength(1);
+      const quarantined = files.find((f) => f.startsWith("state.json.corrupt-"))!;
+      expect(await readFile(path.join(dir, quarantined), "utf8")).toBe("{ torn json,,,");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("saveState is atomic: no temp files left, live file is valid JSON", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "clawback-state-atomic-"));
+    try {
+      const store = new Store(dir);
+      await store.saveState({ lastHeight: 42, lastHeartbeatHeight: 0, seenGrants: {}, updatedAt: "" });
+      const raw = await readFile(store.statePath, "utf8");
+      expect((JSON.parse(raw) as WatcherState).lastHeight).toBe(42);
+      const files = await readdir(dir);
+      expect(files.filter((f) => f.includes(".tmp-"))).toEqual([]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("loadDecisions skips a torn line instead of throwing the whole load", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "clawback-decisions-torn-"));
+    try {
+      const store = new Store(dir);
+      const good = buildDecisionEntry({
+        owner: "qor1owner",
+        grantee: "qor1stranger",
+        kind: "authz",
+        msgTypeUrl: "/cosmos.bank.v1beta1.MsgSend",
+        decision: "revoke",
+        rulesHit: ["R-UNKNOWN"],
+        explanation: "Unknown grantee.",
+        llmText: null,
+        llmPrompt: null,
+        aiFlagged: false,
+        txHash: null,
+        ts: "2026-11-29T02:00:00.000Z",
+      });
+      await store.appendDecision(good);
+      // Simulate a crash mid-append: a torn partial line at the end.
+      await appendFile(store.decisionsPath, `{"id":"dec-torn","hash":"abc`);
+      const loaded = await store.loadDecisions();
+      expect(loaded).toHaveLength(1);
+      expect(loaded[0].id).toBe(good.id);
+      expect(Store.verifyDecisions(loaded).ok).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
   it("hashEntry is key-order independent (canonical JSON)", () => {
     const x = hashEntry({
       owner: "a",
@@ -153,5 +222,53 @@ describe("decision log hashing", () => {
       owner: "a",
     });
     expect(x).toBe(y);
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL)("decision store (postgres)", () => {
+  it("round-trips append/load across two Store instances; re-append is a no-op", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "clawback-store-pg-"));
+    const dir2 = await mkdtemp(path.join(tmpdir(), "clawback-store-pg2-"));
+    try {
+      const s1 = new Store(dir);
+      expect(s1.backend).toBe("postgres");
+      const entry = buildDecisionEntry({
+        owner: "qor1owner",
+        grantee: `qor1pgtest${Math.floor(Math.random() * 0xffffffff).toString(16)}`,
+        kind: "authz",
+        msgTypeUrl: "/cosmos.bank.v1beta1.MsgSend",
+        decision: "revoke",
+        rulesHit: ["R-UNKNOWN"],
+        explanation: "Postgres round-trip test.",
+        llmText: null,
+        llmPrompt: null,
+        aiFlagged: false,
+        txHash: "ABCDEF",
+        ts: "2026-12-01T23:00:00.000Z",
+      });
+      await s1.appendDecision(entry);
+      const before = (await s1.loadDecisions()).length;
+      expect(before).toBeGreaterThanOrEqual(1);
+      await s1.close();
+
+      // A new instance with a DIFFERENT empty data dir = a restart: the
+      // decision must still be there, and only from Postgres.
+      const s2 = new Store(dir2);
+      expect(s2.backend).toBe("postgres");
+      const loaded = await s2.loadDecisions();
+      const found = loaded.find((e) => e.id === entry.id);
+      expect(found).toBeDefined();
+      expect(found?.hash).toBe(entry.hash);
+      expect(found?.explanation).toBe(entry.explanation);
+      expect(found?.txHash).toBe("ABCDEF");
+      expect(Store.verifyDecisions(loaded).ok).toBe(true);
+      // Re-appending the identical entry is a no-op (ON CONFLICT hash).
+      await s2.appendDecision(entry);
+      expect((await s2.loadDecisions()).length).toBe(loaded.length);
+      await s2.close();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+      await rm(dir2, { recursive: true, force: true });
+    }
   });
 });
