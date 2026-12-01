@@ -739,7 +739,25 @@ deployer** (0.06 + 0.06 fee). Operational note: QoreX approve is
 TWO-TAP — "Approve" becomes "Tap again to approve"; a single-click
 auto-approver leaves the request pending (first attempt stalled
 ~2 min, second grant refused while the first was pending — no funds
-lost, no tx submitted). The old agent `qor12gcm3…` still holds NO
+lost, no tx submitted).
+
+**UPDATE — 45-day re-grant LANDED (1 Dec 2026 ~22:05 EET, funding audit).**
+Same QoreX page, now with `expiryInDays(45)` (worker-F commit f8479ba).
+Both txs code 0, `shield=shielded`, fee 60,000 uqor each (0.12 QOR total;
+deployer 4,208,841,742 → 4,208,721,742 uqor). Cosmos authz keys grants by
+(granter, grantee, msg), so these two REPLACED the 30 Nov grants — the
+deployer grants list now holds exactly these two to `qor10f54…`, both
+expiring **2027-01-15T20:04:53.442Z** (verified live via REST, not just the
+page). No second re-grant needed; coverage runs through judging week
+(6–15 Dec) and beyond. Execution notes: run 1 aborted — QoreX's active
+account was "Ethereum account 2" (qor14jsk…), not the deployer; run 2
+failed — QoreX was on mainnet (qorechain-vladi), switched to Diana via
+Developer mode → "Switch to testnet (diana)"; run 3 landed both grants.
+
+| Grant | Tx hash | Code | Height | Expiry |
+|---|---|---|---|---|
+| `GenericAuthorization(MsgRevoke)` → `qor10f54…` | `FAED6C623B0B4AC138F11CA66874056F77ABE74636F59ACF8DCE3FEA52528C89` | 0 | 11106072 | 2027-01-15T20:04:53.442Z |
+| `GenericAuthorization(MsgRevokeAllowance)` → `qor10f54…` | `AF774E263928C3BDD8A8AF681B0886EC647FC238EA2B088B3FD67CDE6424C822` | 0 | 11106078 | 2027-01-15T20:04:53.442Z | The old agent `qor12gcm3…` still holds NO
 grants from the deployer (0 in the list — see below); its authority
 now lives only with the test owners from §8/§8b/§12.
 
