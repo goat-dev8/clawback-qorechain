@@ -67,7 +67,7 @@ so the two schedules will each anchor until a hosted restart unifies them.
 ## 3. Public Attack Lab — design
 
 Route **`/lab`** (lazy chunk `AttackLab-*.js`), live site
-`https://clawback-v4.vercel.app/lab` once the current deploy lands
+`https://clawback-qorechain.vercel.app/lab` once the current deploy lands
 (the deployed bundles as of 30 Nov 2026 08:10 UTC do not contain the route
 yet; the build does — `dist/assets/index-*.js` contains `/lab` and
 `AttackLab`).
