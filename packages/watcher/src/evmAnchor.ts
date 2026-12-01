@@ -62,10 +62,10 @@ import { privateKeyToAccount } from "viem/accounts";
 import {
   fetchEvmWindow,
   openEvmWindowMsg,
-  pqcSign,
   qorToEvm,
   type EvmWindow,
 } from "@qorechain/sdk";
+import { pqSign } from "@qorechain/qoresign";
 import type { WatcherConfig } from "./config.js";
 import { EVM_CHAIN_ID } from "./config.js";
 import type { AgentConnection } from "./signer.js";
@@ -151,7 +151,7 @@ export function signDecision(
     decision,
     nonce,
   );
-  const sig = pqcSign(pqcSecretKey, signed);
+  const sig = pqSign(pqcSecretKey, signed);
   if (sig.length !== 4627) {
     throw new Error(`unexpected ML-DSA-87 signature length ${sig.length} (expected 4627)`);
   }

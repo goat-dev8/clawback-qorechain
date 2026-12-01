@@ -239,7 +239,7 @@
         }
       ],
       "scope": "required",
-      "description": "ML-DSA-87 implementation behind @qorechain/sdk (transitive dependency of the SDK)."
+      "description": "ML-DSA-87 implementation behind @qorechain/sdk; also a direct devDependency of @clawback/watcher (0.2.3) — the Foundry test helper packages/watcher/test/helpers/pqc.mjs signs with it."
     },
     {
       "type": "library",
@@ -268,8 +268,8 @@
           "content": "3c5e31db41b7975f90ca6efad963aea06bffd2337e04c7aa20f5b06481a5c45d0e32e94e2155f6b3bcb305a4e3ac02548a5a94c0929436d0ef2e73c43c9143f2"
         }
       ],
-      "scope": "optional",
-      "description": "Declared direct dependency of @clawback/watcher, but NO source file imports it (verified 30 Nov 2026) — the ML-DSA-87 path goes through @qorechain/sdk/@qorechain/pqc. Listed for completeness; a candidate for removal."
+      "scope": "required",
+      "description": "ML-DSA-87 signing for anchored decisions: packages/watcher/src/evmAnchor.ts signDecision() signs PREFIX + canonical with pqSign (verified 1 Dec 2026 — same deterministic FIPS-204 signatures as the SDK's pqcSign)."
     },
     {
       "type": "library",

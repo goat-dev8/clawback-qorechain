@@ -53,11 +53,8 @@ generator stays offline and deterministic on purpose.
   mechanism end to end; the confidentiality gain lands when the
   recipient flips to the granter (`CLAWBACK_SEAL_RECIPIENT`, no code
   change). Full reasoning: `docs/KEM_HEARTBEAT_ATTACK_LAB.md` §1.
-- **`@qorechain/qoresign` is declared but unimported.** It is a direct
-  dependency of `@clawback/watcher` (0.1.0 in the lockfile), but no
-  source file imports it — the ML-DSA-87 path goes through
-  `@qorechain/sdk` → `@qorechain/pqc` 0.2.3. It is listed in the CBOM
-  as `optional` with this note, and is a candidate for removal.
+- **`@qorechain/qoresign` is imported by the watcher.** `packages/watcher/src/evmAnchor.ts` `signDecision()` signs every anchored decision with `pqSign` from `@qorechain/qoresign` 0.2.0 (since 1 Dec 2026; previously the ML-DSA-87 path went through `@qorechain/sdk` → `@qorechain/pqc` 0.2.3 — same deterministic FIPS-204 signatures, verified by the existing `evmAnchor.test.ts` cross-check which verifies with the SDK's `pqcVerify`). It is listed in the CBOM as `required`.
+- **`@qorechain/pqc` is a direct devDependency of the watcher** (0.2.3, since 1 Dec 2026): the Foundry test helper `packages/watcher/test/helpers/pqc.mjs` imports it to sign test vectors. Test-only use — it is not on the production path.
 - **Version skew is recorded, not hidden.** `@noble/curves` /
   `@noble/hashes` / `@scure/bip39` resolve to different versions in
   different packages (watcher 1.9.7/1.8.0/1.6.0 vs web + MCP server
