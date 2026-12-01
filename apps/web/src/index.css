@@ -65,7 +65,12 @@ body {
 .cb-mono {
   font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
   overflow-wrap: anywhere;
-  word-break: break-all;
+  /* word-break: normal (NOT break-all): break-all splits tokens mid-word
+     ("v1beta1" as "v1beta 1") — see the sections.tsx flow-code override
+     for the same bug ("no limi / t"). overflow-wrap: anywhere still wraps
+     long unbroken strings (addresses, hashes) when they overflow, but
+     prefers soft breaks after "/" or "." first. */
+  word-break: normal;
 }
 
 /* ---- Tags ---- */

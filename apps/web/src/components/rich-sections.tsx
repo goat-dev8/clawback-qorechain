@@ -54,7 +54,7 @@ const SCOPE_ROWS: {
   {
     permission: 'Feegrant allowance (MsgRevokeAllowance via MsgExec)',
     can: true,
-    note: 'Probe D passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…), and since W-1 (29 Nov 2026 evening) the watcher revokes feegrant allowances that break the rules — proven live (C184A33E… height 10986637, code 0; post-revoke spend refused code 38). The install grants MsgRevoke only; the live agent also holds a MsgRevokeAllowance grant from the live-unblock owner (expires 2026-12-06T16:05:32Z), which the watcher uses for rule-breaking allowances — see the dashboard install card.',
+    note: 'Probe D passed 29 Nov 2026 (grant 084B728B… / revoke A65CFF0A…), and since W-1 (29 Nov 2026 evening) the watcher revokes feegrant allowances that break the rules — proven live (C184A33E… height 10986637, code 0; post-revoke spend refused code 38). The install grants MsgRevoke only; the live agent also holds a MsgRevokeAllowance grant from the deployer (expires 2026-12-07T06:49:08Z), which the watcher uses for rule-breaking allowances — see the dashboard install card.',
     evidence: (
       <>
         P0.2 · <TxLink hash="DACEE91BE147BB210CD15AA41977817068CAA18C69314EFF8F74C471172DAEC4" /> · code 0 · height 10941007 · allowance gone — the earlier agent-side proof; the watcher revokes feegrants live since W-1 (<TxLink hash="C184A33EA70867B828DCD3856261FF56D6EF2D74AF25E8F92599F06DF24130CB" label="C184A33E…" /> · code 0 · height 10986637)
@@ -458,8 +458,11 @@ export function RunItYourself() {
       </ol>
       <p className="mt-8 max-w-[720px] text-[14px] leading-relaxed text-inksoft">
         Keys live in local files (<span className="cb-mono">data/keys/*.json</span>, chmod 600).
-        Never printed, never committed, never sent anywhere. The demo watcher on Render is
-        read-only unless an operator deliberately provisions an agent key on it.
+        Never printed, never committed, never sent anywhere. The demo watcher on Render runs
+        with the production agent key provisioned: it watches the deployer and discovers every
+        owner who installs the agent (owner discovery — it reads the grants to the agent each
+        pass). To watch an address that never installed the agent, run your own copy (step 3
+        above) with your own agent key.
       </p>
     </section>
   );

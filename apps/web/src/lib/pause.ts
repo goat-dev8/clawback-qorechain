@@ -23,7 +23,7 @@ import { DIANA_CHAIN_ID, type QorexNative } from './wallet';
 
 export const MSG_REVOKE_TYPE_URL = '/cosmos.authz.v1beta1.MsgRevoke';
 
-export type PauseFailureKind = 'no-wallet' | 'not-supported' | 'rejected' | 'failed';
+export type PauseFailureKind = 'no-wallet' | 'not-supported' | 'rejected' | 'failed' | 'timeout';
 
 export class PauseError extends Error {
   kind: PauseFailureKind;

@@ -4,10 +4,13 @@
  * The install grants the agent exactly one authorization:
  * GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke), expiring in
  * 7 days. The agent can then only revoke, never spend. The live agent
- * also holds a MsgRevokeAllowance grant from the live-unblock owner,
- * granted by the owner directly OUTSIDE this flow — the watcher never
- * uses it; see agent.ts and the dashboard install card, which
- * discloses both grants. The grant is
+ * also holds a MsgRevokeAllowance grant from the deployer owner,
+ * granted by the owner directly OUTSIDE this flow — the watcher uses
+ * it to revoke feegrant allowances that break the rules (watch.ts;
+ * mechanism proven live 29 Nov 2026 by the previous agent, C184A33E…
+ * height 10986637; the current agent holds the identical authority
+ * from the deployer). See agent.ts and the dashboard install card,
+ * which discloses both grants. The grant is
  * signed in QoreX (signAndBroadcast) — this page only builds the
  * message bytes and hands them to the wallet, exactly like the pause.
  *
@@ -60,7 +63,7 @@ export const MSG_GRANT_TYPE_URL = '/cosmos.authz.v1beta1.MsgGrant';
 export const GENERIC_AUTHORIZATION_TYPE_URL = '/cosmos.authz.v1beta1.GenericAuthorization';
 export const SEND_AUTHORIZATION_TYPE_URL = '/cosmos.bank.v1beta1.SendAuthorization';
 
-export type InstallFailureKind = 'no-wallet' | 'not-supported' | 'rejected' | 'failed';
+export type InstallFailureKind = 'no-wallet' | 'not-supported' | 'rejected' | 'failed' | 'timeout';
 
 export class InstallError extends Error {
   kind: InstallFailureKind;

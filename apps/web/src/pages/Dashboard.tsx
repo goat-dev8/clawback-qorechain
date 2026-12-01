@@ -186,12 +186,17 @@ export default function Dashboard() {
   const [pauseBusy, setPauseBusy] = useState(false);
   // Install ("Protect me") — Pattern B, verified live 29 Nov 2026 (probe C passed:
   // QoreX MsgGrant from the page, grant on chain; the CURRENT agent's live grant
-  // from the live-unblock owner expires 2026-12-06T16:05:28Z — see
-  // AGENT_GRANT_EXPIRY in lib/agent.ts. The old 2026-12-06T09:21:16.476Z
-  // expiry belonged to the superseded agent, whose key was lost.)
+  // from the deployer expires 2026-12-07T06:49:08Z — see
+  // AGENT_GRANT_EXPIRY in lib/agent.ts. The old 2026-12-06T16:05:28Z expiry
+  // belonged to the retired agent's grant from the live-unblock owner.)
   const [installAgent, setInstallAgent] = useState(AGENT_ADDRESS);
   const [installed, setInstalled] = useState(false);
   const [installTx, setInstallTx] = useState<string | null>(null);
+  // F13 (1 Dec 2026): the wallet sometimes broadcasts and never answers
+  // — when the grant is then verified live on chain but no tx hash was
+  // reported, this flag renders the no-hash variant of the install-done
+  // line instead of leaving the user with no result.
+  const [installTxUnknown, setInstallTxUnknown] = useState(false);
   const [installShield, setInstallShield] = useState<string | undefined>(undefined);
   const [installVerified, setInstallVerified] = useState<boolean | null>(null);
   const [installExpiry, setInstallExpiry] = useState<string | undefined>(undefined);
@@ -200,8 +205,8 @@ export default function Dashboard() {
   // Proof-owner grants, re-read live on every visit (D4): the install
   // card used to show hardcoded expiries labelled "read live" that
   // went stale when a newer install superseded them. Now the card
-  // reads the live-unblock owner's grants itself; the recorded
-  // 29 Nov 2026 values (lib/agent.ts) are shown only when the live
+  // reads the deployer's grants itself; the recorded
+  // 30 Nov 2026 values (lib/agent.ts) are shown only when the live
   // read fails, labelled as recorded.
   const [proofGrants, setProofGrants] = useState<{ revoke?: string; allowance?: string; fetchedAt: number | null } | null>(null);
   useEffect(() => {
@@ -358,6 +363,11 @@ export default function Dashboard() {
     // Best-effort: is the agent already installed for this owner?
     try {
       const v = await verifyAgentGrantLive(nativeAddress, installAgent);
+      // F11 (1 Dec 2026): the provider can report a different account
+      // mid-flow. Never let a stale read for another address overwrite
+      // this owner's install state — only apply when the wallet still
+      // shows the address this load was for.
+      if (walletRef.current?.connection?.nativeAddress !== nativeAddress) return;
       setInstalled(v.installed);
       setInstallExpiry(v.expiration);
       if (v.installed) setInstallVerified(true);
@@ -369,6 +379,27 @@ export default function Dashboard() {
   const loadIdentityGrants = async (nativeAddress: string) => {
     await loadGrantsInto(nativeAddress, setIdentityGrants);
   };
+
+  // F11 (1 Dec 2026): never silently switch the connected account while
+  // an install/lab/pause flow is in flight — the provider can report a
+  // different account after an approve popup closes, and the page then
+  // verifies the wrong owner's grants. The focus-refresh below reads
+  // this ref (updated every render).
+  const flowBusyRef = useRef(false);
+  flowBusyRef.current = installBusy || labBusy || pauseBusy;
+
+  // F13 (1 Dec 2026): QoreX sometimes broadcasts and never answers —
+  // the pause tx landed on chain while the page waited forever. Race
+  // every wallet call against 45s; on timeout the caller re-checks the
+  // chain instead of leaving the user with no result.
+  const WALLET_TIMEOUT_MS = 45_000;
+  const raceWallet = <T,>(p: Promise<T>, makeTimeoutError: () => Error): Promise<T> =>
+    Promise.race([
+      p,
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(makeTimeoutError()), WALLET_TIMEOUT_MS);
+      }),
+    ]);
 
   // Silent auto-reconnect on arrival: resumes a previous QoreX
   // connection without a prompt (eth_accounts only). Never throws.
@@ -390,6 +421,8 @@ export default function Dashboard() {
   // visible — the owner may have switched accounts in QoreX.
   useEffect(() => {
     const refresh = async () => {
+      // F11: never switch accounts mid-flow (see flowBusyRef above).
+      if (flowBusyRef.current) return;
       const current = walletRef.current;
       if (current.state !== 'connected' || !current.connection) return;
       const addr = await refreshNativeAddress(window as unknown as QorexWindow);
@@ -452,7 +485,10 @@ export default function Dashboard() {
     setPauseError(null);
     try {
       const native = getNativeLane(window as unknown as QorexWindow);
-      const res = await requestPauseInQorex(native, owner, agent);
+      const res = await raceWallet(
+        requestPauseInQorex(native, owner, agent),
+        () => new PauseError('timeout', 'QoreX did not answer in 45 seconds.'),
+      );
       setPauseTx(res.txHash);
       try {
         const live = await fetchGrants(owner);
@@ -463,10 +499,44 @@ export default function Dashboard() {
       }
       setPaused(true);
       setPauseOpen(false);
+      // The grant is gone: clear the install card's "verified live"
+      // line (F13) — it was gated on installTx alone and stayed after
+      // a pause, claiming a grant that no longer exists.
+      setInstalled(false);
+      setInstallTx(null);
+      setInstallVerified(null);
+      setInstallExpiry(undefined);
+      setInstallTxUnknown(false);
     } catch (e) {
-      setPauseError(
-        e instanceof PauseError ? e.message : e instanceof Error ? e.message : 'Pausing failed.',
-      );
+      if (e instanceof PauseError && e.kind === 'timeout') {
+        // F13 (1 Dec 2026): QoreX sometimes broadcasts and never
+        // answers — the pause tx landed on chain while the page waited
+        // forever. Re-check the chain instead of leaving no result.
+        try {
+          const live = await fetchGrants(owner);
+          const stillThere = live.some((g) => g.grantee === agent && g.msgTypeUrl === '/cosmos.authz.v1beta1.MsgRevoke');
+          if (!stillThere) {
+            setPauseVerified(true);
+            setPaused(true);
+            setPauseOpen(false);
+            setInstalled(false);
+            setInstallTx(null);
+            setInstallVerified(null);
+            setInstallExpiry(undefined);
+            setInstallTxUnknown(false);
+            return;
+          }
+        } catch {
+          // Fall through to the timeout message below.
+        }
+        setPauseError(
+          'QoreX did not answer in 45 seconds and the agent grant is still live — open the QoreX popup, make sure it is unlocked, then try again.',
+        );
+      } else {
+        setPauseError(
+          e instanceof PauseError ? e.message : e instanceof Error ? e.message : 'Pausing failed.',
+        );
+      }
     } finally {
       setPauseBusy(false);
     }
@@ -477,8 +547,9 @@ export default function Dashboard() {
    * live that the grant is on chain. VERIFIED LIVE 29 Nov 2026 (probe C
    * passed): MsgGrant from a page via QoreX was signed in the browser
    * and the grant read back on chain — the current agent's live grant
-   * expires 2026-12-06T16:05:28Z (AGENT_GRANT_EXPIRY) — so a refusal
-   * is a human message and the dashboard keeps working. */
+   * expires 2026-12-07T06:49:08Z (AGENT_GRANT_EXPIRY, from the
+   * deployer) — so a refusal is a human message and the dashboard keeps
+   * working. */
   const runInstall = async () => {
     const owner = wallet.connection?.nativeAddress;
     const agent = installAgent.trim();
@@ -492,13 +563,27 @@ export default function Dashboard() {
     }
     setInstallBusy(true);
     setInstallError(null);
+    setInstallTxUnknown(false);
     try {
       const native = getNativeLane(window as unknown as QorexWindow);
-      const res = await requestInstallInQorex(native, owner, agent);
+      const res = await raceWallet(
+        requestInstallInQorex(native, owner, agent),
+        () => new InstallError('timeout', 'QoreX did not answer in 45 seconds.'),
+      );
       setInstallTx(res.txHash);
       setInstallShield(res.shield);
       try {
         const v = await verifyAgentGrantLive(owner, agent);
+        // F11 backstop: if the wallet switched accounts mid-install,
+        // do not show this owner's verification under the new account.
+        const currentAddr = await refreshNativeAddress(window as unknown as QorexWindow);
+        if (currentAddr && currentAddr !== owner) {
+          setInstallError(
+            `The wallet switched accounts during the install (now showing ${currentAddr.slice(0, 9)}…). The grant was signed by ${owner.slice(0, 9)}… — reconnect as that account to see it verified.`,
+          );
+          setInstallVerified(null);
+          return;
+        }
         setInstallVerified(v.installed);
         setInstallExpiry(v.expiration);
         setInstalled(v.installed);
@@ -506,9 +591,29 @@ export default function Dashboard() {
         setInstallVerified(null);
       }
     } catch (e) {
-      setInstallError(
-        e instanceof InstallError ? e.message : e instanceof Error ? e.message : 'Installing failed.',
-      );
+      if (e instanceof InstallError && e.kind === 'timeout') {
+        // F13: QoreX may have broadcast and never answered — the grant
+        // can still be on chain. Verify live instead of leaving no result.
+        try {
+          const v = await verifyAgentGrantLive(owner, agent);
+          if (v.installed) {
+            setInstallVerified(true);
+            setInstallExpiry(v.expiration);
+            setInstalled(true);
+            setInstallTxUnknown(true);
+            return;
+          }
+        } catch {
+          // Fall through to the timeout message below.
+        }
+        setInstallError(
+          'QoreX did not answer in 45 seconds and no grant for this address is on chain yet — open the QoreX popup, make sure it is unlocked, then try again.',
+        );
+      } else {
+        setInstallError(
+          e instanceof InstallError ? e.message : e instanceof Error ? e.message : 'Installing failed.',
+        );
+      }
     } finally {
       setInstallBusy(false);
     }
@@ -800,12 +905,15 @@ export default function Dashboard() {
 
   /** The agent status this page can honestly claim. It NEVER shows a
    * green "Watching" dot to a visitor with no watcher: this page
-   * cannot see whether a watcher process is running for anyone, and
-   * the demo watcher watches no owner by default. The only live fact
-   * it can check is whether the agent's grant is on chain for the
-   * connected address — "Installed" means exactly that, and says the
-   * watcher is not confirmed. No state here ever renders a green dot:
-   * "watching" is not verifiable from this page. */
+   * cannot see whether a watcher process is running for anyone — the
+   * demo watcher does discover every owner who installs the agent
+   * (indexer.ts discoverOwners: the install grant IS the registration),
+   * but this page still cannot confirm a watcher process is actually
+   * running right now. The only live fact it can check is whether the
+   * agent's grant is on chain for the connected address — "Installed"
+   * means exactly that, and says the watcher is not confirmed. No state
+   * here ever renders a green dot: "watching" is not verifiable from
+   * this page. */
   const agentStatus: { label: string; dot: string } = paused
     ? { label: 'Paused', dot: 'bg-claw' }
     : wallet.state !== 'connected'
@@ -1083,9 +1191,9 @@ export default function Dashboard() {
               <div className="text-[14px]">
                 <FactRow label="Status" value="Verified 29 Nov 2026 — the install works from this page" status={<StatusChip tone="live">LIVE</StatusChip>} />
                 <FactRow label="Install grants" value="GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)" mono detail="The install grants MsgRevoke only — never MsgRevokeAllowance." />
-                <FactRow label="Granted by" value={AGENT_GRANT_GRANTER} mono detail="Live-unblock owner — the expiries below are re-read live from the chain on this visit when the API answers." />
+                <FactRow label="Granted by" value={AGENT_GRANT_GRANTER} mono detail="Deployer owner — the expiries below are re-read live from the chain on this visit when the API answers." />
                 <FactRow label="Expires" value={liveRevokeExpiry} mono detail={proofLiveNote} />
-                <FactRow label="Second grant held" value="GenericAuthorization(/cosmos.feegrant.v1beta1.MsgRevokeAllowance)" mono detail={`Also from the live-unblock owner — granted separately, not by the install flow — expiring ${liveAllowanceExpiry}. The watcher uses it to revoke feegrant allowances that break the rules — proven live 29 Nov 2026 (C184A33E… height 10986637, code 0). ${proofLiveNote}`} />
+                <FactRow label="Second grant held" value="GenericAuthorization(/cosmos.feegrant.v1beta1.MsgRevokeAllowance)" mono detail={`Also from the deployer — granted separately, not by the install flow — expiring ${liveAllowanceExpiry}. The watcher uses it to revoke feegrant allowances that break the rules — the mechanism was proven live 29 Nov 2026 by the previous agent (C184A33E… height 10986637, code 0); the current agent holds the identical authority from the deployer. ${proofLiveNote}`} />
                 <FactRow label="Check" value="A fresh install is verified the same way right after you sign it. If QoreX refuses, nothing changes." />
               </div>
             </Card>
@@ -1094,6 +1202,8 @@ export default function Dashboard() {
               <FactRow label="Agent cannot" value="Spend (the agent can never spend), move tokens, grant anything, or close EVM windows" />
               <FactRow label="QoreX refuses" value="A MsgGrant of MsgGrant or MsgExec from any website — such a grant would let the grantee act as your account, so this page never asks for one" />
               <FactRow label="Expiry" value={`${INSTALL_EXPIRY_DAYS} days — then the agent stops until you grant it again`} />
+              <FactRow label="Who watches you" value="The hosted watcher discovers every owner who installs the agent — the install grant is the registration (it reads the grants to the agent each pass). Verified live 1 Dec 2026: a fresh owner's lab grant was revoked 19 seconds after creation (C239D373… height 11101235). You don't need to run your own watcher to be watched; run one only if you want your own copy." />
+              <FactRow label="First install cost" value="The grant fee is 0.06 QOR. A brand-new account also registers its post-quantum key the first time it sends anything (~0.09 QOR one-time) — so a first install costs ~0.15 QOR in total." />
               <FactRow
                 label="Proof the agent works"
                 value={<>Live-unblock run 1, 29 Nov 2026 — the watcher revoked a real 10-QOR grant: <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX.slice(0, 8)}…</a> · code 0 · height {AGENT_PROOF_HEIGHT}; run 2: <a className="cb-mono text-claw underline" href={EXPLORER_TX(AGENT_PROOF_TX_2)} target="_blank" rel="noreferrer">{AGENT_PROOF_TX_2.slice(0, 8)}…</a> · code 0 · height {AGENT_PROOF_HEIGHT_2}</>}
@@ -1157,7 +1267,12 @@ export default function Dashboard() {
                 {installVerified === false && ' The grant does not show in the live list yet — re-check in a block or two.'}
               </p>
             )}
-            {installed && !installTx && (
+            {!installTx && installTxUnknown && installVerified === true && (
+              <p className="mt-4 rounded-[12px] border border-kept bg-[#e7f2ea] p-4 text-[15px]" role="status" data-testid="install-done-no-tx">
+                Verified live: the agent’s grant is in your grants list{installExpiry ? `, expiring ${installExpiry}` : ''}. The wallet did not report the transaction hash — the grant itself is confirmed on chain.
+              </p>
+            )}
+            {installed && !installTx && !installTxUnknown && (
               <p className="mt-4 rounded-[12px] border border-kept bg-[#e7f2ea] p-4 text-[15px]" role="status" data-testid="install-already">
                 The agent is already installed for this address — its MsgRevoke grant is live
                 {installExpiry ? `, expiring ${installExpiry}` : ''}. Press Protect me again to renew it for another {INSTALL_EXPIRY_DAYS} days.
@@ -1191,7 +1306,7 @@ export default function Dashboard() {
             <p className="mt-3 text-[13px] text-inksoft">
               Uninstall is the same owner-signed flow as Pause: it revokes the agent’s own grant
               in QoreX. No feegrant is granted here — the install grants MsgRevoke only. Feegrant
-              revokes need a separate MsgRevokeAllowance grant (the live-unblock owner granted
+              revokes need a separate MsgRevokeAllowance grant (the deployer granted
               one separately; the watcher revoked a stranger’s 10-QOR allowance live 29 Nov 2026,
               C184A33E… height 10986637, code 0).
             </p>
@@ -1375,7 +1490,7 @@ export default function Dashboard() {
           <div className="mt-3 text-[15px]">
             <FactRow label="Grantee" value={<>TEAM stranger — <span className="cb-mono break-all">{LAB_STRANGER_ADDRESS}</span></>} />
             <FactRow label="Grant" value={`SendAuthorization, capped at ${formatUqor(LAB_GRANT_LIMIT_UQOR)}`} />
-            <FactRow label="Watcher" value={<>Run <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the agent key (see the lab runbook in the repo, docs/LAB.md). The demo watcher watches no owner by default, so a lab grant from this page waits for a watcher — the two recorded runs in the card above are the proof the loop works end to end.</>} />
+            <FactRow label="Watcher" value={<>The hosted watcher discovers every owner who installs the agent — the install grant IS the registration (it reads the grants to the agent each pass) — so a lab grant from this page is watched with no other step. Run <span className="cb-mono">clawback watch --owner &lt;your address&gt;</span> with the agent key only if you want your own watcher copy (see the lab runbook in the repo, docs/LAB.md). The two recorded runs in the card above are the proof the loop works end to end.</>} />
             <FactRow label="Wait" value="Up to 2 minutes. If nothing revokes the grant, it says so and the grant stays live — remove it yourself from QoreX (MsgRevoke)." />
           </div>
           <ol className="mt-4 space-y-3">

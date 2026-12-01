@@ -114,19 +114,20 @@ export const PROBE_D_REVOKE_TX = 'A65CFF0AD6F2483370663C98DE1D3F0A54C7E4EE0B1DBF
 export const PROBE_D_REVOKE_HEIGHT = 10957486;
 
 /**
- * The current agent's live grants from the live-unblock owner, read
- * live from /cosmos/authz/v1beta1/grants/granter/<owner> 29 Nov 2026
- * (~18:10 UTC) — re-verified live 29 Nov 2026 ~20:40 UTC (same two
- * grants, same expiries). These constants are the RECORDED fallback:
- * the dashboard re-reads the live grants on every visit and shows
- * the live values when the chain API answers (D4). The old
- * 2026-12-06T09:21:16.476Z / 2026-12-06T03:03:36Z expiries belonged
- * to the SUPERSEDED agent qor1rs0tn0… (grants from qor1h8zf7…), whose
- * key was lost; they must never be cited as this agent's proof again.
+ * The current agent's live grants from the DEPLOYER owner, read live
+ * from /cosmos/authz/v1beta1/grants/granter/qor1h8zf7… 30 Nov 2026
+ * (re-granted in the rotation, commit 0834262; both expire
+ * 2026-12-07T06:49:08Z — verified live 1 Dec 2026). These constants are
+ * the RECORDED fallback: the dashboard re-reads the live grants on
+ * every visit and shows the live values when the chain API answers
+ * (D4). The old 2026-12-06T16:05:28Z / 2026-12-06T16:05:32Z expiries
+ * belonged to the RETIRED agent qor12gcm3… (grants from the
+ * live-unblock owner qor1xcex7…); they must never be cited as this
+ * agent's proof again.
  */
-export const AGENT_GRANT_GRANTER = 'qor1xcex7lr7vmcretdvyh588009qmlqer7shdydfp';
-export const AGENT_GRANT_EXPIRY = '2026-12-06T16:05:28Z';
-export const AGENT_ALLOWANCE_GRANT_EXPIRY = '2026-12-06T16:05:32Z';
+export const AGENT_GRANT_GRANTER = 'qor1h8zf7qhme7k58y9z2h6kgaqsut3c6r2ge3svdz';
+export const AGENT_GRANT_EXPIRY = '2026-12-07T06:49:08Z';
+export const AGENT_ALLOWANCE_GRANT_EXPIRY = '2026-12-07T06:49:08Z';
 
 /**
  * The live lab's stranger: a TEAM-held throwaway address (NOT the
