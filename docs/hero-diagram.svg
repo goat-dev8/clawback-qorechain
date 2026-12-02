@@ -51,6 +51,6 @@
     <text x="1115" y="282" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#5c5546">4 · On chain</text>
   </g>
 
-  <text x="600" y="360" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#16130f">The agent holds exactly one authorization: <tspan font-family="ui-monospace, monospace" font-size="13">GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)</tspan> — it cannot send, cannot grant, cannot steal.</text>
+  <text x="600" y="360" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#16130f">The agent holds exactly two authorizations: <tspan font-family="ui-monospace, monospace" font-size="13">GenericAuthorization(MsgRevoke) + (MsgRevokeAllowance)</tspan> — it cannot send, cannot grant, cannot steal.</text>
   <text x="600" y="388" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#5c5546">Live proof: revoke tx 8EB60B65… at block 10978102, decision hash anchored on DecisionLog 0xdd957eBb… — see § Evidence below.</text>
 </svg>

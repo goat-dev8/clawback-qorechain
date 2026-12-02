@@ -1,14 +1,20 @@
+<video src="https://raw.githubusercontent.com/goat-dev8/clawback-qorechain/main/docs/demo.mp4" poster="https://raw.githubusercontent.com/goat-dev8/clawback-qorechain/main/docs/cover.webp" controls preload="metadata" width="100%"></video>
+
+**Watch the demo (2:37, 1080p)** — the full real flow filmed live on the testnet site: the watcher revoking a dangerous grant, the proof on chain, the decision log. Press play above — no YouTube, no download.
+
 # Clawback — take a permission back
 
 > **A post-quantum AI agent that watches your QoreChain grants and revokes the dangerous ones — and can do nothing else.**
-> It holds exactly one authorization: `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)`. It cannot send funds, cannot grant permissions, cannot steal. It can only take a permission back.
+> It holds exactly two authorizations: `GenericAuthorization(MsgRevoke)` and `GenericAuthorization(MsgRevokeAllowance)`. It cannot send funds, cannot grant permissions, cannot steal. It can only take a permission back.
+>
+> The install flow grants `MsgRevoke`; the owner grants `MsgRevokeAllowance` separately. Both are live — see [Live revokes](#live-revokes) and the install tile below.
 
 ![Clawback hero](docs/hero-diagram.svg)
 
 **Live site:** <https://clawback-qorechain.vercel.app> · **Track:** Post-Quantum AI Agents · **Chain:** QoreChain Diana testnet (EVM chain id 9800) — testnet only, no mainnet claim anywhere.
  **Featured image (project page):** [`docs/cover.webp`](docs/cover.webp) — 2048×1152, the cover uploaded to build.qorechain.io.
 
-**Last verified: 30 Nov 2026** — every number below was re-checked against the live chain, the live site, or a test run on that date (see [Verification](#verification)). If a deploy or a fix lands, this README is updated in the same commit — that is the rule, not a wish.
+**Last verified: 2 Dec 2026** — every number below was re-checked against the live chain, the live site, or a test run on that date (see [Verification](#verification)). If a deploy or a fix lands, this README is updated in the same commit — that is the rule, not a wish.
 
 **How to read the evidence tags:** `LIVE` = read from the chain in the verification run. `RECORDED` = from a committed file or source read. `SNAPSHOT` = a captured chain read with its capture time. `DEMO` = walkthrough text, not a measurement. Anything without a tag and without a link is a claim you should not trust — tell us.
 
@@ -41,7 +47,7 @@ No hand-waving. The moving parts, each with its evidence:
 | Piece | How it works | Evidence |
 |---|---|---|
 | **Agent identity** | The agent is a QoreChain PQC account: ML-DSA-87 key, possession proven (PoP), 2,592-byte public key. | `LIVE` — `GET /qorechain/pqc/v1/account/qor10f54…` (production agent since the 30 Nov 2026 rotation) returns `found: true`, `algorithmId: 1`, `possessionProven: true`, pubkey 2,592 bytes (re-read 30 Nov 2026). The retired agent `qor12gcm3…` is also still PQC-registered, but holds 0 deployer grants. |
-| **Least authority** | The owner grants the agent exactly `GenericAuthorization(/cosmos.authz.v1beta1.MsgRevoke)` (and, in the live runs, `GenericAuthorization(/cosmos.feegrant.v1beta1.MsgRevokeAllowance)`), 7-day expiry. Nothing else. | `LIVE` — the owner grants lists below show exactly those grants and nothing else. |
+| **Least authority** | The owner grants the agent exactly two authorizations — `GenericAuthorization(MsgRevoke)` and `GenericAuthorization(MsgRevokeAllowance)` — 45-day expiry (live re-grant 1 Dec 2026, exp 2027-01-15T20:04:53Z). Nothing else. The install flow grants `MsgRevoke`; the feegrant half is granted separately by the owner. | `LIVE` — the deployer grants list (re-read 2 Dec 2026) holds exactly these 2 grants and nothing else. |
 | **Hybrid-signed revoke** | The watcher submits `MsgExec` wrapping a protobuf-encoded `MsgRevoke` (granter, grantee, `/cosmos.bank.v1beta1.MsgSend`), signed with the agent's hybrid key. | `LIVE` — both revoke txs decode on chain to exactly that payload (verified from `/cosmos/tx/v1beta1/txs/{hash}`). |
 | **Decision log** | Every decision is appended to a JSONL log. The entry's SHA-256 (over canonical JSON, without the hash field itself) is the commitment; the first 16 hex chars ride in the revoke tx memo as `clawback:<hash16>`. | `RECORDED` — `packages/watcher/src/store.ts` (`createHash("sha256")`); `LIVE` — both revoke memos match their pre-tx decision hashes (see §8b note in `docs/EVIDENCE.md`). |
 | **On-chain anchor** | `DecisionLog.anchor(decisionHash, owner, grantee, msgTypeUrl, decision)` — permissionless, first-write-wins, with `anchoredBy[hash]` recording *who* anchored first. The contract holds no funds and grants no permissions. **v1, history only — production is v2, see [DecisionLogV2](#decisionlogv2--production-switch-30-nov-2026) below.** | `LIVE` — both anchors below read back `anchored() == true` with the expected anchorer. |
@@ -49,34 +55,8 @@ No hand-waving. The moving parts, each with its evidence:
 
 ### Agent's own scoped EVM window and spending rules (30 Nov 2026)
 
-- **Scoped EVM window — ROTATED, anchor LANDED from the agent itself
-  (30 Nov 2026).** The old agent key was a legacy coin-118 key whose
-  address differs from the agent's EVM account id, so no anchor could
-  land from it: its window opened on chain (tx `573D13F0…`, block
-  10996608, read-back `live=true`, `allowed_targets: [DecisionLog]`)
-  but the anchor never landed (`sender balance 0` on broadcast). The
-  agent was rotated to a fresh unified (coin-60) account
-  `qor10f54qguz5q5gqs0pc9vylthmfn32rnpau7je5l` (EVM
-  `0x7a69502382a0288041e1c1584faefb4ce2a1cc3d`), funded from the OLD
-  agent's own balance — the deployer/env seed was never used or read.
-  `LIVE` — funding tx `A660ED62…` (height 11009607), PQ registration
-  `F3EB019F…` (11009738), scoped DecisionLog-only window `8E481968…`
-  (11009740, read-back `live=true`, `allowed_targets: [DecisionLog]`,
-  expiry 11010940, `used_txs=1`), and the anchor itself: EVM tx
-  `0x11ec9311…`, block 11009742, sent **from the agent's own EVM
-  address**, `anchoredBy` = the agent. Full evidence:
-  `docs/EVIDENCE.md` §13 and [Agent rotation](#agent-rotation--unified-coin-60-key-30-nov-2026)
-  below. **LANDED — owner re-grant (30 Nov 2026 ~06:52 UTC):** QoreX
-  `signAndBroadcast` of `MsgGrant` from the re-grant page; txs
-  `BD109362…` (h11014366, `MsgRevoke`) and `8CB63E40…` (h11014373,
-  `MsgRevokeAllowance`), both code 0, expiry 2026-12-07T06:49:08Z. The
-  deployer grants list holds exactly these 2 grants to the new agent
-  and 0 to the old agent. Production switched to the new agent
-  (`AGENT_ADDRESS` → `qor10f54…`), which then revoked live
-  (`61DD9C24…`, h11014795) with the spend afterwards refused (code 2).
-  **Operational note:** the new agent's deployer grants expire
-  2026-12-07T06:49:08Z, during judging week (6–15 Dec) — re-grant
-  before 7 Dec (see `docs/EVIDENCE.md` §13).
+- **Scoped EVM window — ROTATED, anchor LANDED from the agent itself (30 Nov 2026).** The old agent key was a legacy coin-118 key whose address differs from the agent's EVM account id, so no anchor could land from it. The agent was rotated to a fresh unified (coin-60) account `qor10f54…` (EVM `0x7a695023…`), funded from the OLD agent's own balance — the deployer/env seed was never used or read. Full record: [Agent rotation](#agent-rotation--unified-coin-60-key-30-nov-2026).
+- **Re-grant — 45-day (1 Dec 2026).** The deployer re-granted the new agent for 45 days: `MsgRevoke` tx `FAED6C62…` (h11106072) + `MsgRevokeAllowance` tx `AF774E26…` (h11106078), both code 0, expiry **2027-01-15T20:04:53Z**. Live re-read 2 Dec 2026: exactly 2 grants to `qor10f54…`, 0 to the retired agent. This supersedes the 30 Nov 7-day grants — no re-grant is needed before judging week.
 - **Spending rules — owner-side, ready but unexecuted.** The agent
   cannot set spending rules (the chain refuses
   `MsgUpdateSpendingRules` inside authz), so the owner signs them for
@@ -151,39 +131,21 @@ The v1 anchor was permissionless and first-write-wins (see the table in [How it 
 | heartbeat-9 (nonce 9) | `0x4b13ab6a…` | [`0x5acba103…`](https://explore.qore.network/tx/0x5acba103d334d64363693633e0d0848dcf34880e7766a119ea3018b232f0a90b) | 11023797 | LIVE | Hosted watcher heartbeat, decision `dec-4b13ab6ac522` (`clawback.v1/Heartbeat`); submitted by the agent itself, `anchoredBy` = agent, challenge deadline block 11024797, reputation 81 |
 | heartbeat-10 (nonce 10) | `0xd1d73018…` | [`0x84fb8547…`](https://explore.qore.network/tx/0x84fb854798155c2fc8f7ce555a3859b7649d82a849f8dbd1eb9f3ada1ef9a781) | 11025010 | LIVE | Hosted watcher heartbeat, decision `dec-d1d7301879a1` (`clawback.v1/Heartbeat`); submitted by the agent itself, `anchoredBy` = agent, challenge deadline block 11026010, reputation 81 |
 
-The table is a snapshot as of 30 Nov 2026 (head 11027356, `agentNonce` 11). The watcher anchors a heartbeat every ~1200 blocks, so the live count keeps growing past it — the site's Proof log reads `agentNonce` live and lists the newest anchors from `DecisionAnchored` events on every visit, so no number there can go stale (see `apps/web/src/lib/data.ts`).
+**Anchor snapshot — dated 30 Nov 2026** (head 11027356, `agentNonce` 11). The watcher anchors a heartbeat every ~1200 blocks, so the live count keeps growing: live `agentNonce` is **29** (2 Dec 2026, read from DecisionLogV2). The site's Proof log reads `agentNonce` live and lists the newest anchors from `DecisionAnchored` events on every visit, so no number there can go stale (see `apps/web/src/lib/data.ts`).
 
-The clean bad-signature proof also landed on chain: a fresh hash + a signature made for a different message, nonce 3 — [`0xf49e55dd…`](https://explore.qore.network/tx/0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a) (11018262), receipt `status 0`, `eth_call` reverted `BadAgentSignature`. Re-run everything with `node scripts/verify-readme.mjs` (201 checks, all live).
+The clean bad-signature proof also landed on chain: a fresh hash + a signature made for a different message, nonce 3 — [`0xf49e55dd…`](https://explore.qore.network/tx/0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a) (11018262), receipt `status 0`, `eth_call` reverted `BadAgentSignature`. Re-run everything with `node scripts/verify-readme.mjs` (202 checks, all live).
 
 ### KEM sealing — every decision payload is sealed (30 Nov 2026)
 
-The watcher seals each decision's content with QoreSeal ML-KEM-1024
-to a chain-registered KEM key (`packages/watcher/src/seal.ts`, mode
-`mlkem`) — the seal is stored on the decision entry and is part of
-its hash, so a sealed entry verifies exactly like an unsealed one.
-`LIVE` — the agent's KEM key is registered:
-`GET /qorechain/pqc/v1/kem/qor10f54…` returns `found:true`,
-`mlkem1024`, registered height 11018742 (pubkey 1,568 bytes, SHA-256
-`6a8c7d68…` — re-verify with the commands in `docs/CBOM.md`). Four
-sealed decisions are in the log; `clawback seal-verify` re-opens all
-4 and field-matches them (4/4, re-run 30 Nov 2026). One of them is
-anchored live: heartbeat `dec-e6ec8a687f80`, anchor tx
-[`0xb313674f…`](https://explore.qore.network/tx/0xb313674fe652a14b20cdcd44b4ac38b60a436ef56bda360f8d9d6dfa632f0f40)
-(block 11018779, `anchored()=true`, `anchoredBy` = the agent).
+**Sealing:** the watcher seals each decision's content with QoreSeal ML-KEM-1024 to a chain-registered KEM key (`packages/watcher/src/seal.ts`, mode `mlkem`). The seal is stored on the decision entry and is part of its hash, so a sealed entry verifies exactly like an unsealed one.
 
-The honest limit: the recipient is the **agent**, not the granter —
-the granter has no registered KEM key (`found:false`, re-confirmed
-live 30 Nov 2026), so sealing to the granter is impossible until a
-key is registered for that address, and registering it has no
-authorized path available to this watcher (QoreX refuses
-`MsgRegisterKEMKey` from any website; signing with the deployer key
-locally would need the env seed, which is forbidden). Sealing to the
-agent proves the mechanism end to end; the confidentiality gain lands
-when the recipient flips to the granter (`CLAWBACK_SEAL_RECIPIENT`,
-no code change). The MCP server exposes the seal per decision
-(`sealed` / `sealRecipient` in `clawback_list_decisions`). Full
-reasoning + proofs: `docs/KEM_HEARTBEAT_ATTACK_LAB.md` §1/§4;
-cryptography inventory: [`cbom.json`](cbom.json), [`docs/CBOM.md`](docs/CBOM.md).
+| Live proof | Value |
+|---|---|
+| Agent KEM key registered | `found:true`, `mlkem1024`, height 11018742, pubkey 1,568 bytes (SHA-256 `6a8c7d68…`) — `GET /qorechain/pqc/v1/kem/qor10f54…` (re-confirmed `found:true`, `mlkem1024` live 2 Dec 2026; re-verify with the commands in `docs/CBOM.md`) |
+| Sealed decisions re-opened | 4/4 field-matched (`clawback seal-verify`, re-run 30 Nov 2026) |
+| Sealed decision anchored live | Heartbeat `dec-e6ec8a687f80`, anchor tx [`0xb313674f…`](https://explore.qore.network/tx/0xb313674fe652a14b20cdcd44b4ac38b60a436ef56bda360f8d9d6dfa632f0f40) (block 11018779, `anchored()=true`, `anchoredBy` = the agent) |
+
+> **Honest limit:** the recipient is the **agent**, not the granter — the granter has no registered KEM key (`found:false`, re-confirmed live 2 Dec 2026), so sealing to the granter is impossible until a key is registered for that address, and registering it has no authorized path available to this watcher (QoreX refuses `MsgRegisterKEMKey` from any website; signing with the deployer key locally would need the env seed, which is forbidden). Sealing to the agent proves the mechanism end to end; the confidentiality gain lands when the recipient flips to the granter (`CLAWBACK_SEAL_RECIPIENT`, no code change). The MCP server exposes the seal per decision (`sealed` / `sealRecipient` in `clawback_list_decisions`). Full reasoning: `docs/KEM_HEARTBEAT_ATTACK_LAB.md` §1/§4; inventory: [`cbom.json`](cbom.json), [`docs/CBOM.md`](docs/CBOM.md).
 
 ### Live revokes
 
@@ -213,7 +175,7 @@ Watcher verdicts on the live pass (height 10977967): both agent-owned grants `ke
 | Owner grants agent `GenericAuthorization(MsgRevoke)` via the CLI install flow | [`6CBA211FE4EED7DD7ED02F7EE6D1FDDA5804228E56D88C20D4ECAF23B205294B`](https://explore.qore.network/tx/0x6CBA211FE4EED7DD7ED02F7EE6D1FDDA5804228E56D88C20D4ECAF23B205294B) | 0 | 10982299 |
 | **Watcher revokes the stranger grant — memo `clawback:80442613807af547`** | [**`A153118C9F291B86348E8C2283EE3A99D0DCD076781A2EA9A69FD1F3D66630F5`**](https://explore.qore.network/tx/0xA153118C9F291B86348E8C2283EE3A99D0DCD076781A2EA9A69FD1F3D66630F5) | **0** | **10982398** |
 
-Verification after the revoke (`LIVE` at the time): the owner grants list held exactly 1 grant (the agent's own `MsgRevoke`, expiry 2026-12-06T17:52:04Z); a spend under the revoked grant is refused on chain (`authorization not found`). **Since then (W-1, same evening) the owner also granted the agent `MsgRevokeAllowance`** (expiry 2026-12-06T19:36:10Z) so the watcher can revoke feegrant allowances live (`C184A33E…`, height 10986637, code 0 — see `docs/EVIDENCE.md`); the list then held exactly those 2 agent grants, and the stranger grant is still gone. **Correction (1 Dec 2026, re-verified live):** those two grants belonged to the retired agent `qor12gcm3…` and were superseded by the 30 Nov 2026 rotation — the deployer re-granted the new agent `qor10f54…` (`MsgRevoke` tx `BD109362…`, `MsgRevokeAllowance` tx `8CB63E40…`, both code 0). Live re-read 1 Dec 2026 (`GET /cosmos/authz/v1beta1/grants/granter/qor1h8zf7…`): exactly 2 grants, both to `qor10f54…`, both expiring **2026-12-07T06:49:08.782Z**; 0 grants to the old agent. Decision-log entry `dec-1f7eaea30026`, hash `1f7eaea300261efbaf83167277aa152ea34eec5c7a1b7356a96ac7fc632cadc0`. This round's decision was **not** anchored on DecisionLog (the fresh owner has no EVM twin in use; the memo + JSONL log carry the proof) — stated here so nobody has to discover it.
+Verification after the revoke (`LIVE` at the time): the owner grants list held exactly 1 grant (the agent's own `MsgRevoke`, expiry 2026-12-06T17:52:04Z); a spend under the revoked grant is refused on chain (`authorization not found`). **Since then (W-1, same evening) the owner also granted the agent `MsgRevokeAllowance`** (expiry 2026-12-06T19:36:10Z) so the watcher can revoke feegrant allowances live (`C184A33E…`, height 10986637, code 0 — see `docs/EVIDENCE.md`); the list then held exactly those 2 agent grants, and the stranger grant is still gone. **Correction (1 Dec 2026, re-verified live):** those two grants belonged to the retired agent `qor12gcm3…` and were superseded by the 30 Nov 2026 rotation — the deployer re-granted the new agent `qor10f54…` (`MsgRevoke` tx `BD109362…`, `MsgRevokeAllowance` tx `8CB63E40…`, both code 0, expiry 2026-12-07T06:49:08Z). **Superseded again 1 Dec 2026 ~23:12 EET by the 45-day re-grant** (`MsgRevoke` tx `FAED6C62…`, h11106072; `MsgRevokeAllowance` tx `AF774E26…`, h11106078; both code 0, expiry **2027-01-15T20:04:53Z**). Live re-read 2 Dec 2026: exactly 2 grants to `qor10f54…`, both expiring 2027-01-15T20:04:53.442Z; 0 grants to the old agent. Decision-log entry `dec-1f7eaea30026`, hash `1f7eaea300261efbaf83167277aa152ea34eec5c7a1b7356a96ac7fc632cadc0`. This round's decision was **not** anchored on DecisionLog (the fresh owner has no EVM twin in use; the memo + JSONL log carry the proof) — stated here so nobody has to discover it.
 
 **How the revoke tx was itself verified:** the tx decodes on chain to `MsgExec{grantee: qor12gcm3…, msgs: [MsgRevoke{granter: qor1xcex7…, grantee: qor1j8qgkj…, msg_type_url: /cosmos.bank.v1beta1.MsgSend}]}` for round 1 (round 2 identical in shape). The memo anchors the pre-tx decision hash; the stored entry is re-hashed with `txHash` included, so its final hash differs from the memo by design — an auditor recomputing the hash from the entry minus `txHash` gets the memo prefix back exactly.
 
@@ -295,39 +257,35 @@ agent `qor12gcm3…`. Production switched to the new agent
 (h11014790), revoke `61DD9C24…` (h11014795, `MsgExec{MsgRevoke}`, memo
 `clawback:dcacf789768fda9c`), anchor `0xcfdfd0e8…` (block 11014798,
 `anchoredBy` = the agent), spend-after `8758C7D2…` (h11014800, code 2,
-"authorization not found"). The rotation is complete. **Operational
-note (D6): the deployer grants expire 2026-12-07T06:49:08Z, during
-judging week (6–15 Dec) — re-grant before 7 Dec; do not let the
-authority lapse mid-judging.** Full evidence: `docs/EVIDENCE.md` §13.
+"authorization not found"). The rotation is complete. **Update (1 Dec 2026 ~23:12 EET): the 7-day grants were superseded by a 45-day re-grant** — `MsgRevoke` tx `FAED6C62…` (h11106072), `MsgRevokeAllowance` tx `AF774E26…` (h11106078), both code 0, expiry **2027-01-15T20:04:53Z**. Live re-read 2 Dec 2026: exactly 2 grants to `qor10f54…`, 0 to the old agent. No re-grant is needed before judging week. Full evidence: `docs/EVIDENCE.md` §13.
 
 Records: `contracts/anchor-p01.json`, `contracts/anchor-p02.json`, `contracts/anchor-live-unblock.json` — each holds the canonical JSON, so anyone can recompute `keccak256(canonical JSON)` and check it. The decision HASH is the commitment in both cases; the owner/grantee fields are informational and the contract does not bind them to the hash — the watcher must check that an anchor came from the known watcher/agent address before trusting it.
 
 ### Chain AI state (snapshot, not a Clawback measurement)
 
-`SNAPSHOT` — `GET /qorechain/ai/v1/stats`, re-read 29 Nov 2026 ~18:48 UTC (head 10,984,655): `txs_routed 98,133`, `anomalies_detected 878`, `txs_flagged 878`, `txs_rejected 0`, `contracts_scored 0`. These counters move; the README pins the read time, not the values. `GET /qorechain/ai/v1/config`: `anomaly_threshold 0.7`, `risk_threshold 0.8`, `anomaly_action ""` (empty — the chain takes no action on flags). There is no list endpoint (list-style routes return 501); the watcher walks transactions itself. The dashboard snapshot in `apps/web/public/snapshot.json` was captured 29 Nov 2026 20:21 EET (`txs_routed 97,876`, `txs_flagged 874`) — same shape, earlier read.
+`SNAPSHOT` — `GET /qorechain/ai/v1/stats`, re-read 2 Dec 2026 ~07:03 EET: `txs_routed 136,986`, `anomalies_detected 983`, `txs_flagged 983`, `txs_rejected 0`, `contracts_scored 0`. These counters move — the README pins the read time, not the values (minutes later, the tile capture below already showed 137,028 routed). `GET /qorechain/ai/v1/config` (re-read 2 Dec 2026): `anomaly_threshold 0.7`, `risk_threshold 0.8`, `anomaly_action ""` (empty — the chain takes no action on flags). There is no list endpoint (list-style routes return 501); the watcher walks transactions itself. The dashboard snapshot in `apps/web/public/snapshot.json` was captured 29 Nov 2026 20:21 EET (`txs_routed 97,876`, `txs_flagged 874`) — same shape, earlier read.
 
 ---
 
 ## Tests
 
-Re-run by hand on 30 Nov 2026 for this README. Commands are the ones to repeat.
+Re-run by hand on 2 Dec 2026 for this README. Commands are the ones to repeat.
 
 | Suite | Result | Command | When |
 |---|---|---|---|
-| Foundry (`DecisionLog` + `DecisionLogV2`) | **61/61 pass** (2 suites: v1 + v2 incl. challenge, settle, reputation, fuzz 256 runs) | `forge test` (repo root) | 30 Nov 2026 |
-| Watcher vitest | **98/98 pass** (12 files: rules, explainer, indexer, store, signer, evmAnchor, spending-rules, watch, discovery, heartbeat, seal, config) | `npm test` in `packages/watcher` | 30 Nov 2026 |
-| MCP server vitest | **18/18 pass** (mocked chain incl. v1/v2 anchor verification) | `npm test` in `packages/mcp-server` (build the watcher first: `npm run build` in `packages/watcher`) | 30 Nov 2026 |
-| Frontend vitest | **142/142 pass** (12 files) | `npx vitest run` in `apps/web` | 30 Nov 2026 |
-| Playwright (desktop + mobile) | **84 passed, 4 failed** (88 total) — all 4 are the known flaky load gate, see note below | `npx playwright test` in `apps/web` | 30 Nov 2026 |
+| Foundry (`DecisionLog` + `DecisionLogV2`) | **61/61 pass** (2 suites: v1 + v2 incl. challenge, settle, reputation, fuzz 256 runs) | `forge test` (repo root) | 2 Dec 2026 |
+| Watcher vitest | **101 passed, 1 skipped (102 total)** (12 files: rules, explainer, indexer, store, signer, evmAnchor, spending-rules, watch, discovery, heartbeat, seal, config) — the skip is the Postgres store round-trip, which needs a live `DATABASE_URL` | `npm test` in `packages/watcher` | 2 Dec 2026 |
+| MCP server vitest | **18/18 pass** (mocked chain incl. v1/v2 anchor verification) | `npm test` in `packages/mcp-server` (build the watcher first: `npm run build` in `packages/watcher`) | 2 Dec 2026 |
+| Frontend vitest | **142/142 pass** (12 files) | `npx vitest run` in `apps/web` | 2 Dec 2026 |
+| Playwright (desktop + mobile) | **80 passed, 8 failed** (88 total) — 4 stale-expiry assertions × 2 viewports, see triage below | `npx playwright test` in `apps/web` | 2 Dec 2026 |
 
-Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5) to 114/114, then to 124/124, then to 142/142 in this round (12 files); the watcher from 42/42 to 45/45, then to 69/69 (unified-key rotation support + `test/evmAnchor.test.ts`), then to 70/70 (failed-revoke hash regression test, `docs/EVIDENCE.md` §14), then to 93/93 (owner2 feegrant restoration + 07:32 staleness regressions, `docs/EVIDENCE.md` §16), then to 98/98 (seal + heartbeat + anchor tests); the Foundry suite from 17/17 (v1 only) to 61/61 (v1 + v2: challenge, settle, reputation, agent rotation, fuzz); the MCP suite from 14 to 18 (v1/v2 anchor verification). The numbers above are the ones this README round actually produced (re-run 30 Nov 2026, including from a clean clone).
+Notes: the frontend count moved from 103/103 (recorded in `docs/EVIDENCE.md` §5) to 114/114, then to 124/124, then to 142/142 in this round (12 files); the watcher from 42/42 to 45/45, then to 69/69 (unified-key rotation support + `test/evmAnchor.test.ts`), then to 70/70 (failed-revoke hash regression test, `docs/EVIDENCE.md` §14), then to 93/93 (owner2 feegrant restoration + 07:32 staleness regressions, `docs/EVIDENCE.md` §16), then to 98/98 (seal + heartbeat + anchor tests), then to 101 passed + 1 skipped (102 total) on 2 Dec 2026 (Postgres decision log, grant-agent `--days`, pqSign, attack lab); the Foundry suite from 17/17 (v1 only) to 61/61 (v1 + v2: challenge, settle, reputation, agent rotation, fuzz); the MCP suite from 14 to 18 (v1/v2 anchor verification). The numbers above are the ones this README round actually produced (re-run 2 Dec 2026).
 
-**Playwright triage — read this, the number alone misleads.** The full run (84/4, 88 total — the suite grew from 72 with the dashboard-tab and judge-B specs) ran on this VM against the local preview build, after the copy-drift fix below. All 4 remaining failures are the known flaky load gate:
+**Playwright triage — read this, the number alone misleads.** The full run (80/88, 2 Dec 2026, local preview build) has 8 failures that are 4 tests × 2 viewports, all with the same root cause: the tests hard-code the old expiry `2026-12-06T16:05:28Z` (the round-1 agent grants) in `expect(...).toContainText(...)` — but the live site now correctly shows the 45-day re-grant expiry `2027-01-15T20:04:53.442Z`. The site is right; the tests are stale. The four tests: `e2e.spec.ts:214` (dashboard install link jumps to Protect me), `:400` (wallet connect), `:507` (install section verified live), `:526` (live lab TEAM stranger). Fix: update the four assertions to the live expiry — or assert against the live grants list instead of a hard-coded date. (Out of scope for this README pass; flagged for the coordinator.)
 
-- **FIXED 30 Nov 2026 — the hero copy drift (was 2 real failures, desktop + mobile).** `tests/e2e.spec.ts:55` expected the hero preview to say "The agent, at work — live on the page", but the component (`src/components/cut-hero.tsx:158`) says "The agent, at work — a recorded run" — the W-2 copy fix (commit `37b3882`) changed the wording and the test was never updated. Fixed by updating the test to the honest "a recorded run" wording; the re-run after the fix is 84/88 with only the flaky load gate failing (see below). The proof band now reads "4 revokes · 6 anchors" — the rotation revoke (`61DD9C24…`, h11014795) and the three rotation anchors from the new agent are in `DECISION_LOG_ANCHORS` (`apps/web/src/lib/data.ts`).
-- **4 are the known flaky load gate** — the 4x-CPU-throttled scroll (`tests/e2e.spec.ts:366`) and the Judge B 4x-throttle check (`tests/judge-b-qa.spec.ts:62`), each failing on desktop + mobile: long-frame budget misses under VM load. The scroll test **passed** on targeted re-run; the Judge B check failed on both viewports in the targeted re-run while the box was loaded. `docs/EVIDENCE.md` §5 records the same gate failing and then passing twice in a row on re-runs.
+The 30 Nov flaky load gate (4x-CPU-throttled scroll `e2e.spec.ts:366`, Judge B `judge-b-qa.spec.ts:62`) **passed** on this run — those failures are gone.
 
-The unit suites (61/98/18/142) are green. The Playwright figure is a snapshot of a loaded VM, not a verdict on the product — the coordinator's final verification round re-runs the suite on a quiet rig.
+The unit suites (61/101/18/142) are green. The Playwright figure is a snapshot of a loaded VM, not a verdict on the product — the coordinator's final verification round re-runs the suite on a quiet rig.
 
 ---
 
@@ -394,15 +352,15 @@ Do not claim same-block spends are always stopped or always succeed. The demo sa
 
 ## Screenshots
 
-Real screenshots of the live site, taken 30 Nov 2026 ~01:37 UTC with Playwright from the live build (tabs build `0a6da4d`; the mobile tab-visibility fix `66352ea` was not live yet) — no wallet connected, no transaction approved. The dashboard without a wallet shows the connect state, not live grants; that is what a first visitor sees. The live Chain AI stats in the tiles (101,565 routed, 883 flagged, 0 rejected) are the values the chain reported at capture time; they move, the README does not pin them.
+**Real screenshots of the live site, taken 2 Dec 2026 ~07:15 EET** with Playwright from the live build — no wallet connected, no transaction approved. The dashboard without a wallet shows the connect state, not live grants; that is what a first visitor sees. The live Chain AI stats in the tiles (137,028 routed, 983 flagged, 0 rejected at capture) are the values the chain reported at capture time; they move, the README does not pin them.
 
 | screenshot | what it proves |
 |---|---|
 | ![Landing hero](docs/screenshots/tile-hero.webp) | Take a permission back — the revoke-only agent, with live Chain AI stats underneath. |
-| ![Proof on chain](docs/screenshots/tile-proof.webp) | Proof on chain, not a promise — the watcher revoked a real 10-QOR grant twice: `8EB60B65…` block 10978102 and `A153118C…` block 10982398, both code 0. |
-| ![Install the agent](docs/screenshots/tile-install.webp) | Install flow: exactly one authorisation — revoke. The agent can never spend. |
+| ![Proof on chain](docs/screenshots/tile-proof.webp) | Proof on chain, not a promise — four revokes the watcher did itself: `8EB60B65…` run 1 (block 10978102), `A153118C…` run 2 (10982398), `C184A33E…` feegrant (10986637), `61DD9C24…` rotation (11014795) — all code 0. |
+| ![Install the agent](docs/screenshots/tile-install.webp) | Install flow: the install grants `MsgRevoke` only — never `MsgRevokeAllowance`. The agent also holds `MsgRevokeAllowance`, granted separately by the deployer — both live, both expiring 2027-01-15. |
 | ![Live lab](docs/screenshots/tile-livelab.webp) | Live lab: make a risky grant, watch the watcher revoke it — proven twice end to end. |
-| ![Proof log](docs/screenshots/tile-prooflog.webp) | Decision log: every decision hashed and anchored in DecisionLog, read live from the chain. |
+| ![Proof log](docs/screenshots/tile-prooflog.webp) | Decision log: every decision hashed and anchored in DecisionLogV2, read live from the chain (29 anchors at capture). |
 
 Re-take them any time: `node apps/web/shot-live.mjs` (Playwright, live site, no wallet), then convert to WebP — see the comment at the top of that script.
 
@@ -414,7 +372,7 @@ Re-take them any time: `node apps/web/shot-live.mjs` (Playwright, live site, no 
 # Watcher / agent (runs on the OWNER's own machine; keys stay local)
 cd packages/watcher
 npm install
-npm test            # vitest: 98/98
+npm test            # vitest: 101 passed, 1 skipped (102)
 npm run build
 npx tsx src/cli.ts init                              # agent key, local file chmod 600
 npx tsx src/cli.ts grant-agent --owner-key <owner key file> --owner <qor1...>
@@ -434,11 +392,7 @@ production agent (`qor10f54…`). The agent key is a Render secret env var
 (`CLAWBACK_AGENT_KEY_JSON`) — never in the image, never in git; see
 `render.yaml` + `packages/watcher/render-start.sh`. Live since 30 Nov 2026:
 it revoked 7 stale deployer probe grants within minutes of go-live
-(`docs/EVIDENCE.md` §15). **Funding watch:** the agent's balance is the
-revoke budget — it is nearly dry (17,571 uqor as of 30 Nov ~08:05 UTC)
-after the cleanup plus heartbeat spend from the parallel track work, with
-5 stale grants still standing. Top it up from the deployer (~0.5 QOR via
-QoreX) before judging week, or the watcher cannot revoke until funded.
+(`docs/EVIDENCE.md` §15). **Funding — healthy:** the agent holds **47,789,272 uqor (~47.8 QOR)** (live balance read 2 Dec 2026 ~07:05 EET) — the revoke budget is funded; no top-up needed before judging week. (It was nearly dry at 17,571 uqor on 30 Nov ~08:05 UTC — topped up during the 1 Dec funding run.)
 
 Full instructions: `packages/watcher/README.md`. Lab runbook: `docs/LAB.md`. Probe method: `docs/PROBES.md` and `packages/probes/PROBE_REPORT.md`. Agent identity, key custody and the live-lab runbook: `docs/AGENT.md`, `docs/LAB.md`.
 
@@ -457,7 +411,7 @@ npx playwright test  # desktop + mobile
 
 ## Verification
 
-**Last verified: 30 Nov 2026** — `node scripts/verify-readme.mjs`: **201/201 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, re-grant to the new agent + live rotation revoke + agent anchors, AI stats, links — see the tables above for the per-item date and method).
+**Last verified: 2 Dec 2026** — `node scripts/verify-readme.mjs`: **202/202 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, re-grant to the new agent + live rotation revoke + agent anchors, AI stats, links — see the tables above for the per-item date and method).
 
 ```bash
 node scripts/verify-readme.mjs
@@ -477,17 +431,18 @@ Re-checks every on-chain claim and every live link in this README and fails if a
 |---|---|---|
 | DecisionLog deployed, byte-identical to audited source | `LIVE` | `eth_getCode` + artifact SHA-256, 29 Nov 2026 |
 | Watcher revoked a stranger's grant, twice | `LIVE` | Revoke txs `8EB60B65…`, `A153118C…`, code 0 |
+| Agent holds exactly two authorizations (45-day, exp 2027-01-15) | `LIVE` 2 Dec 2026 | Deployer grants list: exactly 2 to `qor10f54…` (`MsgRevoke` + `MsgRevokeAllowance`) |
 | Spend after revoke refused on chain | `LIVE` (round 1 + 2) | `authorization not found` on the post-revoke spend |
 | Scope refusals (window / 7702 / authenticator) | `LIVE` | Probe txs, code 4, `found disabled msg type` |
 | Same-block spend sometimes succeeds | `LIVE` | Three probe runs, both outcomes observed |
-| AI stats (98,133 routed / 878 flagged) | `SNAPSHOT` 29 Nov 2026 ~18:48 UTC | `GET /qorechain/ai/v1/stats` — counters move |
+| AI stats (136,986 routed / 983 flagged / 0 rejected) | `SNAPSHOT` 2 Dec 2026 ~07:03 EET | `GET /qorechain/ai/v1/stats` — counters move |
 | Sample decision hash on the landing page | `RECORDED` sample | `apps/web/public/snapshot.json` |
 | QCAI 85/100 MEDIUM, 0C/0H/1M/1L/1Info | `RECORDED` 29 Nov 2026 — score + findings in `docs/audit/stage-1-2026-11-29.json` (`overallScore 85`); verdicts (0 real findings) in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795976969192-422C4A55) |
 | QCAI Stage 2 85/100 MEDIUM, 0 real findings | `RECORDED` 29 Nov 2026 — same unchanged source; score + findings in `docs/audit/stage-2-2026-11-29.json`; verdicts in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795980109070-75945E83) |
 | Harsh QA defects, 29 Nov 2026 (VM) | `FIXED — 17/18, LIVE` | 17 of 18 defects fixed in the round and live on Vercel (fix commits `eca7df9`, `bd911e8`, `ed1760e`, `205cbbb`, `39aedf4`, `6a3599e`, `e238f27`). D6 is still open: the MetaMask warning text was never captured — that needs a healthy rig, not a code fix. Suites re-run 29 Nov 2026: forge 17/17, watcher 45/45, frontend 114/114. Full report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29-clawback.md` (outside this repo). |
-| Test counts (61 / 98 / 18 / 142) | `RECORDED` from runs on 30 Nov 2026 (incl. a clean clone) | Commands in § Tests |
-| Live site screenshots | `LIVE` capture 30 Nov 2026 ~01:37 UTC | `docs/screenshots/`, no wallet |
-| Agent balances / funding state | `RECORDED` at end of round 2 | `docs/EVIDENCE.md` §8b |
+| Test counts (61 / 101+1 skipped / 18 / 142) | `RECORDED` from runs on 2 Dec 2026 | Commands in § Tests |
+| Live site screenshots | `LIVE` capture 2 Dec 2026 ~07:15 EET | `docs/screenshots/`, no wallet |
+| Agent balance 47,789,272 uqor (~47.8 QOR) | `LIVE` 2 Dec 2026 ~07:05 EET | `GET /cosmos/bank/v1beta1/balances/qor10f54…` |
 | Outside owners (5 planned) | **NONE YET — 0/5** | All owners so far are team test accounts (live-unblock owner, round-2 owner, deployer owner); no outside owner has installed the watcher yet. |
 
 Full evidence file: [`docs/EVIDENCE.md`](docs/EVIDENCE.md) (LIVE/RECORDED/ILLUSTRATION tags throughout). Identity brief (colours, type, what Clawback is not): `apps/web/design/IDENTITY_BRIEF.md`.
