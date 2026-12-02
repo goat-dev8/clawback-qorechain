@@ -159,7 +159,7 @@ The v1 anchor was permissionless and first-write-wins (see the table in [How it 
 | heartbeat-9 (nonce 9) | `0x4b13ab6a…` | [`0x5acba103…`](https://explore.qore.network/tx/0x5acba103d334d64363693633e0d0848dcf34880e7766a119ea3018b232f0a90b) | 11023797 | LIVE | Hosted watcher heartbeat, decision `dec-4b13ab6ac522` (`clawback.v1/Heartbeat`); submitted by the agent itself, `anchoredBy` = agent, challenge deadline block 11024797, reputation 81 |
 | heartbeat-10 (nonce 10) | `0xd1d73018…` | [`0x84fb8547…`](https://explore.qore.network/tx/0x84fb854798155c2fc8f7ce555a3859b7649d82a849f8dbd1eb9f3ada1ef9a781) | 11025010 | LIVE | Hosted watcher heartbeat, decision `dec-d1d7301879a1` (`clawback.v1/Heartbeat`); submitted by the agent itself, `anchoredBy` = agent, challenge deadline block 11026010, reputation 81 |
 
-**Anchor snapshot — dated 30 Nov 2026** (head 11027356, `agentNonce` 11). The watcher anchors a heartbeat every ~1200 blocks, so the live count keeps growing: live `agentNonce` is **31** (2 Dec 2026, read from DecisionLogV2). The site's Proof log reads `agentNonce` live and lists the newest anchors from `DecisionAnchored` events on every visit, so no number there can go stale (see `apps/web/src/lib/data.ts`).
+**Anchor snapshot — dated 30 Nov 2026** (head 11027356, `agentNonce` 11). The watcher anchors a heartbeat every ~1200 blocks, so the live count keeps growing: live `agentNonce` is **44** (2 Dec 2026 ~14:45 EET, read from DecisionLogV2). The site's Proof log reads `agentNonce` live and lists the newest anchors from `DecisionAnchored` events on every visit, so no number there can go stale (see `apps/web/src/lib/data.ts`).
 
 The clean bad-signature proof also landed on chain: a fresh hash + a signature made for a different message, nonce 3 — [`0xf49e55dd…`](https://explore.qore.network/tx/0xf49e55dda284c3fad87cbf79655a1cf73447f43acbebb6f8d005b9e671dfa17a) (11018262), receipt `status 0`, `eth_call` reverted `BadAgentSignature`. Re-run everything with `node scripts/verify-readme.mjs` (202 checks, all live).
 
@@ -296,7 +296,7 @@ Records: `contracts/anchor-p01.json`, `contracts/anchor-p02.json`, `contracts/an
 
 ### Chain AI state (snapshot, not a Clawback measurement)
 
-`SNAPSHOT` — `GET /qorechain/ai/v1/stats`, re-read 2 Dec 2026 ~08:05 EET: `txs_routed 137,794`, `anomalies_detected 990`, `txs_flagged 990`, `txs_rejected 0`, `contracts_scored 0`. These counters move — the README pins the read time, not the values (minutes later, the tile capture below already showed 137,028 routed). `GET /qorechain/ai/v1/config` (re-read 2 Dec 2026): `anomaly_threshold 0.7`, `risk_threshold 0.8`, `anomaly_action ""` (empty — the chain takes no action on flags). There is no list endpoint (list-style routes return 501); the watcher walks transactions itself. The dashboard snapshot in `apps/web/public/snapshot.json` was captured 29 Nov 2026 20:21 EET (`txs_routed 97,876`, `txs_flagged 874`) — same shape, earlier read.
+`SNAPSHOT` — `GET /qorechain/ai/v1/stats`, re-read 2 Dec 2026 ~14:45 EET: `txs_routed 144,635`, `anomalies_detected 1,017`, `txs_flagged 1,017`, `txs_rejected 0`, `contracts_scored 0`. These counters move — the README pins the read time, not the values (minutes later, the tile capture below already showed 137,028 routed). `GET /qorechain/ai/v1/config` (re-read 2 Dec 2026): `anomaly_threshold 0.7`, `risk_threshold 0.8`, `anomaly_action ""` (empty — the chain takes no action on flags). There is no list endpoint (list-style routes return 501); the watcher walks transactions itself. The dashboard snapshot in `apps/web/public/snapshot.json` was captured 29 Nov 2026 20:21 EET (`txs_routed 97,876`, `txs_flagged 874`) — same shape, earlier read.
 
 ---
 
@@ -407,7 +407,7 @@ production agent (`qor10f54…`). The agent key is a Render secret env var
 (`CLAWBACK_AGENT_KEY_JSON`) — never in the image, never in git; see
 `render.yaml` + `packages/watcher/render-start.sh`. Live since 30 Nov 2026:
 it revoked 7 stale deployer probe grants within minutes of go-live
-(`docs/EVIDENCE.md` §15). **Funding — healthy:** the agent holds **47,500,746 uqor (~47.5 QOR)** (live balance read 2 Dec 2026 ~08:05 EET) — the revoke budget is funded; no top-up needed before judging week. (It was nearly dry at 17,571 uqor on 30 Nov ~08:05 UTC — topped up during the 1 Dec funding run.)
+(`docs/EVIDENCE.md` §15). **Funding — healthy:** the agent holds **45,705,430 uqor (~45.7 QOR)** (live balance read 2 Dec 2026 ~14:45 EET) — the revoke budget is funded; no top-up needed before judging week. (It was nearly dry at 17,571 uqor on 30 Nov ~08:05 UTC — topped up during the 1 Dec funding run.)
 
 Full instructions: `packages/watcher/README.md`. Lab runbook: `docs/LAB.md`. Probe method: `docs/PROBES.md` and `packages/probes/PROBE_REPORT.md`. Agent identity, key custody and the live-lab runbook: `docs/AGENT.md`, `docs/LAB.md`.
 
@@ -426,7 +426,7 @@ npx playwright test  # desktop + mobile
 
 ## Verification
 
-**Last verified: 2 Dec 2026** — `node scripts/verify-readme.mjs`: **202/202 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, re-grant to the new agent + live rotation revoke + agent anchors, AI stats, links — see the tables above for the per-item date and method).
+**Last verified: 2 Dec 2026** — `node scripts/verify-readme.mjs`: **212/212 checks passed** (contract, receipts, tx payloads, grants lists, PQC accounts, rotation + anchor-from-agent, re-grant to the new agent + live rotation revoke + agent anchors, AI stats, links — see the tables above for the per-item date and method).
 
 ```bash
 node scripts/verify-readme.mjs
@@ -449,14 +449,14 @@ Re-checks every on-chain claim and every live link in this README and fails if a
 | Agent holds exactly two authorizations (45-day, exp 2027-01-15) | `LIVE` 2 Dec 2026 | Deployer grants list: exactly 2 to `qor10f54…` (`MsgRevoke` + `MsgRevokeAllowance`) |
 | Spend after revoke refused on chain | `LIVE` (round 1 + 2) | `authorization not found` on the post-revoke spend |
 | Scope refusals (window / 7702 / authenticator) | `LIVE` | Probe txs, code 4, `found disabled msg type` |
-| AI stats (137,794 routed / 990 flagged / 0 rejected) | `SNAPSHOT` 2 Dec 2026 ~08:05 EET | `GET /qorechain/ai/v1/stats` — counters move |
+| AI stats (144,635 routed / 1,017 flagged / 0 rejected) | `SNAPSHOT` 2 Dec 2026 ~14:45 EET | `GET /qorechain/ai/v1/stats` — counters move |
 | Sample decision hash on the landing page | `RECORDED` sample | `apps/web/public/snapshot.json` |
 | QCAI 85/100 MEDIUM, 0C/0H/1M/1L/1Info | `RECORDED` 29 Nov 2026 — score + findings in `docs/audit/stage-1-2026-11-29.json` (`overallScore 85`); verdicts (0 real findings) in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795976969192-422C4A55) |
 | QCAI Stage 2 85/100 MEDIUM, 0 real findings | `RECORDED` 29 Nov 2026 — same unchanged source; score + findings in `docs/audit/stage-2-2026-11-29.json`; verdicts in `docs/AUDIT.md` | [Report](https://dashboard.qorechain.io/audits/QCAIA-1795980109070-75945E83) |
 | Harsh QA defects, 29 Nov 2026 (VM) | `FIXED — 17/18, LIVE` | 17 of 18 defects fixed in the round and live on Vercel (fix commits `eca7df9`, `bd911e8`, `ed1760e`, `205cbbb`, `39aedf4`, `6a3599e`, `e238f27`). Suites re-run 29 Nov 2026: forge 17/17, watcher 45/45, frontend 114/114. Full report: `~/workspace/qorechain-friend/harsh-qa-vm-2026-11-29-clawback.md` (outside this repo). |
 | Test counts (61 / 101+1 skipped / 18 / 142) | `RECORDED` from runs on 2 Dec 2026 | Commands in § Tests |
 | Live site screenshots | `LIVE` capture 2 Dec 2026 ~07:15 EET | `docs/screenshots/`, no wallet |
-| Agent balance 47,500,746 uqor (~47.5 QOR) | `LIVE` 2 Dec 2026 ~08:05 EET | `GET /cosmos/bank/v1beta1/balances/qor10f54…` |
+| Agent balance 45,705,430 uqor (~45.7 QOR) | `LIVE` 2 Dec 2026 ~14:45 EET | `GET /cosmos/bank/v1beta1/balances/qor10f54…` |
 
 Full evidence file: [`docs/EVIDENCE.md`](docs/EVIDENCE.md) (LIVE/RECORDED/ILLUSTRATION tags throughout). Identity brief (colours, type, what Clawback is not): `apps/web/design/IDENTITY_BRIEF.md`.
 
