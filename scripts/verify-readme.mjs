@@ -381,7 +381,7 @@ const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 const urls = [...new Set([...readme.matchAll(/https:\/\/[^\s)"'`\]>]+/g)].map((m) => m[0].replace(/[.,;]+$/, '')))].filter((u) => /^https:\/\/[A-Za-z0-9]/.test(u));
 for (const u of urls) {
   try {
-    const r = await fetch(u, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'clawback-verify-readme/1.0' } });
+    const r = await fetch(u, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' } });
     // Drain a little so the connection closes cleanly; full body not needed.
     await r.body?.cancel().catch(() => {});
     r.ok || (r.status >= 300 && r.status < 400)
