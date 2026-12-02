@@ -217,7 +217,7 @@ test.describe('rich landing sections', () => {
     await expect(page).toHaveURL(/#install-agent/);
     await expect(page.getByTestId('install-agent')).toBeVisible();
     await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
-    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T16:05:28Z');
+    await expect(page.getByTestId('install-live-verified')).toContainText('2027-01-15T20:04:53.442Z');
   });
 });
 
@@ -404,7 +404,7 @@ test.describe('wallet connect', () => {
     await openTab(page, 'Install the agent');
     await expect(page.getByTestId('connect-wallet')).toBeVisible();
     await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
-    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T16:05:28Z');
+    await expect(page.getByTestId('install-live-verified')).toContainText('2027-01-15T20:04:53.442Z');
     await expect(page.getByTestId('install-agent')).toContainText('Protect me');
     await page.getByTestId('connect-wallet').click();
     await expect(page.getByTestId('wallet-error')).toContainText('No wallet detected', { timeout: 10_000 });
@@ -511,7 +511,7 @@ test.describe('install (Protect me) + live lab', () => {
     await openTab(page, 'Install the agent');
     const install = page.getByTestId('install-agent');
     await expect(page.getByTestId('install-live-verified')).toContainText('LIVE');
-    await expect(page.getByTestId('install-live-verified')).toContainText('2026-12-06T16:05:28Z');
+    await expect(page.getByTestId('install-live-verified')).toContainText('2027-01-15T20:04:53.442Z');
     await expect(install).toContainText('GenericAuthorization');
     await expect(install).toContainText('can never spend');
     await expect(install).toContainText('No feegrant is granted here');
@@ -530,7 +530,7 @@ test.describe('install (Protect me) + live lab', () => {
     await openTab(page, 'Live lab');
     const lab = page.getByTestId('live-lab');
     await expect(page.getByTestId('lab-live-verified')).toContainText('LIVE');
-    await expect(page.getByTestId('lab-live-verified')).toContainText('2026-12-06T16:05:28Z');
+    await expect(page.getByTestId('lab-live-verified')).toContainText('2027-01-15T20:04:53.442Z');
     await expect(lab).toContainText('TEAM stranger');
     await expect(lab).toContainText(STRANGER);
     await expect(lab).toContainText('0.05 QOR');
